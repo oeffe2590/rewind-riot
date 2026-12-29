@@ -24,11 +24,11 @@ static func upgrades() -> Array[Card]:
 		Card.new(&"health", "Second Take", "+1 max. LP und +1 LP"),
 		Card.new(&"magnet", "Close-Up", "+12 Sammelradius"),
 		Card.new(&"guard", "Padding", "+7 Schutzschritte nach einem Treffer"),
-		Card.new(&"cash", "Box Office", "+1 Credit je Kill"),
+		Card.new(&"cash", "Box Office", "+1 Credit je drei Kills"),
 		Card.new(&"heal", "Intermission", "+1 LP nach jeder Szene"),
 		Card.new(&"rate", "Rapid Cut", "+1 Schuss pro Sekunde", 0, 0),
 		Card.new(&"impact", "Wide Load", "+9 Radius bei Lawinenexplosionen", 0, 1),
-		Card.new(&"reach", "Long Take", "+16 Reichweite für die Leine", 0, 2),
+		Card.new(&"reach", "Long Take", "+16 Reichweite für die Kette", 0, 2),
 	]
 
 static func shop() -> Array[Card]:
@@ -42,7 +42,7 @@ static func shop() -> Array[Card]:
 		Card.new(&"helmet", "Crash Helmet", "Fronttreffer und Explosionen kosten 1 LP weniger", 8, 1),
 		Card.new(&"impact", "Demolition Derby", "+9 Radius bei Lawinenexplosionen", 9, 1),
 		Card.new(&"metal", "Heavy Metal", "Jede Lawine erhält einen zusätzlichen Abpraller", 10, 1),
-		Card.new(&"reach", "Reinforced Chain", "+16 Reichweite für die Leine", 8, 2),
+		Card.new(&"reach", "Reinforced Chain", "+16 Reichweite für die Kette", 8, 2),
 		Card.new(&"edge", "On the Edge", "Früher mehr Zugschaden und stärkerer Rückschlag", 10, 2),
 		Card.new(&"stability", "Shock Absorber", "Spannung steigt langsamer", 8, 2),
 	]

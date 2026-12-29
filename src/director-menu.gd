@@ -11,6 +11,7 @@ signal selected(index: int)
 
 var surface := Control.new()
 var seed_field: LineEdit
+var seed_error: Label
 var seed_text: String
 var buttons: Array[Button] = []
 
@@ -20,7 +21,13 @@ func _ready() -> void:
 
 func get_run_seed() -> int:
 	seed_text = seed_field.text.strip_edges()
-	return clampi(seed_text.to_int(), 0, 999999999) if seed_text.is_valid_int() else randi_range(1, 999999999)
+	if seed_text.is_empty():
+		return randi_range(1, 999999999)
+	if not seed_text.is_valid_int() or seed_text.begins_with("+") or seed_text.begins_with("-"):
+		seed_error.show()
+		seed_field.grab_focus()
+		return -1
+	return seed_text.to_int()
 
 func show_phase(state: Director) -> void:
 	for child: Node in surface.get_children():
@@ -52,6 +59,9 @@ func show_phase(state: Director) -> void:
 			seed_field.text = seed_text
 			seed_field.max_length = 9
 			surface.add_child(seed_field)
+			seed_error = _caption("Seed muss aus Ziffern bestehen.", Rect2(22, 312, 300, 24), 12, Color("#f07079"))
+			seed_error.hide()
+			seed_field.text_changed.connect(func(_value: String) -> void: seed_error.hide())
 			_button("F1 · Variantenlabor", 3, Rect2(429, 273, 189, 36))
 		Run.Phase.FILM:
 			_heading("Film wählen", "Welle %d / %d   ·   Gefahr nur in dieser Szene   ·   Stunt bis zum Ende" %
@@ -67,8 +77,8 @@ func show_phase(state: Director) -> void:
 		Run.Phase.SHOP:
 			_heading("CUT!  /  Videothek", "%d Credits   ·   %d/%d LP   ·   Käufe gelten bis zum Ende" % [run.credits, state.health, state.max_health])
 			_offer_rows(run, state, true)
-			_button("Neu würfeln · %d Cr" % Run.REROLL_PRICE, 3, Rect2(22, 299, 180, 39),
-				run.credits < Run.REROLL_PRICE)
+			_button("Neu würfeln · %d Cr" % run.reroll_price(), 3, Rect2(22, 299, 180, 39),
+				not run.can_reroll(state.health < state.max_health))
 			_button("Weiter zur Filmwahl", 4, Rect2(425, 299, 193, 39))
 		Run.Phase.WON, Run.Phase.LOST:
 			_heading("Im Kasten!" if run.phase == Run.Phase.WON else "Dreh abgebrochen",
@@ -93,9 +103,8 @@ func _offer_rows(run: Run, state: Director, shop: bool) -> void:
 		var text: String = card.title
 		var sold: bool = shop and run.purchased.has(card.id)
 		if shop:
-			text += " · %s" % ("gekauft" if sold else "%d Cr" % card.price)
-		var disabled: bool = shop and (sold or run.credits < card.price or
-			(card.id == &"heal_now" and state.health >= state.max_health))
+			text += " · %s" % ("gekauft" if sold else "%d Cr" % run.item_price(card))
+		var disabled: bool = shop and not run.can_buy(card, state.health < state.max_health)
 		_button(text, index, Rect2(22, y, 218, 45), disabled)
 		_caption(card.description, Rect2(254, y, 364, 44), 13, INK)
 
@@ -103,7 +112,7 @@ func _heading(title: String, detail: String) -> void:
 	_caption(title, Rect2(22, 40, 596, 40), 28, INK)
 	_caption(detail, Rect2(22, 82, 596, 24), 13, MUTED)
 
-func _caption(value: String, rect: Rect2, font_size: int, color: Color) -> void:
+func _caption(value: String, rect: Rect2, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.position = rect.position
 	label.size = rect.size
@@ -113,6 +122,7 @@ func _caption(value: String, rect: Rect2, font_size: int, color: Color) -> void:
 	label.add_theme_font_size_override(&"font_size", font_size)
 	label.add_theme_color_override(&"font_color", color)
 	surface.add_child(label)
+	return label
 
 func _button(value: String, index: int, rect: Rect2, disabled: bool = false) -> void:
 	var button := Button.new()

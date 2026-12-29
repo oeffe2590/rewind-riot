@@ -5,6 +5,7 @@ const WAVE_TICKS: int = 30 * 60
 const WAVE_COUNT: int = 5
 const REROLL_PRICE: int = 4
 const LEVEL_XP: int = 5
+const KILLS_PER_PAY: int = 3
 
 enum Phase { START, FILM, PLAY, LEVEL, SHOP, WON, LOST }
 
@@ -22,6 +23,10 @@ var stunts: Array[Catalog.Card] = []
 var offers: Array[Catalog.Card] = []
 var upgrades: Dictionary[StringName, int] = {}
 var purchased: Dictionary[StringName, bool] = {}
+var bought_unique: Dictionary[StringName, bool] = {}
+var purchases: int
+var paid_rerolls: int
+var kills_towards_pay: int
 var levels_due: int
 
 func prepare(kind: int, run_seed: int) -> void:
@@ -37,6 +42,10 @@ func prepare(kind: int, run_seed: int) -> void:
 	stunts.clear()
 	upgrades.clear()
 	purchased.clear()
+	bought_unique.clear()
+	purchases = 0
+	paid_rerolls = 0
+	kills_towards_pay = 0
 	levels_due = 0
 	open_films()
 
@@ -60,7 +69,10 @@ func begin_scene(index: int) -> bool:
 	return true
 
 func register_kills(count: int) -> void:
-	credits += count * (1 + rank(&"cash"))
+	kills_towards_pay += count
+	while kills_towards_pay >= KILLS_PER_PAY:
+		kills_towards_pay -= KILLS_PER_PAY
+		credits += 2 + rank(&"cash")
 
 func finish_scene(experience: int) -> void:
 	if phase != Phase.PLAY:
@@ -68,7 +80,7 @@ func finish_scene(experience: int) -> void:
 	if wave == WAVE_COUNT:
 		phase = Phase.WON
 		return
-	credits += wave + 3
+	credits += wave + 5
 	while experience >= next_level_xp:
 		levels_due += 1
 		next_level_xp += LEVEL_XP + level + levels_due
@@ -92,24 +104,51 @@ func choose_upgrade(index: int) -> Catalog.Card:
 
 func open_shop() -> void:
 	phase = Phase.SHOP
-	_offer_shop()
+	purchased.clear()
+	offers = _draw(_shop_pool(true))
 
 func buy(index: int, can_heal: bool) -> Catalog.Card:
 	if phase != Phase.SHOP or not _has_offer(index):
 		return null
 	var card: Catalog.Card = offers[index]
-	if credits < card.price or purchased.has(card.id) or (card.id == &"heal_now" and not can_heal):
+	if not can_buy(card, can_heal):
 		return null
-	credits -= card.price
+	credits -= item_price(card)
+	purchases += 1
 	purchased[card.id] = true
-	_grant(card)
+	if card.id not in [&"heal_now", &"health", &"speed", &"impact", &"reach"]:
+		bought_unique[card.id] = true
+	if card.id != &"heal_now":
+		_grant(card)
 	return card
 
-func reroll() -> bool:
-	if phase != Phase.SHOP or credits < REROLL_PRICE:
+func item_price(card: Catalog.Card) -> int:
+	return ceili(card.price * (1.0 + 0.25 * maxi(wave - 1, 0))) + purchases + paid_rerolls
+
+func reroll_price() -> int:
+	return REROLL_PRICE + 2 * maxi(wave - 1, 0) + purchases + 2 * paid_rerolls
+
+func can_buy(card: Catalog.Card, can_heal: bool) -> bool:
+	return phase == Phase.SHOP and credits >= item_price(card) and not purchased.has(card.id) \
+		and (card.id != &"heal_now" or can_heal)
+
+func can_reroll(can_heal: bool) -> bool:
+	if phase != Phase.SHOP or credits < reroll_price():
 		return false
-	credits -= REROLL_PRICE
-	_offer_shop()
+	for card: Catalog.Card in _shop_pool(can_heal):
+		var is_visible: bool = false
+		for listed: Catalog.Card in offers:
+			is_visible = is_visible or listed.id == card.id
+		if not is_visible:
+			return true
+	return false
+
+func reroll(can_heal: bool) -> bool:
+	if not can_reroll(can_heal):
+		return false
+	credits -= reroll_price()
+	paid_rerolls += 1
+	offers = _draw(_shop_pool(can_heal), offers)
 	return true
 
 func rank(id: StringName) -> int:
@@ -123,10 +162,16 @@ func has_stunt(id: StringName) -> bool:
 
 func _offer_level() -> void:
 	phase = Phase.LEVEL
-	offers = _draw(_for_fighter(Catalog.upgrades()))
+	var pool: Array[Catalog.Card] = _for_fighter(Catalog.upgrades())
+	if wave == WAVE_COUNT - 1:
+		pool = pool.filter(func(card: Catalog.Card) -> bool:
+			return card.id not in [&"cash", &"magnet", &"heal"])
+	offers = _draw(pool)
 
-func _offer_shop() -> void:
-	offers = _draw(_for_fighter(Catalog.shop()), offers if phase == Phase.SHOP else [])
+func _shop_pool(can_heal: bool) -> Array[Catalog.Card]:
+	return _for_fighter(Catalog.shop()).filter(func(card: Catalog.Card) -> bool:
+		return not purchased.has(card.id) and not bought_unique.has(card.id) \
+			and (card.id != &"heal_now" or can_heal))
 
 func _grant(card: Catalog.Card) -> void:
 	upgrades[card.id] = rank(card.id) + 1
@@ -134,7 +179,7 @@ func _grant(card: Catalog.Card) -> void:
 func _for_fighter(cards: Array[Catalog.Card]) -> Array[Catalog.Card]:
 	var pool: Array[Catalog.Card] = []
 	for card: Catalog.Card in cards:
-		if (card.fighter == -1 or card.fighter == fighter) and (card.price == 0 or not purchased.has(card.id)):
+		if card.fighter == -1 or card.fighter == fighter:
 			pool.append(card)
 	return pool
 

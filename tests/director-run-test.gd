@@ -49,13 +49,16 @@ func _test_run(kind: State.Fighter.Kind) -> void:
 		state.health -= 1
 		if not state.run.offers.is_empty():
 			var balance: int = state.run.credits
+			var price: int = state.run.item_price(state.run.offers[0])
 			var card: Run.Catalog.Card = state.run.buy(0, true)
 			state.apply_card(card)
-			_check(card != null and state.run.credits == balance - card.price, "Buying charges the listed price")
-			_check(state.run.buy(0, true) == null, "Sold card cannot charge twice")
+			if balance >= price:
+				_check(card != null and state.run.credits == balance - price, "Buying charges the listed price")
+			_check(state.run.buy(0, true) == null, "Sold or unaffordable card cannot charge twice")
 		var balance: int = state.run.credits
-		var did_reroll: bool = state.run.reroll()
-		_check(state.run.credits == balance - (Run.REROLL_PRICE if did_reroll else 0), "Reroll respects balance")
+		var price: int = state.run.reroll_price()
+		var did_reroll: bool = state.run.reroll(true)
+		_check(state.run.credits == balance - (price if did_reroll else 0), "Reroll respects balance")
 		state.run.open_films()
 	state.prepare(kind, 17)
 	state.begin_scene(0)

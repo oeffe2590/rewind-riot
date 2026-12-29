@@ -68,7 +68,10 @@ func _select(index: int) -> void:
 			if index == 3:
 				_open_lab()
 				return
-			state.prepare(index as Fighter.Kind, menu.get_run_seed())
+			var run_seed: int = menu.get_run_seed()
+			if run_seed < 0:
+				return
+			state.prepare(index as Fighter.Kind, run_seed)
 		Run.Phase.FILM:
 			if state.begin_scene(index):
 				menu.hide()
@@ -79,7 +82,7 @@ func _select(index: int) -> void:
 			state.apply_card(state.run.choose_upgrade(index))
 		Run.Phase.SHOP:
 			match index:
-				3: state.run.reroll()
+				3: state.run.reroll(state.health < state.max_health)
 				4: state.run.open_films()
 				_: state.apply_card(state.run.buy(index, state.health < state.max_health))
 		Run.Phase.WON, Run.Phase.LOST:

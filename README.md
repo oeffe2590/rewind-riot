@@ -1,25 +1,38 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. In der Testfassung v0.4 spielt Echo mit Zeit, Knox mit Impuls und Roxy mit Raum. Sie teilen dieselbe Arena, dieselben Gegnerregeln und denselben Startseed.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.5 führt Echo, Knox oder Roxy durch fünf Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
 
-## Start
+## Director’s Cut starten
 
-Unter Linux im Projektordner `./run-local` ausführen. Der Starter verwendet das lokal bereitgestellte Godot 4.8 Standard. In einem frischen Checkout kann `REWIND_GODOT` auf eine [offizielle portable Godot-4.8-Binärdatei](https://godotengine.org/download/archive/4.8-stable/) zeigen. Alternativ lässt sich `project.godot` im Godot-Manager öffnen und mit F6 für die Arena-Szene oder F5 für das Projekt starten.
+Unter Linux im Projektordner `./run-local` ausführen. Alternativ den passenden x86_64-Export öffnen. Der Starter verwendet Godot 4.8 Standard. In einem frischen Checkout kann `REWIND_GODOT` auf die [offizielle portable Godot-4.8-Binärdatei](https://godotengine.org/download/archive/4.8-stable/) zeigen. Im Godot-Editor startet F5 den Director’s Cut.
 
-Die Arena startet mit **Echo · Originalspur**. **F3** startet Knox mit **Pile-Up**, **F4** Roxy mit **Clothesline**. Nach 1,5 Sekunden erscheint die erste Kopie. Rot markiert Nahkämpfer, orange Dreiecke markieren Fernkämpfer. Blaue Kristalle geben beim Einsammeln je einen EP. Grüne und türkise Striche sind eigene Schüsse beziehungsweise Echo-Schüsse, orange Quadrate gegnerische Schüsse.
+Wähle die Figur und einen der drei Startfilme. Ohne Seed startet ein neuer Zufallslauf. Eine Zahl aus bis zu neun Ziffern wiederholt den Ausgangszufall für dieselbe Figur und dieselben Entscheidungen. Jede Filmkarte nennt die Gefahr für die nächste Szene und den Stunt, der bis zum Run-Ende bleibt.
 
 | Aktion | Tastatur / Maus | Gamepad |
 | --- | --- | --- |
 | Bewegen | WASD | Linker Stick |
-| Manuell zielen (Echo, Knox B, Roxy C) | Linke Maustaste im Spielfeld halten | Rechter Stick |
-| Automatisch zielen (Echo) | Maustaste loslassen | Rechten Stick loslassen |
-| Fähigkeit | Leertaste | X |
-| Wieder mit demselben Seed starten | R | Start |
-| Labor öffnen | F1 | Back |
-| Figur wechseln | F2 Echo, F3 Knox, F4 Roxy oder Labor | Im Labor LB/RB |
-| Variante wechseln | 1–5 für Echo, 1–6 für Knox und Roxy oder Labor | Im Labor Steuerkreuz links/rechts |
+| Echo vorübergehend manuell zielen | Linke Maustaste im Spielfeld halten | Rechter Stick |
+| Echo überladen / Roxys Kette verankern | Leertaste | X |
+| Menü bedienen | Maus oder Pfeiltasten und Enter | Steuerkreuz und A |
+| Labor von der Besetzung aus öffnen | F1 | Back |
 
-## Figuren und Varianten vergleichen
+- **Echo – Time Fracture.** Überladen liefert zusätzliche Zeitkopien. An der roten Spur Schaden austeilen und quer zu ihr ausweichen.
+- **Knox – Controlled Chaos.** Mit Anlauf sammeln und scharf abbiegen. An die Flanke zum Umlenken, von hinten zum Beschleunigen. Die rote Front stößt Knox zurück. Zusammenstoßende Lawinen explodieren.
+- **Roxy – Breaking Point.** Die Fähigkeit halten, um die Kugel zu verankern. Unter hohem Zug loslassen, um den Angriff zu verstärken. Bei voller Spannung schießt die Kugel über Roxy hinaus.
+
+Kills zahlen Credits aus. Blaue Kristalle liefern EP, wenn die Figur nah genug vorbeiläuft. Der CUT stoppt den Kampf. Ab dem ersten CUT zeigt der Shop den Kontostand, die aktuellen Preise und den Preis des nächsten Neuwürfelns. Du kannst direkt zur Filmwahl weitergehen. Nach Welle 5 zeigt der Abspann den Run und seinen Seed.
+
+### Preise in der Videothek
+
+Je drei Kills bringen zwei Credits. Abgeschlossene Szenen bringen vor dem nächsten Shop zusätzlich `Welle + 5` Credits. Der Levelbonus **Box Office** erhöht den Erlös jeder Dreiergruppe.
+
+- Waren kosten `ceil(Basispreis × (1 + 0,25 × (Welle − 1))) + Käufe + Neuwürfe`.
+- Neuwürfeln kostet `4 + 2 × (Welle − 1) + Käufe + 2 × Neuwürfe` und wird nur angeboten, wenn eine neue nutzbare Karte im Pool liegt.
+- Die Zähler gelten für erfolgreiche Aktionen im gesamten Run. First Aid und steigerbare Waren können nach einem CUT wieder in der Auslage erscheinen. Gekaufte Karten lassen sich in derselben Auslage nicht erneut abrechnen. Levelwahl und Filmwahl kosten keine Credits.
+
+## Figuren und Varianten im Labor vergleichen
+
+F1 auf der Besetzung öffnet das separate v0.4-Variantenlabor. F5 wechselt aus dem Labor zur Besetzung.
 
 F3 und F4 starten die neuen Varianten direkt mit demselben Seed und den aktuellen Laborwerten. F2 kehrt zur gewählten Echo-Variante zurück. Das Labor bleibt bei der Figurenauswahl pausiert und merkt sich die zuletzt ausgewählte Variante jeder Figur. 1–5 öffnen die Vergleichsvarianten, 6 wählt Pile-Up oder Clothesline. Ein Variantenwechsel setzt den Spezialzustand zurück. Beim Eingeben eines Laborwerts gehören die Ziffern dem Eingabefeld.
 
@@ -75,6 +88,10 @@ Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle
 ./run-local --headless --script res://tests/arena-test.gd
 ./run-local --headless --script res://tests/knox-test.gd
 ./run-local --headless --script res://tests/roxy-test.gd
+./run-local --headless --script res://tests/director-run-test.gd
+./run-local --headless --script res://tests/director-risk-test.gd
+./run-local --headless --script res://tests/director-film-test.gd
+./run-local --headless --script res://tests/director-shop-test.gd
 capture_directory="$(mktemp -d)"
 ./run-local --script res://tests/arena-visual-test.gd -- "$capture_directory"
 ./run-local --headless --script res://tests/arena-benchmark.gd
