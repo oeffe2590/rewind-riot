@@ -168,4 +168,5 @@ func _draw_elite() -> void:
 	var bar: Vector2 = position - Vector2(17, 18)
 	draw_rect(Rect2(bar, Vector2(34, 3)), PANEL)
 	draw_rect(Rect2(bar, Vector2(34.0 * enemy.health / elite.maximum_health, 3)), body)
-	_center(elite.title() + "   %d/%d LP" % [enemy.health, elite.maximum_health], 71.0, 11, color)
+	var status: String = "  ·  Fangsicher" if state.tick < enemy.capture_protected_until else ""
+	_center(elite.title() + "   %d/%d LP" % [enemy.health, elite.maximum_health] + status, 71.0, 11, color)

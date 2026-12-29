@@ -13,6 +13,8 @@ func _initialize() -> void:
 			_test_matchup(kind as State.Fighter.Kind, style)
 		_test_dodge(style)
 	_test_timeout()
+	for kind: int in range(3):
+		_test_natural(kind as State.Fighter.Kind)
 	print("Director elites: %d checks, %d failures." % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -81,8 +83,10 @@ func _test_matchup(kind: State.Fighter.Kind, style: Elite.Style) -> void:
 					if not enemy.is_captured and enemy.health < state.elite.maximum_health - pass_index * 3:
 						break
 				if pass_index == 0:
-					_check(enemy.health == state.elite.maximum_health - 3 and not enemy.is_captured,
-						"Wall impact damages and releases a surviving elite")
+					_check(enemy.health == state.elite.maximum_health - 3 and not enemy.is_captured
+						and enemy.capture_protected_until > state.tick and enemy.knockback != Vector2.ZERO,
+						"Wall impact releases a surviving elite with a capture grace period and recoil")
+					_wait_release(state, enemy)
 		State.Fighter.Kind.ROXY:
 			for pass_index: int in range(3):
 				if enemy.health <= 0:
@@ -97,10 +101,57 @@ func _test_matchup(kind: State.Fighter.Kind, style: Elite.Style) -> void:
 				for frame: int in range(18):
 					state.step(Vector2.ZERO, Vector2.ZERO)
 				if pass_index == 0:
-					_check(enemy.health > 0 and enemy.health < state.elite.maximum_health,
-						"Reeling damages and releases a surviving elite")
+					_check(enemy.health > 0 and enemy.health < state.elite.maximum_health
+						and enemy.capture_protected_until > state.tick,
+						"Reeling damages and releases a surviving elite with a capture grace period")
+				if enemy.health > 0:
+					_wait_release(state, enemy)
 	_check(enemy.health <= 0 and state.kills == 1 and state.health > 0 and state.run.credits == 3 and state.experience >= 2,
 		"%s defeats %s with core kit in wave 2 and earns one payout" % [State.Fighter.NAMES[kind], state.elite.title()])
+
+func _wait_release(state: State, enemy: State.Enemy) -> void:
+	while state.tick < enemy.capture_protected_until and not state.is_dead:
+		state.step(Vector2.ZERO, Vector2.ZERO)
+
+func _test_natural(kind: State.Fighter.Kind) -> void:
+	var state: State = _fixture(kind, Elite.Style.BULL)
+	var enemy: State.Enemy = state.elite.enemy
+	if enemy == null:
+		return
+	var hold_ticks: int
+	var time_from_entry: int
+	for frame: int in range(1130):
+		var offset: Vector2 = enemy.position - state.player_position
+		var distance: float = offset.length()
+		var travel: Vector2 = offset.normalized()
+		var hold: bool = false
+		match kind:
+			State.Fighter.Kind.ECHO:
+				travel = travel.orthogonal() if distance > 64.0 else -travel
+			State.Fighter.Kind.KNOX:
+				if state.risk.pushing != null:
+					travel = state.risk.pushing.direction
+				elif state.tick < enemy.capture_protected_until or distance < 18.0:
+					travel = travel.orthogonal().rotated(-0.49)
+			State.Fighter.Kind.ROXY:
+				var ball: State.Roxy.Ball = state.roxy.balls[0]
+				var near_line: Vector2 = Geometry2D.get_closest_point_to_segment(enemy.position, state.player_position, ball.position)
+				if state.roxy.chain_phase == State.Roxy.ChainPhase.ANCHORED:
+					hold = not enemy.is_captured and hold_ticks < 29
+					travel = (enemy.position - ball.position).normalized()
+				elif state.roxy.chain_phase == State.Roxy.ChainPhase.FREE:
+					hold = state.tick >= enemy.capture_protected_until and near_line.distance_to(enemy.position) < 19.0
+				if not hold and distance < 36.0:
+					travel = travel.orthogonal().rotated(-0.48)
+		hold_ticks = hold_ticks + 1 if hold else 0
+		state.step(travel, Vector2.ZERO, false, hold)
+		time_from_entry = frame + 1
+		if enemy.health <= 0 or state.is_dead:
+			break
+	print("%s natural elite: %d steps, %d player HP, %d elite HP" %
+		[State.Fighter.NAMES[kind], time_from_entry, state.health, enemy.health])
+	_check(enemy.health <= 0 and state.health > 0 and state.kills == 1,
+		"%s defeats an elite from its actual entrance using movement and the regular ability" % State.Fighter.NAMES[kind])
 
 func _test_dodge(style: Elite.Style) -> void:
 	var state: State = _fixture(State.Fighter.Kind.KNOX, style)

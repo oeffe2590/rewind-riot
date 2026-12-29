@@ -206,6 +206,17 @@ func _capture(enemy: Enemy, captives: Array[Enemy]) -> void:
 	if enemy.pattern == EnemyPattern.ELITE:
 		elite.capture(self)
 
+func _release_captives(captives: Array[Enemy]) -> void:
+	for enemy: Enemy in captives:
+		if enemy.pattern == EnemyPattern.ELITE and enemy.health > 0:
+			enemy.capture_protected_until = tick + 72
+			var direction: Vector2 = (enemy.position - player_position).normalized()
+			if direction == Vector2.ZERO or not FIELD.grow(-14.0).has_point(enemy.position + direction * 34.0):
+				direction = (FIELD.get_center() - enemy.position).normalized()
+			enemy.knockback = direction * 240.0
+			elite.capture(self)
+	super._release_captives(captives)
+
 func _move_enemy(enemy: Enemy, direction: Vector2, distance_squared: float, speed: float) -> void:
 	speed = films.manipulate_enemy(self, run, enemy, speed + WAVE_SPEED_BONUS[wave - 1])
 	speed = sets.adjust_speed(enemy, speed)

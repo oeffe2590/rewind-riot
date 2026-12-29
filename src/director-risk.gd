@@ -225,8 +225,9 @@ func _gather(arena: Arena, pile: Pile, start: Vector2, end: Vector2, radius: flo
 			for enemy: Arena.Enemy in arena.grid[row * Arena.GRID_COLUMNS + column]:
 				if pile.captives.size() == Knox.MAX_PILE_ENEMIES:
 					return
-				if enemy.health > 0 and not enemy.is_captured and (enemy.position - start).dot(frontal) >= 0.0 and (
-					arena._hit_fraction(start, end, enemy.position, radius) <= 1.0):
+				if enemy.health > 0 and not enemy.is_captured and arena.tick >= enemy.capture_protected_until \
+						and (enemy.position - start).dot(frontal) >= 0.0 \
+						and arena._hit_fraction(start, end, enemy.position, radius) <= 1.0:
 					arena._capture(enemy, pile.captives)
 
 func _resolve_pile_collision(arena: Arena, helmet: int, impact_bonus: int, damage_bonus: int) -> void:

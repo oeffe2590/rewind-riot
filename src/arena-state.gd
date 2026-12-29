@@ -34,6 +34,7 @@ class Enemy:
 	var hit_wall: bool
 	var next_ball_hit_tick: int
 	var is_captured: bool
+	var capture_protected_until: int
 
 class Projectile:
 	var position: Vector2
@@ -590,7 +591,7 @@ func _sweep_chain(old_position: Vector2, pivot: Vector2) -> void:
 			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
 				if chain_enemies.size() >= Roxy.MAX_CHAIN_ENEMIES:
 					return
-				if enemy.health <= 0 or enemy.is_captured:
+				if enemy.health <= 0 or enemy.is_captured or tick < enemy.capture_protected_until:
 					continue
 				if _crosses_chain(old_position, pivot, enemy):
 					_capture(enemy, chain_enemies)
