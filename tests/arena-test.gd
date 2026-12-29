@@ -208,10 +208,10 @@ func _test_live_scene() -> void:
 	_send_key(KEY_SPACE)
 	for index: int in range(3):
 		arena._physics_process(State.STEP_SECONDS)
-	_check(arena.state.tick == 0 and arena.pending_echo_actions == 1,
+	_check(arena.state.tick == 0 and arena.pending_ability_presses == 1,
 		"Echo input waits for a simulation tick at 0.25 speed")
 	arena._physics_process(State.STEP_SECONDS)
-	_check(arena.state.tape.recording and arena.pending_echo_actions == 0, "Slow tick consumes queued action")
+	_check(arena.state.tape.recording and arena.pending_ability_presses == 0, "Slow tick consumes queued action")
 	_send_key(KEY_F1)
 	_check(arena.lab.visible, "F1 opens the lab through the input path")
 	arena.lab.mode_buttons[Tape.Mode.RETARGET].pressed.emit()
@@ -224,6 +224,22 @@ func _test_live_scene() -> void:
 	arena.lab.restart_requested.emit()
 	_check(not arena.lab.visible and arena.state.tick == 0 and arena.state.health == arena.settings.max_health,
 		"Lab restart resumes the arena from step zero")
+	_send_key(KEY_F3)
+	_check(arena.state.fighter == State.Fighter.Kind.KNOX and arena.state.variant == 0
+		and arena.state.tick == 0 and arena.state.max_health == arena.settings.max_health + 2,
+		"F3 changes fighter with a fresh run and Knox's health")
+	_send_key(KEY_5)
+	_check(arena.state.variant == 4, "Number keys select Knox variants")
+	_send_key(KEY_F2)
+	_check(arena.state.fighter == State.Fighter.Kind.ECHO and arena.state.tape.mode == Tape.Mode.RETARGET,
+		"Returning to Echo restores the selected variant")
+	_send_key(KEY_F1)
+	_send_joy_button(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(arena.lab.visible and arena.state.fighter == State.Fighter.Kind.KNOX and arena.state.variant == 4,
+		"Controller shoulder cycles fighter without leaving the lab")
+	_send_joy_button(JOY_BUTTON_LEFT_SHOULDER)
+	_check(arena.lab.visible and arena.state.fighter == State.Fighter.Kind.ECHO,
+		"Other shoulder cycles back to Echo")
 	arena.queue_free()
 	await process_frame
 

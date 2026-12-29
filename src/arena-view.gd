@@ -1,7 +1,7 @@
 extends Node2D
 
 const State = preload("res://src/arena-state.gd")
-const Tape = preload("res://src/echo-tape.gd")
+const Fighter = State.Fighter
 const INK := Color("#e6f0f3")
 const MUTED := Color("#9cb3bf")
 const DIM := Color("#65808d")
@@ -11,14 +11,7 @@ const RED := Color("#f07079")
 const ORANGE := Color("#ffad6e")
 const BLUE := Color("#70baff")
 const PANEL := Color("#101e29")
-const MODE_LABELS: Array[String] = ["A · Solo", "B · Originalspur", "C · Neue Ziele", "D · Rückblick", "E · Handaufnahme"]
-const MODE_HINTS: Array[String] = [
-	"Nur Echo ist aktiv. Referenz für den Vergleich.",
-	"Kopien wiederholen Route und Schüsse in Originalrichtung.",
-	"Kopien zielen bei jedem aufgezeichneten Schuss neu.",
-	"Leertaste / X spielt die letzten Sekunden der Route ab.",
-	"Leertaste / X startet die Aufnahme und spielt sie beim zweiten Druck ab."
-]
+
 
 var state: State
 var font: Font = ThemeDB.fallback_font
@@ -44,7 +37,10 @@ func _draw() -> void:
 		_diamond(crystal, 4.0, BLUE)
 	for enemy: State.Enemy in state.enemies:
 		var color: Color = ORANGE if enemy.is_ranged else RED
-		if enemy.hit_ticks > 0:
+		if enemy.flight_ticks > 0:
+			draw_line(enemy.position, enemy.position - enemy.knockback * 0.07, Fighter.COLORS[Fighter.Kind.KNOX], 2)
+			color = Fighter.COLORS[Fighter.Kind.KNOX]
+		elif enemy.hit_ticks > 0:
 			color = INK
 		if enemy.is_ranged:
 			var direction: Vector2 = (state.player_position - enemy.position).normalized()
@@ -62,8 +58,21 @@ func _draw() -> void:
 	for copy: Vector2 in state.tape.copies:
 		draw_circle(copy, 8, Color(TEAL, 0.27))
 		draw_arc(copy, 8, 0, TAU, 20, Color(TEAL, 0.75), 1.0, true)
-	var player_color: Color = INK if state.hit_ticks > 24 else GREEN
-	draw_circle(state.player_position, 8, player_color)
+	var accent: Color = Fighter.COLORS[state.fighter]
+	if state.effect_ticks > 0:
+		var progress: float = 1.0 - state.effect_ticks / 16.0
+		draw_arc(state.effect_origin, lerpf(8.0, state.effect_radius, progress), 0.0, TAU, 28,
+			Color(accent, 1.0 - progress), 2.0, true)
+	if state.shield_ticks > 0:
+		draw_arc(state.player_position, 12, 0.0, TAU, 20, accent, 1.0, true)
+	var player_color: Color = INK if state.hit_ticks > 24 else (GREEN if state.fighter == Fighter.Kind.ECHO else accent)
+	if state.fighter == Fighter.Kind.KNOX:
+		if state.knox.dash_ticks > 0:
+			draw_line(state.player_position, state.player_position - state.knox.dash_direction * 24,
+				Color(accent, 0.6), 4.0)
+		draw_rect(Rect2(state.player_position - Vector2.ONE * 8, Vector2.ONE * 16), player_color)
+	else:
+		draw_circle(state.player_position, 8, player_color)
 	draw_line(state.player_position, state.player_position + state.player_facing * 12, player_color, 2)
 	_draw_hud()
 	if state.is_dead and not menu_visible:
@@ -99,17 +108,21 @@ func _draw_projectiles() -> void:
 
 func _draw_hud() -> void:
 	_label("REWIND RIOT", Vector2(16, 23), 19, INK)
-	_label("ECHO  /  ARENATEST", Vector2(17, 40), 10, MUTED)
-	_label("LP  %d/%d" % [state.health, state.settings.max_health], Vector2(183, 20), 11, GREEN)
+	_label(Fighter.NAMES[state.fighter].to_upper() + "  /  ARENATEST", Vector2(17, 40), 10, MUTED)
+	_label("LP  %d/%d" % [state.health, state.max_health], Vector2(183, 20), 11, GREEN)
 	draw_rect(Rect2(183, 28, 83, 5), Color("#264032"))
-	draw_rect(Rect2(183, 28, 83.0 * state.health / state.settings.max_health, 5), GREEN)
+	draw_rect(Rect2(183, 28, 83.0 * state.health / state.max_health, 5), GREEN)
 	_label("WELLE  %02d" % state.wave, Vector2(289, 22), 12, INK)
 	_label("%d EP" % state.experience, Vector2(289, 39), 11, BLUE)
-	_label(MODE_LABELS[state.tape.mode], Vector2(398, 22), 13, TEAL)
-	_label("Seed %d" % state.settings.seed_value, Vector2(398, 39), 10, MUTED)
+	var accent: Color = Fighter.COLORS[state.fighter]
+	_label(Fighter.label(state.fighter, state.variant), Vector2(398, 22), 13, accent)
+	var status: String = "Seed %d" % state.settings.seed_value
+	if state.fighter == Fighter.Kind.KNOX:
+		status = "Konter  %d / 3" % state.knox.counter_hits if state.variant == 4 else "Ladung  %d %%" % roundi(state.knox.charge * 100.0)
+	_label(status, Vector2(398, 39), 10, MUTED)
 	_label("F1  Labor", Vector2(558, 27), 12, INK)
-	var hint: String = MODE_HINTS[state.tape.mode]
-	var hint_color: Color = TEAL
+	var hint: String = Fighter.hint(state.fighter, state.variant)
+	var hint_color: Color = accent
 	if state.tape.recording:
 		var elapsed: float = (state.tick - state.tape.manual_start_tick) * State.STEP_SECONDS
 		hint = "● Aufnahme  %.1f / 4 s   ·   Leertaste / X spielt ab" % elapsed
@@ -120,7 +133,7 @@ func _draw_hud() -> void:
 		hint = "Nächste Welle in %.1f s" % ((state.next_wave_tick - state.tick) * State.STEP_SECONDS)
 	_label(hint, Vector2(16, 329), 12, hint_color)
 	var aim_label: String = "Mausziel" if uses_mouse else "Autoziel"
-	_label("WASD / LS  Bewegen   ·   LMT halten / RS  Zielen   ·   %s   ·   R / Start  Neustart" % aim_label,
+	_label("WASD / LS  Laufen  ·  LMT / RS  Zielen  ·  %s  ·  1–5  Variante  ·  F2–F3  Figur  ·  R  Neu" % aim_label,
 		Vector2(16, 348), 11, MUTED)
 
 func _diamond(center: Vector2, radius: float, color: Color) -> void:

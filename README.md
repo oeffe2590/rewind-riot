@@ -1,10 +1,10 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für einen 2D-Arena-Shooter. Der Spieltest untersucht, ob sich eine bewusst gelaufene Route und die dazu abgegebenen Schüsse mit späteren Echo-Kopien taktisch nutzen lassen. Fünf Varianten teilen dieselbe Arena, dieselben Gegnerregeln und denselben Seed.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für einen 2D-Arena-Shooter. Echo und Knox haben je fünf Varianten. Sie teilen dieselbe Arena, dieselben Gegnerregeln und denselben Startseed.
 
 ## Start
 
-Unter Linux im Projektordner `/home/oeffe/Dokumente/ChatGPT/codex-koordination/projektordner/rewind-riot` einmal `./run-local` ausführen. Der Starter verwendet das lokal bereitgestellte Godot 4.8 Standard. In einem frischen Checkout kann `REWIND_GODOT` auf eine [offizielle portable Godot-4.8-Binärdatei](https://godotengine.org/download/archive/4.8-stable/) zeigen. Alternativ lässt sich `project.godot` im Godot-Manager öffnen und mit F6 für die Arena-Szene oder F5 für das Projekt starten.
+Unter Linux im Projektordner `./run-local` ausführen. Der Starter verwendet das lokal bereitgestellte Godot 4.8 Standard. In einem frischen Checkout kann `REWIND_GODOT` auf eine [offizielle portable Godot-4.8-Binärdatei](https://godotengine.org/download/archive/4.8-stable/) zeigen. Alternativ lässt sich `project.godot` im Godot-Manager öffnen und mit F6 für die Arena-Szene oder F5 für das Projekt starten.
 
 Die Arena beginnt sofort mit **B · Originalspur**. Nach 1,5 Sekunden erscheint die erste Kopie. Rot markiert Nahkämpfer, orange Dreiecke markieren Fernkämpfer. Blaue Kristalle geben beim Einsammeln je einen EP. Grüne und türkise Striche sind eigene Schüsse beziehungsweise Echo-Schüsse, orange Quadrate gegnerische Schüsse.
 
@@ -13,12 +13,17 @@ Die Arena beginnt sofort mit **B · Originalspur**. Nach 1,5 Sekunden erscheint 
 | Bewegen | WASD | Linker Stick |
 | Manuell zielen | Linke Maustaste im Spielfeld halten | Rechter Stick |
 | Automatisch zielen | Maustaste loslassen | Rechten Stick loslassen |
-| Aktion für D und E | Leertaste | X |
+| Fähigkeit | Leertaste | X |
 | Wieder mit demselben Seed starten | R | Start |
 | Labor öffnen | F1 | Back |
+| Figur wechseln | F2 Echo, F3 Knox oder Labor | Im Labor LB/RB |
 | Variante wechseln | 1–5 oder Labor | Im Labor Steuerkreuz links/rechts |
 
-## Echo vergleichen
+## Figuren und Varianten vergleichen
+
+F2 und F3 starten einen neuen Lauf mit gleichem Seed und den aktuellen Laborwerten. Das Labor bleibt bei der Figurenauswahl pausiert. Das Spiel merkt sich die gewählte Variante je Figur. 1–5 wechseln die Variante sofort und löschen ihren Spezialzustand. Beim Eingeben eines Laborwerts gehören die Ziffern dem Eingabefeld.
+
+### Echo
 
 Im Labor pausiert die Arena. Wähle eine Variante und drücke **Neu starten**, um dieselbe Welle mit demselben Seed und denselben Parametern zu wiederholen. Laufe zum Beispiel parallel zum oberen Rand und ziele erst quer zur Laufrichtung, dann auf die näheren Gegner. Wiederhole die Eingaben in A, B und C. Beobachte, ob die spätere Kopie dort schießt, wo du sie haben wolltest.
 
@@ -32,10 +37,23 @@ Im Labor pausiert die Arena. Wähle eine Variante und drücke **Neu starten**, u
 
 Ein Variantenwechsel löscht den Echo-Verlauf und bestehende türkisfarbene Schüsse. Die übrigen Laborwerte gelten ab dem Neustart. **Start-LP**, **Startwelle** und **Seed** beziehen sich auf den nächsten Lauf. Beim Tod startet R/Start unmittelbar erneut.
 
+### Knox
+
+Knox beschleunigt und bremst träge. Er erreicht 80 % des eingestellten Lauftempos und hat zwei LP zusätzlich. Schau im HUD auf die Ladung. Autoziel lässt Gegner in deiner Laufrichtung in Reichweite der Spezialangriffe kommen. Erfolgreiche Angriffe geben kurz Schutz. Weiße Treffer, goldene Ringe und weggeschleuderte Gegner zeigen die Wirkung.
+
+| Variante | Verhalten |
+| --- | --- |
+| A · Anlauf | Mit mindestens 45 % Ladung und ausreichend Tempo einen Gegner frontal rammen. |
+| B · Kanonenkugel | Ab 30 % Ladung mit Leertaste/X durch Gegner stoßen. Manuelles Ziel hat Vorrang, dann folgen Bewegung und Blickrichtung. |
+| C · Domino | Ab 35 % Ladung einen Gegner im Lauf in einen weiteren Gegner schleudern. |
+| D · Vollbremsung | Ab 30 % Ladung mit Leertaste/X stehen bleiben und eine Schockwelle auslösen. Mehr Ladung erhöht Reichweite und Schaden. |
+| E · Konter | Bis zu drei erlittene Treffer speichern. Leertaste/X löst einen Nahbereichskonter aus. |
+
 ## Prüfen und exportieren
 
 ```bash
 ./run-local --headless --script res://tests/arena-test.gd
+./run-local --headless --script res://tests/knox-test.gd
 mkdir -p build
 ./run-local --script res://tests/arena-visual-test.gd -- "$PWD/build"
 ./run-local --headless --script res://tests/arena-benchmark.gd

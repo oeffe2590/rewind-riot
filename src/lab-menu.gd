@@ -1,17 +1,21 @@
 extends Control
 
-signal mode_changed(mode: Tape.Mode)
+signal mode_changed(mode: int)
+signal fighter_changed(fighter: Fighter.Kind)
 signal restart_requested
 signal resume_requested
 
 const State = preload("res://src/arena-state.gd")
-const Tape = preload("res://src/echo-tape.gd")
+const Fighter = State.Fighter
 const View = preload("res://src/arena-view.gd")
 
+var fighter: Fighter.Kind
+var fighter_buttons: Array[Button] = []
+var echo_controls: Array[Control] = []
 var mode_buttons: Array[Button] = []
 var help: Label
 
-func setup(settings: State.Settings, mode: Tape.Mode) -> void:
+func setup(settings: State.Settings, mode: int) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	size = Vector2(640, 360)
 	var shade := ColorRect.new()
@@ -20,8 +24,8 @@ func setup(settings: State.Settings, mode: Tape.Mode) -> void:
 	add_child(shade)
 
 	var panel := Panel.new()
-	panel.position = Vector2(50, 23)
-	panel.size = Vector2(540, 314)
+	panel.position = Vector2(42, 13)
+	panel.size = Vector2(556, 334)
 	panel.add_theme_stylebox_override("panel", _box(View.PANEL, Color("#3d626e")))
 	add_child(panel)
 
@@ -36,43 +40,65 @@ func setup(settings: State.Settings, mode: Tape.Mode) -> void:
 	ui_theme.set_stylebox("normal", "LineEdit", _box(Color("#0b171f"), Color("#35505d")))
 	theme = ui_theme
 
-	_label("ECHO-LABOR", Vector2(69, 33), 19, View.TEAL)
-	_label("Pausiert  ·  Steuerkreuz ← →", Vector2(422, 39), 11, View.MUTED)
+	_label("ARENA-LABOR", Vector2(62, 24), 19, View.TEAL)
+	_label("PAUSIERT", Vector2(515, 30), 11, View.MUTED)
+	var fighter_group := ButtonGroup.new()
+	for index: int in range(Fighter.LABELS.size()):
+		var button: Button = _button("F%d   %s" % [index + 2, Fighter.NAMES[index]],
+			Vector2(62 + index * 111, 53), Vector2(103, 24))
+		button.toggle_mode = true
+		button.button_group = fighter_group
+		button.pressed.connect(fighter_changed.emit.bind(index as Fighter.Kind))
+		fighter_buttons.append(button)
+	_label("LB / RB  Figur", Vector2(426, 50), 11, View.MUTED)
+	_label("Steuerkreuz ← →  Variante", Vector2(426, 64), 11, View.MUTED)
 	var group := ButtonGroup.new()
-	var x: float = 69.0
-	var widths: Array[float] = [84.0, 100.0, 96.0, 96.0, 108.0]
-	for index: int in range(View.MODE_LABELS.size()):
-		var button: Button = _button(View.MODE_LABELS[index], Vector2(x, 63), Vector2(widths[index], 23))
+	var x: float = 62.0
+	for index: int in range(5):
+		var button: Button = _button("", Vector2(x, 86), Vector2(100, 23))
 		button.add_theme_font_size_override("font_size", 11)
-		x += widths[index] + 4.0
+		x += 104.0
 		button.toggle_mode = true
 		button.button_group = group
-		button.pressed.connect(_emit_mode.bind(index as Tape.Mode))
+		button.pressed.connect(_emit_mode.bind(index))
 		mode_buttons.append(button)
-	help = _label("", Vector2(69, 92), 11, View.MUTED)
+	help = _label("", Vector2(62, 115), 11, View.MUTED)
+
+	var echo_first: int = get_child_count()
+	_number("Kopien", &"copy_count", settings, Vector2(69, 143))
+	_number("Abstand (s)", &"delay_seconds", settings, Vector2(69, 168))
+	for index: int in range(echo_first, get_child_count()):
+		echo_controls.append(get_child(index) as Control)
+	_number("Lauftempo", &"player_speed", settings, Vector2(69, 193))
+	_number("Schüsse / s", &"shots_per_second", settings, Vector2(69, 218))
+	_number("Schaden", &"damage", settings, Vector2(69, 243))
+	_number("Basis-LP", &"max_health", settings, Vector2(69, 268))
+	_number("Projektiltempo", &"projectile_speed", settings, Vector2(328, 143))
+	_number("Gegnerdichte ×", &"enemy_density", settings, Vector2(328, 168))
+	_number("Spawns / s", &"spawns_per_second", settings, Vector2(328, 193))
+	_number("Startwelle", &"start_wave", settings, Vector2(328, 218))
+	_number("Spieltempo ×", &"game_speed", settings, Vector2(328, 243))
+	_number("Seed", &"seed_value", settings, Vector2(328, 268))
+	_label("Figurenwechsel startet neu. Parameter gelten ab Neustart.", Vector2(69, 295), 11, View.MUTED)
+	_button("Neu starten", Vector2(69, 313), Vector2(123, 24)).pressed.connect(restart_requested.emit)
+	_button("Fortsetzen · F1", Vector2(423, 313), Vector2(147, 24)).pressed.connect(resume_requested.emit)
+
+	set_fighter(Fighter.Kind.ECHO, mode)
+
+func set_fighter(next_fighter: Fighter.Kind, mode: int) -> void:
+	fighter = next_fighter
+	fighter_buttons[fighter].set_pressed_no_signal(true)
+	for control: Control in echo_controls:
+		control.visible = fighter == Fighter.Kind.ECHO
+	for index: int in range(mode_buttons.size()):
+		mode_buttons[index].text = Fighter.label(fighter, index)
 	set_mode(mode)
 
-	_number("Kopien", &"copy_count", settings, Vector2(69, 118))
-	_number("Abstand (s)", &"delay_seconds", settings, Vector2(69, 143))
-	_number("Lauftempo", &"player_speed", settings, Vector2(69, 168))
-	_number("Schüsse / s", &"shots_per_second", settings, Vector2(69, 193))
-	_number("Schaden", &"damage", settings, Vector2(69, 218))
-	_number("Start-LP", &"max_health", settings, Vector2(69, 243))
-	_number("Projektiltempo", &"projectile_speed", settings, Vector2(328, 118))
-	_number("Gegnerdichte ×", &"enemy_density", settings, Vector2(328, 143))
-	_number("Spawns / s", &"spawns_per_second", settings, Vector2(328, 168))
-	_number("Startwelle", &"start_wave", settings, Vector2(328, 193))
-	_number("Spieltempo ×", &"game_speed", settings, Vector2(328, 218))
-	_number("Seed", &"seed_value", settings, Vector2(328, 243))
-	_label("Parameter gelten ab Neustart. A–E wechseln sofort.", Vector2(69, 274), 11, View.MUTED)
-	_button("Neu starten", Vector2(69, 296), Vector2(123, 24)).pressed.connect(restart_requested.emit)
-	_button("Fortsetzen · F1", Vector2(423, 296), Vector2(147, 24)).pressed.connect(resume_requested.emit)
-
-func set_mode(mode: Tape.Mode) -> void:
+func set_mode(mode: int) -> void:
 	mode_buttons[mode].set_pressed_no_signal(true)
-	help.text = View.MODE_HINTS[mode]
+	help.text = Fighter.hint(fighter, mode)
 
-func _emit_mode(mode: Tape.Mode) -> void:
+func _emit_mode(mode: int) -> void:
 	set_mode(mode)
 	mode_changed.emit(mode)
 

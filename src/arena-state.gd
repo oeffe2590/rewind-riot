@@ -2,12 +2,15 @@ extends RefCounted
 
 const Settings = preload("res://src/arena-settings.gd")
 const Tape = preload("res://src/echo-tape.gd")
+const Fighter = preload("res://src/fighter.gd")
+const Knox = preload("res://src/knox.gd")
 const FIELD := Rect2(16, 52, 608, 258)
 const STEP_SECONDS: float = 1.0 / 60.0
 const GRID_SIZE: int = 32
 const GRID_COLUMNS: int = 20
 const GRID_ROWS: int = 11
 const ENEMY_RADIUS: float = 7.0
+const MAX_FLYING_ENEMIES: int = 4
 
 enum Faction { PLAYER, ECHO, HOSTILE }
 
@@ -17,6 +20,10 @@ class Enemy:
 	var health: int
 	var shot_tick: int
 	var hit_ticks: int = 0
+	var knockback: Vector2
+	var flight_ticks: int
+	var previous_position: Vector2
+	var last_dash_tick: int = -1
 
 class Projectile:
 	var position: Vector2
@@ -26,6 +33,17 @@ class Projectile:
 
 var settings: Settings
 var tape := Tape.new()
+var fighter: Fighter.Kind
+var variant: int
+var max_health: int
+var knox := Knox.new()
+var flying_enemies: Array[Enemy] = []
+var effect_origin: Vector2
+var effect_radius: float
+var effect_ticks: int
+var shield_ticks: int
+var ability_count: int
+var ability_hits: int
 var rng := RandomNumberGenerator.new()
 var enemies: Array[Enemy] = []
 var projectiles: Array[Projectile] = []
@@ -51,17 +69,22 @@ func _init() -> void:
 	for index: int in range(GRID_COLUMNS * GRID_ROWS):
 		grid.append([])
 
-func reset(next_settings: Settings, mode: Tape.Mode) -> void:
+func reset(next_settings: Settings, mode: int, next_fighter: Fighter.Kind = Fighter.Kind.ECHO) -> void:
 	settings = next_settings
+	fighter = next_fighter
+	variant = mode
+	max_health = maxi(1, settings.max_health + (2 if fighter == Fighter.Kind.KNOX else 0))
 	rng.seed = settings.seed_value
 	enemies.clear()
 	projectiles.clear()
 	crystals.clear()
 	_clear_grid()
-	tape.reset(mode)
+	_reset_ability()
+	ability_count = 0
+	ability_hits = 0
 	player_position = FIELD.get_center()
 	player_facing = Vector2.RIGHT
-	health = settings.max_health
+	health = max_health
 	experience = 0
 	kills = 0
 	tick = 0
@@ -71,40 +94,98 @@ func reset(next_settings: Settings, mode: Tape.Mode) -> void:
 	spawns_enabled = true
 	_start_wave(settings.start_wave)
 
-func change_mode(mode: Tape.Mode) -> void:
-	tape.reset(mode)
-	for index: int in range(projectiles.size() - 1, -1, -1):
-		if projectiles[index].faction == Faction.ECHO:
-			projectiles.remove_at(index)
+func change_mode(mode: int) -> void:
+	variant = mode
+	_reset_ability()
+	var survivors: int = 0
+	for projectile: Projectile in projectiles:
+		if projectile.faction != Faction.ECHO:
+			projectiles[survivors] = projectile
+			survivors += 1
+	projectiles.resize(survivors)
 
-func step(move: Vector2, aim: Vector2, echo_action: bool = false) -> void:
+func _reset_ability() -> void:
+	tape.reset(variant as Tape.Mode if fighter == Fighter.Kind.ECHO else Tape.Mode.SOLO)
+	knox.reset()
+	flying_enemies.clear()
+	effect_ticks = 0
+	shield_ticks = 0
+	if fighter == Fighter.Kind.KNOX:
+		for enemy: Enemy in enemies:
+			enemy.knockback = Vector2.ZERO
+			enemy.flight_ticks = 0
+
+func step(move: Vector2, aim: Vector2, ability_pressed: bool = false) -> void:
 	if is_dead:
 		return
 	var delay_ticks: int = roundi(settings.delay_seconds * Tape.TICKS_PER_SECOND)
-	if echo_action:
+	if fighter == Fighter.Kind.ECHO and ability_pressed:
 		tape.action(tick, settings.copy_count, delay_ticks)
 	if hit_ticks > 0:
 		hit_ticks -= 1
-	player_position += move.limit_length() * settings.player_speed * STEP_SECONDS
+	var old_position: Vector2 = player_position
+	var knox_attacking: bool = false
+	var pulse_radius: float = 0.0
+	var pulse_damage: int = 0
+	if fighter == Fighter.Kind.KNOX:
+		shield_ticks = maxi(0, shield_ticks - 1)
+		effect_ticks = maxi(0, effect_ticks - 1)
+		if ability_pressed and knox.recovery_ticks == 0:
+			match variant:
+				1:
+					if knox.charge >= Knox.ACTION_CHARGE:
+						knox.dash_start_tick = tick
+						knox.dash_direction = _ability_direction(move, aim)
+						knox.dash_ticks = 17 + roundi(knox.charge * 10)
+						knox.charge = 0.0
+						knox.velocity = Vector2.ZERO
+						knox.recovery_ticks = 40
+						ability_count += 1
+				3:
+					if knox.charge >= Knox.ACTION_CHARGE:
+						pulse_radius = 30.0 + knox.charge * 34.0
+						pulse_damage = 2 + roundi(knox.charge * 3)
+						knox.charge = 0.0
+						knox.velocity = Vector2.ZERO
+						knox.recovery_ticks = 35
+				4:
+					if knox.counter_hits > 0:
+						pulse_radius = 40.0 + knox.counter_hits * 9.0
+						pulse_damage = 1 + knox.counter_hits * 2
+						knox.counter_hits = 0
+						knox.recovery_ticks = 24
+		knox_attacking = knox.dash_ticks > 0
+		if pulse_radius == 0.0:
+			player_position += knox.move(move, settings.player_speed * 0.80, STEP_SECONDS)
+	else:
+		player_position += move.limit_length() * settings.player_speed * STEP_SECONDS
 	player_position = player_position.clamp(FIELD.position + Vector2.ONE * 9, FIELD.end - Vector2.ONE * 9)
+	if fighter == Fighter.Kind.KNOX and variant != 4 and pulse_radius == 0.0 and not knox_attacking:
+		knox.charge_travel(player_position.distance_to(old_position), settings.player_speed * 0.80, STEP_SECONDS)
 	if aim != Vector2.ZERO:
 		player_facing = aim.normalized()
 	_update_wave()
-	_update_enemies()
+	if fighter == Fighter.Kind.KNOX:
+		_update_enemies(false)
+		_knox_attacks(old_position, knox_attacking, pulse_radius, pulse_damage)
+	else:
+		_update_enemies()
 	var fired: Vector2 = Vector2.ZERO
 	if tick >= next_shot_tick:
-		var direction: Vector2 = player_facing if aim != Vector2.ZERO else _aim_at_enemy(player_position)
+		var approach: Vector2 = move.normalized() if fighter == Fighter.Kind.KNOX else Vector2.ZERO
+		var direction: Vector2 = player_facing if aim != Vector2.ZERO else _aim_at_enemy(player_position, approach)
 		if _fire(player_position, direction, Faction.PLAYER):
 			player_facing = direction
 			fired = direction
 			next_shot_tick = tick + maxi(1, roundi(Tape.TICKS_PER_SECOND / settings.shots_per_second))
-	tape.step(tick, player_position, fired, settings.copy_count, delay_ticks)
-	for index: int in range(tape.shot_directions.size()):
-		var origin: Vector2 = tape.shot_positions[index]
-		var direction: Vector2 = tape.shot_directions[index]
-		if tape.mode == Tape.Mode.RETARGET:
-			direction = _aim_at_enemy(origin)
-		_fire(origin, direction, Faction.ECHO)
+	if fighter == Fighter.Kind.ECHO:
+		tape.step(tick, player_position, fired, settings.copy_count, delay_ticks)
+		for index: int in range(tape.shot_directions.size()):
+			var origin: Vector2 = tape.shot_positions[index]
+			var direction: Vector2 = tape.shot_directions[index]
+			if tape.mode == Tape.Mode.RETARGET:
+				direction = _aim_at_enemy(origin)
+			_fire(origin, direction, Faction.ECHO)
 	_update_projectiles()
 	_collect_crystals()
 	is_dead = health <= 0
@@ -152,14 +233,18 @@ func _clear_grid() -> void:
 		grid[index].clear()
 	occupied_cells.clear()
 
-func _update_enemies() -> void:
+func _update_enemies(check_contacts: bool = true) -> void:
 	_clear_grid()
 	for enemy: Enemy in enemies:
 		var offset: Vector2 = player_position - enemy.position
 		var distance_squared: float = offset.length_squared()
 		var direction: Vector2 = offset.normalized()
 		var speed: float = (36.0 if enemy.is_ranged else 52.0) + minf(wave * 2.0, 42.0)
-		if not enemy.is_ranged or distance_squared > 108.0 * 108.0:
+		if enemy.knockback != Vector2.ZERO:
+			enemy.previous_position = enemy.position
+			enemy.position += enemy.knockback * STEP_SECONDS
+			enemy.knockback = enemy.knockback.move_toward(Vector2.ZERO, 700.0 * STEP_SECONDS)
+		elif not enemy.is_ranged or distance_squared > 108.0 * 108.0:
 			enemy.position += direction * speed * STEP_SECONDS
 		elif distance_squared < 76.0 * 76.0:
 			enemy.position -= direction * speed * STEP_SECONDS
@@ -169,21 +254,107 @@ func _update_enemies() -> void:
 			enemy.shot_tick = tick + maxi(35, 100 - wave * 4)
 		if enemy.hit_ticks > 0:
 			enemy.hit_ticks -= 1
-		if enemy.position.distance_squared_to(player_position) <= 14.0 * 14.0:
+		if check_contacts and enemy.position.distance_squared_to(player_position) <= 14.0 * 14.0:
 			_hurt_player(1)
 		var cell: int = int(enemy.position.x / GRID_SIZE) + GRID_COLUMNS * int(enemy.position.y / GRID_SIZE)
 		if grid[cell].is_empty():
 			occupied_cells.append(cell)
 		grid[cell].append(enemy)
 
-func _aim_at_enemy(origin: Vector2) -> Vector2:
+func _ability_direction(move: Vector2, aim: Vector2) -> Vector2:
+	if aim != Vector2.ZERO:
+		return aim.normalized()
+	if move != Vector2.ZERO:
+		return move.normalized()
+	return player_facing
+
+func _knox_attacks(old_position: Vector2, is_dashing: bool, radius: float, damage: int) -> void:
+	var travel: Vector2 = player_position - old_position
+	var direction: Vector2 = travel.normalized() if travel != Vector2.ZERO else knox.dash_direction
+	var ram_threshold: float = Knox.DOMINO_CHARGE if variant == 2 else Knox.RAM_CHARGE
+	var can_ram: bool = (variant == 0 or variant == 2) and knox.can_ram(ram_threshold, travel, settings.player_speed * 0.80 * STEP_SECONDS)
+	if radius > 0.0:
+		_show_effect(radius)
+		ability_count += 1
+		for enemy: Enemy in enemies:
+			var offset: Vector2 = enemy.position - player_position
+			if offset.length_squared() <= radius * radius:
+				_knock_enemy(enemy, offset.normalized(), damage)
+	elif is_dashing or can_ram:
+		for enemy: Enemy in enemies:
+			if enemy.health <= 0 or _hit_fraction(old_position, player_position, enemy.position, 16.0) > 1.0:
+				continue
+			if is_dashing and enemy.last_dash_tick == knox.dash_start_tick:
+				continue
+			if can_ram:
+				if (enemy.position - old_position).dot(direction) < 0.0:
+					continue
+				knox.charge -= ram_threshold
+				knox.recovery_ticks = 15
+				ability_count += 1
+				if variant == 2 and flying_enemies.size() < MAX_FLYING_ENEMIES:
+					enemy.knockback = direction * 310.0
+					enemy.flight_ticks = 24
+					enemy.hit_ticks = 8
+					flying_enemies.append(enemy)
+					shield_ticks = maxi(shield_ticks, 26)
+				else:
+					_knock_enemy(enemy, direction, 3)
+				_show_effect(24.0)
+				break
+			enemy.last_dash_tick = knox.dash_start_tick
+			_knock_enemy(enemy, direction, 4)
+			_show_effect(22.0)
+	_update_flying_enemies()
+	for enemy: Enemy in enemies:
+		if enemy.health > 0 and enemy.position.distance_squared_to(player_position) <= 14.0 * 14.0:
+			_hurt_player(1)
+			break
+
+func _knock_enemy(enemy: Enemy, direction: Vector2, damage: int) -> void:
+	ability_hits += 1
+	enemy.health -= damage
+	enemy.hit_ticks = 8
+	enemy.knockback = direction * 195.0
+	shield_ticks = maxi(shield_ticks, 26)
+
+func _update_flying_enemies() -> void:
+	var survivors: int = 0
+	for enemy: Enemy in flying_enemies:
+		if enemy.health <= 0:
+			continue
+		enemy.flight_ticks -= 1
+		var target: Enemy
+		if enemy.flight_ticks < 23:
+			var previous_position: Vector2 = enemy.previous_position
+			target = _find_hit(previous_position, enemy.position, enemy)
+		if target != null:
+			_knock_enemy(target, enemy.knockback.normalized(), 4)
+			enemy.health = 0
+			_show_effect(28.0)
+		elif enemy.flight_ticks <= 0 or enemy.knockback == Vector2.ZERO:
+			enemy.health = 0
+		else:
+			flying_enemies[survivors] = enemy
+			survivors += 1
+	flying_enemies.resize(survivors)
+
+func _show_effect(radius: float) -> void:
+	effect_origin = player_position
+	effect_radius = radius
+	effect_ticks = 16
+
+func _aim_at_enemy(origin: Vector2, approach: Vector2 = Vector2.ZERO) -> Vector2:
 	var closest: float = INF
 	var direction: Vector2 = Vector2.ZERO
 	for enemy: Enemy in enemies:
-		if enemy.health <= 0:
+		if enemy.health <= 0 or enemy.flight_ticks > 0:
 			continue
 		var offset: Vector2 = enemy.position - origin
 		var squared: float = offset.length_squared()
+		# Keep targets in the player's approach lane for contact abilities.
+		if approach != Vector2.ZERO and squared <= 140.0 * 140.0 and offset.dot(approach) > sqrt(squared) * 0.70:
+			continue
 		if squared < closest:
 			closest = squared
 			direction = offset
@@ -237,9 +408,10 @@ func _update_projectiles() -> void:
 			survivors += 1
 	enemies.resize(survivors)
 
-func _find_hit(origin: Vector2, end: Vector2) -> Enemy:
-	var floor_bound := origin.min(end) - Vector2.ONE * ENEMY_RADIUS
-	var ceiling_bound := origin.max(end) + Vector2.ONE * ENEMY_RADIUS
+func _find_hit(origin: Vector2, end: Vector2, ignored: Enemy = null) -> Enemy:
+	var radius: float = ENEMY_RADIUS if ignored == null else ENEMY_RADIUS * 2.0
+	var floor_bound := origin.min(end) - Vector2.ONE * radius
+	var ceiling_bound := origin.max(end) + Vector2.ONE * radius
 	var first_column: int = maxi(0, int(floor_bound.x / GRID_SIZE))
 	var last_column: int = mini(GRID_COLUMNS - 1, int(ceiling_bound.x / GRID_SIZE))
 	var first_row: int = maxi(0, int(floor_bound.y / GRID_SIZE))
@@ -249,13 +421,13 @@ func _find_hit(origin: Vector2, end: Vector2) -> Enemy:
 	for row: int in range(first_row, last_row + 1):
 		for column: int in range(first_column, last_column + 1):
 			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
-				if enemy.health <= 0:
+				if enemy.health <= 0 or enemy == ignored or enemy.flight_ticks > 0:
 					continue
 				var position: Vector2 = enemy.position
 				if position.x < floor_bound.x or position.x > ceiling_bound.x \
 						or position.y < floor_bound.y or position.y > ceiling_bound.y:
 					continue
-				var fraction: float = _hit_fraction(origin, end, position, ENEMY_RADIUS)
+				var fraction: float = _hit_fraction(origin, end, position, radius)
 				if fraction == 0.0:
 					return enemy
 				if fraction < best:
@@ -278,7 +450,9 @@ func _hit_fraction(origin: Vector2, end: Vector2, center: Vector2, radius: float
 	return entry if entry <= 1.0 else 2.0
 
 func _hurt_player(amount: int) -> void:
-	if hit_ticks == 0:
+	if hit_ticks == 0 and shield_ticks == 0:
+		if fighter == Fighter.Kind.KNOX and variant == 4:
+			knox.counter_hits = mini(3, knox.counter_hits + 1)
 		health = maxi(0, health - amount)
 		hit_ticks = 35
 

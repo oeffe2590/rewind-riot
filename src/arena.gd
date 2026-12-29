@@ -2,6 +2,7 @@ extends Node2D
 
 const State = preload("res://src/arena-state.gd")
 const Tape = preload("res://src/echo-tape.gd")
+const Fighter = State.Fighter
 const Controls = preload("res://src/arena-input.gd")
 const View = preload("res://src/arena-view.gd")
 const Lab = preload("res://src/lab-menu.gd")
@@ -15,8 +16,10 @@ var controls := Controls.new()
 var view := View.new()
 var lab := Lab.new()
 var settings: State.Settings = DEFAULTS.duplicate()
-var mode: Tape.Mode = Tape.Mode.ORIGINAL
-var pending_echo_actions: int = 0
+var mode: int = Tape.Mode.ORIGINAL
+var fighter: Fighter.Kind = Fighter.Kind.ECHO
+var fighter_modes: Array[int] = [Tape.Mode.ORIGINAL, 0]
+var pending_ability_presses: int = 0
 var sim_credit: float = 0.0
 
 func _ready() -> void:
@@ -25,6 +28,7 @@ func _ready() -> void:
 	lab.setup(settings, mode)
 	add_child(lab)
 	lab.mode_changed.connect(_change_mode)
+	lab.fighter_changed.connect(_change_fighter)
 	lab.restart_requested.connect(_restart)
 	lab.resume_requested.connect(_toggle_lab)
 	_restart()
@@ -36,8 +40,8 @@ func _physics_process(_delta: float) -> void:
 	while sim_credit >= 1.0:
 		var cursor: Vector2 = get_global_mouse_position()
 		var aim: Vector2 = controls.aim(cursor - state.player_position, State.FIELD.has_point(cursor))
-		state.step(controls.movement(), aim, pending_echo_actions > 0)
-		pending_echo_actions = maxi(0, pending_echo_actions - 1)
+		state.step(controls.movement(), aim, pending_ability_presses > 0)
+		pending_ability_presses = maxi(0, pending_ability_presses - 1)
 		sim_credit -= 1.0
 
 func _process(_delta: float) -> void:
@@ -49,47 +53,79 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"toggle_lab") or (lab.visible and event.is_action_pressed(&"close_lab")):
 		_toggle_lab()
 		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed(&"select_echo") or event.is_action_pressed(&"select_knox"):
+		_change_fighter(Fighter.Kind.ECHO if event.is_action_pressed(&"select_echo") else Fighter.Kind.KNOX)
+		get_viewport().set_input_as_handled()
+		return
 	if lab.visible:
-		if event.is_action_pressed(&"lab_previous"):
-			_change_mode(posmod(mode - 1, MODE_ACTIONS.size()) as Tape.Mode)
+		if event.is_action_pressed(&"restart") and not get_viewport().gui_get_focus_owner() is LineEdit:
+			_restart()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed(&"lab_previous_fighter"):
+			_change_fighter(posmod(fighter - 1, fighter_modes.size()) as Fighter.Kind)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed(&"lab_next_fighter"):
+			_change_fighter(posmod(fighter + 1, fighter_modes.size()) as Fighter.Kind)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed(&"lab_previous"):
+			_change_mode(posmod(mode - 1, MODE_ACTIONS.size()))
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed(&"lab_next"):
-			_change_mode(posmod(mode + 1, MODE_ACTIONS.size()) as Tape.Mode)
+			_change_mode(posmod(mode + 1, MODE_ACTIONS.size()))
 			get_viewport().set_input_as_handled()
+		elif not get_viewport().gui_get_focus_owner() is LineEdit:
+			_select_number(event)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if lab.visible:
 		return
 	if event.is_action_pressed(&"restart"):
 		_restart()
-	elif event.is_action_pressed(&"echo_action"):
-		pending_echo_actions = mini(2, pending_echo_actions + 1)
+	elif event.is_action_pressed(&"ability"):
+		pending_ability_presses = mini(2, pending_ability_presses + 1)
 	else:
-		for index: int in range(MODE_ACTIONS.size()):
-			if event.is_action_pressed(MODE_ACTIONS[index]):
-				_change_mode(index as Tape.Mode)
-				break
+		_select_number(event)
 
-func _change_mode(next_mode: Tape.Mode) -> void:
+func _select_number(event: InputEvent) -> void:
+	for index: int in range(MODE_ACTIONS.size()):
+		if event.is_action_pressed(MODE_ACTIONS[index]):
+			_change_mode(index)
+			get_viewport().set_input_as_handled()
+			return
+
+func _change_mode(next_mode: int) -> void:
 	if mode == next_mode:
 		return
 	mode = next_mode
-	pending_echo_actions = 0
+	fighter_modes[fighter] = mode
+	pending_ability_presses = 0
 	state.change_mode(mode)
 	lab.set_mode(mode)
 
+func _change_fighter(next_fighter: Fighter.Kind) -> void:
+	if fighter == next_fighter:
+		return
+	fighter = next_fighter
+	mode = fighter_modes[fighter]
+	lab.set_fighter(fighter, mode)
+	_reset_run()
+
 func _toggle_lab() -> void:
 	lab.visible = not lab.visible
-	pending_echo_actions = 0
+	pending_ability_presses = 0
 	if not lab.visible:
 		var focus_owner: Control = get_viewport().gui_get_focus_owner()
 		if focus_owner != null:
 			focus_owner.release_focus()
 
 func _restart() -> void:
-	state.reset(settings.duplicate(), mode)
-	pending_echo_actions = 0
-	sim_credit = 0.0
-	controls.uses_mouse = false
+	_reset_run()
 	if lab.visible:
 		_toggle_lab()
+
+func _reset_run() -> void:
+	state.reset(settings.duplicate(), mode, fighter)
+	pending_ability_presses = 0
+	sim_credit = 0.0
+	controls.uses_mouse = false

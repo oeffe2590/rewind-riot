@@ -68,7 +68,7 @@ aim_mouse={
 "events": [Object(InputEventMouseButton,"button_index":1)]
 }
 
-echo_action={
+ability={
 "deadzone": 0.22,
 "events": [Object(InputEventKey,"physical_keycode":32), Object(InputEventJoypadButton,"device":-1,"button_index":2)]
 }
@@ -121,4 +121,24 @@ select_mode_d={
 select_mode_e={
 "deadzone": 0.22,
 "events": [Object(InputEventKey,"physical_keycode":53)]
+}
+
+select_echo={
+"deadzone": 0.22,
+"events": [Object(InputEventKey,"physical_keycode":4194333)]
+}
+
+select_knox={
+"deadzone": 0.22,
+"events": [Object(InputEventKey,"physical_keycode":4194334)]
+}
+
+lab_previous_fighter={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":9)]
+}
+
+lab_next_fighter={
+"deadzone": 0.22,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":10)]
 }
