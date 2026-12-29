@@ -22,9 +22,15 @@ Wähle die Figur und einen der drei Startfilme. Ohne Seed startet ein neuer Zufa
 
 Kills zahlen Credits aus. Blaue Kristalle liefern EP, wenn die Figur nah genug vorbeiläuft. Der CUT stoppt den Kampf. Ab dem ersten CUT zeigt der Shop den Kontostand, die aktuellen Preise und den Preis des nächsten Neuwürfelns. Du kannst direkt zur Filmwahl weitergehen. Nach Welle 5 zeigt der Abspann den Run und seinen Seed.
 
+### Schauplätze und Gegnerdruck
+
+Die erste überlebte Welle gibt fünf EP und öffnet die erste Levelwahl. Jede gewählte Levelkarte kombiniert ein dauerhaftes Upgrade mit einem Schauplatz für die nächste Welle. Mehrere gewählte Schauplätze teilen deren 30 Sekunden untereinander auf. Name und Vorteil stehen beim jeweiligen Aufbau unten in der Arena. Die Filmkarte bestimmt weiterhin die Gefahr für die gesamte Welle plus einen dauerhaften Stunt.
+
+Der reguläre Spawnabstand sinkt von 86 auf 74, 63, 53 und 39 Simulationsschritte. Derselbe Gegnertyp wird pro Welle schneller und erhält ab Welle 3 sowie ab Welle 5 je einen zusätzlichen LP. Der rote Rautenläufer zeigt seinen Anlauf an. Der orange Ringläufer bewegt sich seitlich um die Figur und schießt.
+
 ### Preise in der Videothek
 
-Je drei Kills bringen zwei Credits. Abgeschlossene Szenen bringen vor dem nächsten Shop zusätzlich `Welle + 5` Credits. Der Levelbonus **Box Office** erhöht den Erlös jeder Dreiergruppe.
+Je vier Kills bringen einen Credit. Abgeschlossene Szenen bringen vor dem nächsten Shop zusätzlich `Welle + 5` Credits. Der Levelbonus **Box Office** erhöht den Erlös jeder Vierergruppe.
 
 - Waren kosten `ceil(Basispreis × (1 + 0,25 × (Welle − 1))) + Käufe + Neuwürfe`.
 - Neuwürfeln kostet `4 + 2 × (Welle − 1) + Käufe + 2 × Neuwürfe` und wird nur angeboten, wenn eine neue nutzbare Karte im Pool liegt.

@@ -72,8 +72,15 @@ func show_phase(state: Director) -> void:
 				_button(card.title, index, Rect2(22, y, 195, 59))
 				_caption("Gefahr   " + card.description + "\nStunt      " + card.stunt, Rect2(229, y, 385, 62), 12, INK)
 		Run.Phase.LEVEL:
-			_heading("CUT!  /  Level Up", "Welle %d geschafft   ·   %d EP   ·   Wähle eine Verbesserung" % [run.wave, state.experience])
-			_offer_rows(run, state, false)
+			_heading("CUT!  /  Level Up", "Level %d   ·   %d EP   ·   Schauplatz für die nächste Welle wählen" % [run.level + 1, state.experience])
+			for index: int in range(run.offers.size()):
+				var card: Run.Catalog.Card = run.offers[index]
+				var location: Run.LevelSet.Set = run.set_offers[index]
+				var y: float = 112 + index * 75
+				_button(location.title + "\n" + card.title, index, Rect2(22, y, 195, 59))
+				_caption(location.description + "\nUpgrade   " + card.description, Rect2(229, y, 389, 62), 12, location.color)
+			_caption("Gewählte Schauplätze spielen nacheinander. Upgrades bleiben bis zum Ende.",
+				Rect2(22, 336, 596, 18), 11, MUTED)
 		Run.Phase.SHOP:
 			_heading("CUT!  /  Videothek", "%d Credits   ·   %d/%d LP   ·   Käufe gelten bis zum Ende" % [run.credits, state.health, state.max_health])
 			_offer_rows(run, state, true)

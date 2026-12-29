@@ -24,7 +24,7 @@ static func upgrades() -> Array[Card]:
 		Card.new(&"health", "Second Take", "+1 max. LP und +1 LP"),
 		Card.new(&"magnet", "Close-Up", "+12 Sammelradius"),
 		Card.new(&"guard", "Padding", "+7 Schutzschritte nach einem Treffer"),
-		Card.new(&"cash", "Box Office", "+1 Credit je drei Kills"),
+		Card.new(&"cash", "Box Office", "+1 Credit je vier Kills"),
 		Card.new(&"heal", "Intermission", "+1 LP nach jeder Szene"),
 		Card.new(&"rate", "Rapid Cut", "+1 Schuss pro Sekunde", 0, 0),
 		Card.new(&"impact", "Wide Load", "+9 Radius bei Lawinenexplosionen", 0, 1),

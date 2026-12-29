@@ -23,7 +23,10 @@ func _draw_hud() -> void:
 		Fighter.Kind.ECHO: hint = "Space / X halten · Überladen      Rote Spur · seitlich ausweichen"
 		Fighter.Kind.KNOX: hint = "Anlaufen und abbiegen · Flanke lenkt · Heck beschleunigt"
 		Fighter.Kind.ROXY: hint = "Space / X halten · Ankern      Vor 100 % lösen · quer ausweichen"
-	_label(hint, Vector2(16, 336), 11, MUTED)
+	_label(hint, Vector2(16, 330), 11, MUTED)
+	if director.sets.active != null:
+		var location: Run.LevelSet.Set = director.sets.active
+		_label(location.title + "   " + location.description, Vector2(16, 349), 10, location.color)
 
 func _draw() -> void:
 	super._draw()
@@ -98,3 +101,35 @@ func _draw_film_effects() -> void:
 		draw_arc(ball.position, 10.0, 0, TAU, 16, color, 1.2)
 	for ally: Director.Films.Ally in films.allies:
 		_diamond(ally.position, 8.0, TEAL)
+
+func _draw_field() -> void:
+	super._draw_field()
+	if director == null or director.sets.active == null:
+		return
+	var location: Run.LevelSet.Set = director.sets.active
+	var color: Color = location.color
+	var p: Vector2 = location.position
+	draw_rect(State.FIELD.grow(-1.0), Color(color, 0.065))
+	draw_circle(p, location.radius, Color(color, 0.137))
+	draw_arc(p, location.radius, 0, TAU, 28, Color(color, 0.56), 1.5)
+	match location.kind:
+		Run.LevelSet.Kind.MEDIC:
+			if director.sets.spent:
+				color.a = 0.3
+			draw_rect(Rect2(p - Vector2(11, 3), Vector2(22, 6)), color)
+			draw_rect(Rect2(p - Vector2(3, 11), Vector2(6, 22)), color)
+		Run.LevelSet.Kind.TURBINE:
+			for lane: int in [-1, 0, 1]:
+				var tip: Vector2 = p + Vector2(lane * 18.0, 0)
+				draw_polyline(PackedVector2Array([tip + Vector2(-7, -9), tip, tip + Vector2(-7, 9)]), color, 3.0)
+		Run.LevelSet.Kind.POWER:
+			draw_arc(p, 14.0, 0, TAU, 16, color, 4)
+		Run.LevelSet.Kind.DROP:
+			draw_rect(Rect2(p - Vector2(15, 11), Vector2(30, 22)), color, false, 3)
+			draw_line(p - Vector2(14, 10), p + Vector2(14, 10), color, 2)
+		Run.LevelSet.Kind.TRUSS:
+			for lane: int in [-1, 0, 1]:
+				draw_line(p + Vector2(-18, lane * 8), p + Vector2(18, lane * 8), color, 2)
+		Run.LevelSet.Kind.SENTRY:
+			_diamond(p, 12.0, color)
+			draw_circle(p, 4.0, PANEL)

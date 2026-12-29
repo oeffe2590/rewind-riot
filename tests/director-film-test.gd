@@ -166,6 +166,6 @@ func _test_combat_order() -> void:
 		state.add_projectile(Vector2(159, 155), Vector2.RIGHT * 220.0, State.Faction.PLAYER, 4)
 		state.run.wave_tick = Run.WAVE_TICKS - 1
 		state.step(Vector2.ZERO, Vector2.ZERO)
-		_check(state.kills == 6 and state.crystals.size() == 2 and state.run.credits >= 2,
+		_check(state.kills == 6 and state.crystals.size() == 2 and state.run.credits >= 1,
 			"Action follow-up kill grants its payout on the last tick of wave %d" % wave)
-		_check(state.run.phase == (Run.Phase.WON if wave == 5 else Run.Phase.SHOP), "Wave finishes after kill settlement")
+		_check(state.run.phase == (Run.Phase.WON if wave == 5 else Run.Phase.LEVEL), "Wave finishes after kill settlement")

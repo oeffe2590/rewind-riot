@@ -1,11 +1,12 @@
 extends RefCounted
 
 const Catalog = preload("res://src/run-catalog.gd")
+const LevelSet = preload("res://src/level-set.gd")
 const WAVE_TICKS: int = 30 * 60
 const WAVE_COUNT: int = 5
 const REROLL_PRICE: int = 4
 const LEVEL_XP: int = 5
-const KILLS_PER_PAY: int = 3
+const KILLS_PER_PAY: int = 4
 
 enum Phase { START, FILM, PLAY, LEVEL, SHOP, WON, LOST }
 
@@ -28,6 +29,9 @@ var purchases: int
 var paid_rerolls: int
 var kills_towards_pay: int
 var levels_due: int
+var set_offers: Array[LevelSet.Set] = []
+var upcoming_sets: Array[LevelSet.Set] = []
+var active_sets: Array[LevelSet.Set] = []
 
 func prepare(kind: int, run_seed: int) -> void:
 	fighter = kind
@@ -41,6 +45,9 @@ func prepare(kind: int, run_seed: int) -> void:
 	film = null
 	stunts.clear()
 	upgrades.clear()
+	set_offers.clear()
+	upcoming_sets.clear()
+	active_sets.clear()
 	purchased.clear()
 	bought_unique.clear()
 	purchases = 0
@@ -63,6 +70,8 @@ func begin_scene(index: int) -> bool:
 	film = offers[index]
 	stunts.append(film)
 	offers.clear()
+	active_sets.assign(upcoming_sets)
+	upcoming_sets.clear()
 	wave += 1
 	wave_tick = 0
 	phase = Phase.PLAY
@@ -72,7 +81,7 @@ func register_kills(count: int) -> void:
 	kills_towards_pay += count
 	while kills_towards_pay >= KILLS_PER_PAY:
 		kills_towards_pay -= KILLS_PER_PAY
-		credits += 2 + rank(&"cash")
+		credits += 1 + rank(&"cash")
 
 func finish_scene(experience: int) -> void:
 	if phase != Phase.PLAY:
@@ -93,6 +102,7 @@ func choose_upgrade(index: int) -> Catalog.Card:
 	if phase != Phase.LEVEL or not _has_offer(index):
 		return null
 	var card: Catalog.Card = offers[index]
+	upcoming_sets.append(set_offers[index])
 	_grant(card)
 	level += 1
 	levels_due -= 1
@@ -167,6 +177,18 @@ func _offer_level() -> void:
 		pool = pool.filter(func(card: Catalog.Card) -> bool:
 			return card.id not in [&"cash", &"magnet", &"heal"])
 	offers = _draw(pool)
+	set_offers.clear()
+	var sets: Array[LevelSet.Set] = LevelSet.catalog()
+	var used: Dictionary[LevelSet.Kind, bool] = {}
+	for location: LevelSet.Set in upcoming_sets:
+		used[location.kind] = true
+	while set_offers.size() < offers.size():
+		var new_locations: Array[LevelSet.Set] = sets.filter(func(location: LevelSet.Set) -> bool:
+			return not used.has(location.kind))
+		var choices: Array[LevelSet.Set] = sets if new_locations.is_empty() else new_locations
+		var location: LevelSet.Set = choices[rng.randi_range(0, choices.size() - 1)]
+		set_offers.append(location)
+		sets.erase(location)
 
 func _shop_pool(can_heal: bool) -> Array[Catalog.Card]:
 	return _for_fighter(Catalog.shop()).filter(func(card: Catalog.Card) -> bool:

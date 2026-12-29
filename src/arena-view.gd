@@ -21,17 +21,7 @@ var menu_visible: bool
 func _draw() -> void:
 	if state == null:
 		return
-	var field: Rect2 = State.FIELD
-	draw_rect(field, Color("#0d1923"))
-	for x: int in range(32, 624, 24):
-		draw_line(Vector2(x, 53), Vector2(x, 309), Color("#152632"))
-	for y: int in range(68, 308, 24):
-		draw_line(Vector2(17, y), Vector2(623, y), Color("#152632"))
-	draw_rect(field, Color("#36515f"), false)
-	for corner: Vector2 in [field.position, Vector2(field.end.x, field.position.y), field.end, Vector2(field.position.x, field.end.y)]:
-		var inward: Vector2 = (field.get_center() - corner).sign()
-		draw_line(corner, corner + Vector2(inward.x * 12, 0), DIM)
-		draw_line(corner, corner + Vector2(0, inward.y * 12), DIM)
+	_draw_field()
 
 	for crystal: Vector2 in state.crystals:
 		_diamond(crystal, 4.0, BLUE)
@@ -93,6 +83,20 @@ func _draw() -> void:
 		_center("RUN BEENDET", 159, 21, RED)
 		_center("Welle %d  ·  %d Gegner erledigt  ·  %d EP" % [state.wave, state.kills, state.experience], 184, 12, INK)
 		_center("R / Start  ·  Sofort neu beginnen", 211, 13, GREEN)
+
+func _draw_field() -> void:
+	var field: Rect2 = State.FIELD
+	draw_rect(field, Color("#0d1923"))
+	for x: int in range(32, 624, 24):
+		draw_line(Vector2(x, 53), Vector2(x, 309), Color("#152632"))
+	for y: int in range(68, 308, 24):
+		draw_line(Vector2(17, y), Vector2(623, y), Color("#152632"))
+	draw_rect(field, Color("#36515f"), false)
+	for corner: Vector2 in [field.position, Vector2(field.end.x, field.position.y), field.end, Vector2(field.position.x, field.end.y)]:
+		var inward: Vector2 = (field.get_center() - corner).sign()
+		draw_line(corner, corner + Vector2(inward.x * 12, 0), DIM)
+		draw_line(corner, corner + Vector2(0, inward.y * 12), DIM)
+
 
 func _draw_enemy_pattern(enemy: State.Enemy, color: Color) -> void:
 	match enemy.pattern:

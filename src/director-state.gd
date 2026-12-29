@@ -4,11 +4,16 @@ const Run = preload("res://src/director-run.gd")
 const Catalog = Run.Catalog
 const Risk = preload("res://src/director-risk.gd")
 const Films = preload("res://src/film-effects.gd")
+const SPAWN_INTERVALS: Array[int] = [86, 74, 63, 53, 39]
+const WAVE_SPEED_BONUS: Array[float] = [0.0, 3.0, 6.0, 9.0, 13.0]
+const WAVE_HEALTH_BONUS: Array[int] = [0, 0, 1, 1, 2]
+const OPENING_XP: int = 5
 const DEFAULTS = preload("res://src/default-settings.tres")
 
 var run := Run.new()
 var risk := Risk.new()
 var films := Films.new()
+var sets := Run.LevelSet.new()
 var previous_player_position: Vector2
 var pending_kills: Array[Enemy] = []
 var anchor_needs_release: bool
@@ -16,7 +21,7 @@ var anchor_needs_release: bool
 func prepare(kind: Fighter.Kind, run_seed: int) -> void:
 	var rules: Settings = DEFAULTS.duplicate()
 	rules.seed_value = run_seed
-	rules.max_health = 10
+	rules.max_health = 12 if kind == Fighter.Kind.ROXY else 10
 	rules.player_speed = 143.0
 	rules.shots_per_second = 5.0
 	rules.delay_seconds = 0.85
@@ -24,6 +29,7 @@ func prepare(kind: Fighter.Kind, run_seed: int) -> void:
 	run.prepare(kind, run_seed)
 	films.reset_run(run_seed)
 	pending_kills.clear()
+	sets.reset()
 	risk.reset()
 	anchor_needs_release = false
 	roxy.anchor_limit = Roxy.MAX_CHAIN_LENGTH
@@ -34,6 +40,7 @@ func begin_scene(index: int) -> bool:
 		return false
 	films.reset_scene()
 	pending_kills.clear()
+	sets.reset()
 	risk.reset()
 	anchor_needs_release = false
 	enemies.clear()
@@ -57,7 +64,13 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 		anchor_needs_release = false
 	var can_anchor: bool = not anchor_needs_release and risk.recovery == 0
 	previous_player_position = player_position
-	super.step(films.move_player(self, run, move), aim, ability_pressed, ability_held and can_anchor)
+	var movement: Vector2 = films.move_player(self, run, move)
+	var set_movement: Vector2 = sets.step(self, run.active_sets, run.wave_tick, Run.WAVE_TICKS, movement)
+	var speed: float = settings.player_speed
+	if set_movement.length_squared() > movement.length_squared():
+		settings.player_speed *= 1.22
+	super.step(movement, aim, ability_pressed, ability_held and can_anchor)
+	settings.player_speed = speed
 	var recorded: int = before
 	while not pending_kills.is_empty():
 		var defeated: Array[Enemy] = pending_kills.duplicate()
@@ -72,7 +85,10 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 	if is_dead:
 		run.phase = Run.Phase.LOST
 	elif run.wave_tick >= Run.WAVE_TICKS:
-		health = mini(max_health, health + 2 + run.rank(&"heal"))
+		if wave < Run.WAVE_COUNT:
+			health = mini(max_health, health + 3 + run.rank(&"heal"))
+		if wave == 1:
+			experience += OPENING_XP
 		run.finish_scene(experience)
 
 func apply_card(card: Catalog.Card) -> void:
@@ -112,7 +128,11 @@ func _update_wave() -> void:
 	elif wave >= 2 and roll >= (0.73 if wave < 5 else 0.59):
 		enemy.pattern = EnemyPattern.CHARGER
 		enemy.health += 1
-	next_spawn_tick = tick + (25 if wave == 5 else 77 - wave * 10)
+	next_spawn_tick = tick + SPAWN_INTERVALS[wave - 1]
+
+func add_enemy(position: Vector2, is_ranged: bool) -> void:
+	super.add_enemy(position, is_ranged)
+	enemies.back().health = (2 if is_ranged else 1) + WAVE_HEALTH_BONUS[wave - 1]
 
 func _hurt_player(amount: int) -> void:
 	var before: int = health
@@ -164,7 +184,8 @@ func _on_enemy_killed(enemy: Enemy) -> void:
 	pending_kills.append(enemy)
 
 func _move_enemy(enemy: Enemy, direction: Vector2, distance_squared: float, speed: float) -> void:
-	speed = films.manipulate_enemy(self, run, enemy, speed)
+	speed = films.manipulate_enemy(self, run, enemy, speed + WAVE_SPEED_BONUS[wave - 1])
+	speed = sets.adjust_speed(enemy, speed)
 	if enemy.pattern == EnemyPattern.CHARGER:
 		if enemy.maneuver_tick == 0 and distance_squared < 95.0 * 95.0:
 			enemy.maneuver_tick = tick + 26
