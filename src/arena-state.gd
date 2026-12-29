@@ -29,6 +29,7 @@ class Enemy:
 	var next_ram_tick: int
 	var hit_wall: bool
 	var next_ball_hit_tick: int
+	var is_captured: bool
 
 class Projectile:
 	var position: Vector2
@@ -43,6 +44,8 @@ var variant: int
 var max_health: int
 var knox := Knox.new()
 var roxy := Roxy.new()
+var pile_enemies: Array[Enemy] = []
+var chain_enemies: Array[Enemy] = []
 var flying_enemies: Array[Enemy] = []
 var effect_origin: Vector2
 var effect_radius: float
@@ -112,7 +115,19 @@ func change_mode(mode: int) -> void:
 			survivors += 1
 	projectiles.resize(survivors)
 
+func _release_captives(captives: Array[Enemy]) -> void:
+	for enemy: Enemy in captives:
+		enemy.is_captured = false
+		enemy.shot_tick = maxi(enemy.shot_tick, tick + 25)
+	captives.clear()
+
+func release_chain_hold() -> void:
+	if fighter == Fighter.Kind.ROXY and variant == Roxy.Mode.CLOTHESLINE:
+		roxy.set_chain_hold(false)
+
 func _reset_ability() -> void:
+	_release_captives(pile_enemies)
+	_release_captives(chain_enemies)
 	tape.reset(variant as Tape.Mode if fighter == Fighter.Kind.ECHO else Tape.Mode.SOLO)
 	knox.reset()
 	if fighter == Fighter.Kind.ROXY:
@@ -120,6 +135,8 @@ func _reset_ability() -> void:
 		for enemy: Enemy in enemies:
 			enemy.next_ball_hit_tick = 0
 			enemy.knockback = Vector2.ZERO
+	else:
+		roxy.reset_chain()
 	flying_enemies.clear()
 	effect_ticks = 0
 	shield_ticks = 0
@@ -130,7 +147,8 @@ func _reset_ability() -> void:
 			enemy.last_dash_tick = -1
 			enemy.next_ram_tick = 0
 
-func step(move: Vector2, aim: Vector2, ability_pressed: bool = false) -> void:
+func step(move: Vector2, aim: Vector2, ability_pressed: bool = false,
+		ability_held: bool = false) -> void:
 	if is_dead:
 		return
 	var delay_ticks: int = roundi(settings.delay_seconds * Tape.TICKS_PER_SECOND)
@@ -173,10 +191,14 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false) -> void:
 					knox.recovery_ticks = 30
 		knox_attacking = knox.dash_ticks > 0
 		if pulse_radius == 0.0 or variant == 4:
-			player_position += knox.move(move, settings.player_speed * Knox.SPEED_FACTOR, STEP_SECONDS)
+			player_position += knox.move(move, settings.player_speed * Knox.SPEED_FACTOR, STEP_SECONDS, variant == Knox.PILE_UP)
 	else:
 		player_position += move.limit_length() * settings.player_speed * STEP_SECONDS
 	var bounded: Vector2 = player_position.clamp(FIELD.position + Vector2.ONE * 9, FIELD.end - Vector2.ONE * 9)
+	if fighter == Fighter.Kind.ROXY and variant == Roxy.Mode.CLOTHESLINE:
+		if roxy.set_chain_hold(ability_held):
+			ability_count += 1
+		bounded = roxy.constrain_chain_walk(bounded)
 	if knox_attacking and bounded != player_position:
 		knox.dash_ticks = 0
 		knox_attacking = not bounded.is_equal_approx(old_position)
@@ -190,7 +212,11 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false) -> void:
 	_update_wave()
 	if fighter == Fighter.Kind.KNOX:
 		_update_enemies(false)
-		_knox_attacks(old_position, knox_attacking, pulse_radius, pulse_damage, pulse_protection)
+		if variant == Knox.PILE_UP:
+			_update_pile(old_position, move)
+			_check_player_contacts()
+		else:
+			_knox_attacks(old_position, knox_attacking, pulse_radius, pulse_damage, pulse_protection)
 	elif fighter == Fighter.Kind.ROXY:
 		_update_enemies(false)
 		_roxy_attacks(old_position, move, aim, ability_pressed)
@@ -214,6 +240,9 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false) -> void:
 	_update_projectiles()
 	_collect_crystals()
 	is_dead = health <= 0
+	if is_dead and ((fighter == Fighter.Kind.KNOX and variant == Knox.PILE_UP) \
+			or (fighter == Fighter.Kind.ROXY and variant == Roxy.Mode.CLOTHESLINE)):
+		_reset_ability()
 	tick += 1
 
 func _start_wave(number: int) -> void:
@@ -262,6 +291,8 @@ func _update_enemies(check_contacts: bool = true) -> void:
 	_clear_grid()
 	var tracks_sweeps: bool = fighter == Fighter.Kind.ROXY
 	for enemy: Enemy in enemies:
+		if enemy.is_captured:
+			continue
 		if tracks_sweeps:
 			enemy.previous_position = enemy.position
 		var offset: Vector2 = player_position - enemy.position
@@ -347,9 +378,109 @@ func _knox_attacks(old_position: Vector2, is_dashing: bool, radius: float, damag
 	_update_flying_enemies()
 	_check_player_contacts()
 
+func _update_pile(old_position: Vector2, move: Vector2) -> void:
+	var travel: Vector2 = player_position - old_position
+	var direction: Vector2 = travel.normalized()
+	var full_step: float = settings.player_speed * Knox.SPEED_FACTOR * STEP_SECONDS
+	var can_catch: bool = knox.can_ram(Knox.PILE_CHARGE, travel, full_step)
+	if knox.pile_phase == Knox.PilePhase.PUSHING:
+		if move == Vector2.ZERO or move.normalized().dot(knox.pile_direction) < 0.57:
+			knox.pile_phase = Knox.PilePhase.ROLLING
+			knox.pile_roll_age = 0
+			knox.redirect_after = tick + Knox.PILE_REDIRECT_TICKS
+			ability_count += 1
+			_show_effect(34.0, knox.pile_position)
+
+	if knox.pile_phase == Knox.PilePhase.FREE:
+		if not can_catch:
+			return
+		var nose: Vector2 = player_position + direction * 13.0
+		_gather_pile(old_position, nose, 15.0, direction)
+		if pile_enemies.is_empty():
+			return
+		knox.pile_phase = Knox.PilePhase.PUSHING
+		knox.pile_direction = direction
+		knox.pile_position = player_position
+
+	var previous: Vector2 = knox.pile_position
+	var radius: float = knox.pile_radius(pile_enemies.size())
+	var destination: Vector2
+	if knox.pile_phase == Knox.PilePhase.PUSHING:
+		destination = player_position + knox.pile_direction * Knox.PILE_OFFSET
+	else:
+		var approach: Vector2 = (previous - old_position).normalized()
+		if tick >= knox.redirect_after and travel.length() >= full_step * 0.45 \
+				and direction.dot(approach) > 0.53 and absf(approach.dot(knox.pile_direction)) < 0.73 \
+				and absf(direction.dot(knox.pile_direction)) < 0.80 \
+				and _hit_fraction(old_position, player_position, previous, radius + 10.0) <= 1.0:
+			knox.pile_direction = direction
+			knox.pile_roll_age = 0
+			knox.redirect_after = tick + Knox.PILE_REDIRECT_TICKS
+			ability_count += 1
+			_show_effect(radius + 14.0, previous)
+		# Knox can overtake a rolling pile to reach its flank.
+		var coast: float = minf(1.0, float(knox.pile_roll_age) / Knox.PILE_COAST_TICKS)
+		var speed_ratio: float = lerpf(Knox.PILE_START_SPEED_FACTOR, Knox.PILE_END_SPEED_FACTOR, coast)
+		destination = previous + knox.pile_direction * settings.player_speed * Knox.SPEED_FACTOR * speed_ratio * STEP_SECONDS
+		knox.pile_roll_age = mini(knox.pile_roll_age + 1, Knox.PILE_COAST_TICKS)
+
+	var border: Rect2 = FIELD.grow(-radius)
+	knox.pile_position = destination.clamp(border.position, border.end)
+	_gather_pile(previous, knox.pile_position, radius, Vector2.ZERO)
+	_position_pile()
+	var hit_wall: bool = (destination - knox.pile_position).dot(knox.pile_direction) > 0.01
+	if hit_wall:
+		_impact_pile(radius)
+
+func _gather_pile(start: Vector2, end: Vector2, radius: float, frontal: Vector2) -> void:
+	var first: Vector2i = _grid_cell(start.min(end) - Vector2.ONE * radius)
+	var last: Vector2i = _grid_cell(start.max(end) + Vector2.ONE * radius)
+	for row: int in range(first.y, last.y + 1):
+		for column: int in range(first.x, last.x + 1):
+			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
+				if pile_enemies.size() >= Knox.MAX_PILE_ENEMIES:
+					return
+				if enemy.health <= 0 or enemy.is_captured:
+					continue
+				if frontal != Vector2.ZERO and (enemy.position - start).dot(frontal) < 0.0:
+					continue
+				if _hit_fraction(start, end, enemy.position, radius) <= 1.0:
+					_capture(enemy, pile_enemies)
+
+func _position_pile() -> void:
+	var bounds: Rect2 = FIELD.grow(-ENEMY_RADIUS)
+	for index: int in range(pile_enemies.size()):
+		var enemy: Enemy = pile_enemies[index]
+		var offset: Vector2 = Vector2.from_angle(index * 2.4) * sqrt(float(index)) * 6.5
+		var slot: Vector2 = knox.pile_position + offset
+		enemy.position = enemy.position.move_toward(slot.clamp(bounds.position, bounds.end), 9.0)
+
+func _impact_pile(radius: float) -> void:
+	for enemy: Enemy in pile_enemies:
+		_knock_enemy(enemy, knox.pile_direction, enemy.health, 0.0)
+	_release_captives(pile_enemies)
+	var impact_radius: float = radius + 19.0
+	var center: Vector2 = knox.pile_position
+	var first: Vector2i = _grid_cell(center - Vector2.ONE * impact_radius)
+	var last: Vector2i = _grid_cell(center + Vector2.ONE * impact_radius)
+	for row: int in range(first.y, last.y + 1):
+		for column: int in range(first.x, last.x + 1):
+			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
+				if enemy.position.distance_squared_to(center) <= impact_radius * impact_radius:
+					_knock_enemy(enemy, (enemy.position - center).normalized(), 4)
+	_show_effect(impact_radius + 12.0, center)
+	knox.pile_phase = Knox.PilePhase.FREE
+
+func _capture(enemy: Enemy, captives: Array[Enemy]) -> void:
+	enemy.is_captured = true
+	enemy.knockback = Vector2.ZERO
+	enemy.hit_ticks = 0
+	captives.append(enemy)
+
 func _check_player_contacts() -> void:
 	for enemy: Enemy in enemies:
-		if enemy.health > 0 and enemy.flight_ticks == 0 and enemy.position.distance_squared_to(player_position) <= 14.0 * 14.0:
+		if enemy.health > 0 and not enemy.is_captured and enemy.flight_ticks == 0 \
+				and enemy.position.distance_squared_to(player_position) <= 14.0 * 14.0:
 			_hurt_player(1)
 			break
 
@@ -395,9 +526,78 @@ func _roxy_attacks(old_position: Vector2, move: Vector2, aim: Vector2, ability_p
 	if variant == Roxy.Mode.SLINGSHOT and ability_pressed and roxy.action(_ability_direction(move, aim)):
 		ability_count += 1
 	roxy.step(player_position, player_position - old_position, settings.player_speed, STEP_SECONDS, tick, variant, FIELD)
-	for ball: Roxy.Ball in roxy.balls:
-		_sweep_ball(ball)
+	if variant == Roxy.Mode.CLOTHESLINE:
+		_update_clothesline(old_position)
+	else:
+		for ball: Roxy.Ball in roxy.balls:
+			_sweep_ball(ball)
 	_check_player_contacts()
+
+func _update_clothesline(old_position: Vector2) -> void:
+	var ball: Roxy.Ball = roxy.balls[0]
+	if roxy.chain_caught_up:
+		for enemy: Enemy in chain_enemies:
+			_knock_enemy(enemy, (enemy.position - player_position).normalized(), enemy.health, 0.0, 16)
+		if not chain_enemies.is_empty():
+			_show_effect(34.0)
+		_release_captives(chain_enemies)
+		return
+	match roxy.chain_phase:
+		Roxy.ChainPhase.FREE:
+			_sweep_ball(ball)
+		Roxy.ChainPhase.ANCHORED:
+			_sweep_chain(old_position, ball.position)
+			_position_chain_enemies(ball.position)
+		Roxy.ChainPhase.REELING:
+			_position_chain_enemies(ball.position)
+
+func _position_chain_enemies(pivot: Vector2) -> void:
+	var arm: Vector2 = player_position - pivot
+	var flank: Vector2 = arm.normalized().orthogonal()
+	var bounds: Rect2 = FIELD.grow(-ENEMY_RADIUS)
+	for index: int in range(chain_enemies.size()):
+		var fraction: float = (index + 1.0) / (chain_enemies.size() + 1.0)
+		var offset: Vector2 = flank * (-4.0 if index % 2 == 0 else 4.0)
+		var slot: Vector2 = pivot + arm * fraction + offset
+		var enemy: Enemy = chain_enemies[index]
+		enemy.position = enemy.position.move_toward(slot.clamp(bounds.position, bounds.end), 9.0)
+
+func _sweep_chain(old_position: Vector2, pivot: Vector2) -> void:
+	# The grid holds enemy end positions. Include enemy travel before the relative sweep.
+	var margin := Vector2.ONE * (ENEMY_RADIUS + 6.0)
+	var first: Vector2i = _grid_cell(old_position.min(player_position).min(pivot) - margin)
+	var last: Vector2i = _grid_cell(old_position.max(player_position).max(pivot) + margin)
+	for row: int in range(first.y, last.y + 1):
+		for column: int in range(first.x, last.x + 1):
+			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
+				if chain_enemies.size() >= Roxy.MAX_CHAIN_ENEMIES:
+					return
+				if enemy.health <= 0 or enemy.is_captured:
+					continue
+				if _crosses_chain(old_position, pivot, enemy):
+					_capture(enemy, chain_enemies)
+
+func _crosses_chain(old_position: Vector2, pivot: Vector2, enemy: Enemy) -> bool:
+	# Sweep in enemy-relative space so stationary rope also catches moving enemies.
+	var old_pivot: Vector2 = pivot - enemy.previous_position
+	var old_end: Vector2 = old_position - enemy.previous_position
+	var new_pivot: Vector2 = pivot - enemy.position
+	var new_end: Vector2 = player_position - enemy.position
+	var radius: float = ENEMY_RADIUS + 2.0
+	return _hit_fraction(old_pivot, old_end, Vector2.ZERO, radius) <= 1.0 \
+		or _hit_fraction(new_pivot, new_end, Vector2.ZERO, radius) <= 1.0 \
+		or _hit_fraction(old_end, new_end, Vector2.ZERO, radius) <= 1.0 \
+		or _hit_fraction(old_pivot, new_pivot, Vector2.ZERO, radius) <= 1.0 \
+		or _inside_chain_triangle(old_pivot, old_end, new_end) \
+		or _inside_chain_triangle(old_pivot, new_end, new_pivot)
+
+func _inside_chain_triangle(a: Vector2, b: Vector2, c: Vector2) -> bool:
+	if absf((b - a).cross(c - a)) <= 0.001:
+		return false
+	var ab: float = a.cross(b)
+	var bc: float = b.cross(c)
+	var ca: float = c.cross(a)
+	return (ab >= 0.0 and bc >= 0.0 and ca >= 0.0) or (ab <= 0.0 and bc <= 0.0 and ca <= 0.0)
 
 func _sweep_ball(ball: Roxy.Ball) -> void:
 	var hit_radius: float = Roxy.BALL_RADIUS + ENEMY_RADIUS
@@ -515,7 +715,7 @@ func _find_hit(origin: Vector2, end: Vector2, ignored: Enemy = null) -> Enemy:
 	for row: int in range(first_row, last_row + 1):
 		for column: int in range(first_column, last_column + 1):
 			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
-				if enemy.health <= 0 or enemy == ignored or enemy.flight_ticks > 0:
+				if enemy.health <= 0 or enemy.is_captured or enemy == ignored or enemy.flight_ticks > 0:
 					continue
 				var position: Vector2 = enemy.position
 				if position.x < floor_bound.x or position.x > ceiling_bound.x \

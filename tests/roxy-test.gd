@@ -13,6 +13,8 @@ func _initialize() -> void:
 	_test_spinning()
 	_test_throw()
 	_test_combo()
+	_test_clothesline()
+	_test_clothesline_wave()
 	_test_start_waves()
 	print("Roxy: %d checks, %d failures." % [checks, failures])
 	quit(1 if failures else 0)
@@ -139,6 +141,97 @@ func _test_combo() -> void:
 	state.reset(state.settings, Roxy.Mode.CHAIN_REACTION, KIND)
 	_check(state.roxy.combo == 0 and state.ability_hits == 0 and state.roxy.balls[0].contacts.is_empty(),
 		"Restart clears combo, hit counters and contacts")
+
+func _test_clothesline() -> void:
+	var state: State = _fresh(Roxy.Mode.CLOTHESLINE)
+	var pivot: Vector2 = state.roxy.balls[0].position
+	for offset: Vector2 in [Vector2(-24, 17), Vector2(-48, 31), Vector2(-67, 45), Vector2(-82, 58)]:
+		_add_target(state, pivot + offset, 9)
+	for index: int in range(28):
+		state.step(Vector2.LEFT, Vector2.ZERO, false, true)
+	_check(state.chain_enemies.size() == 2 and state.roxy.balls[0].position == pivot,
+		"Holding plants the ball and catches overlapping enemies along the rope")
+	for index: int in range(28):
+		state.step(Vector2.DOWN, Vector2.ZERO, false, true)
+	_check(state.chain_enemies.size() == 4 and state.roxy.balls[0].position == pivot,
+		"Swinging the full anchored line catches enemies away from the ball")
+	var scout: State.Enemy = state.chain_enemies[0]
+	scout.is_ranged = true
+	scout.shot_tick = state.tick
+	var health: int = state.health
+	for index: int in range(60):
+		state.step(Vector2.LEFT, Vector2.ZERO, false, true)
+	_check(is_equal_approx(pivot.distance_to(state.player_position), Roxy.MAX_CHAIN_LENGTH),
+		"Player can stretch the fixed rope to its movement limit")
+	_check(state.chain_enemies.size() == 4 and state.health == health and state.projectiles.is_empty()
+		and state.ability_hits == 0, "Held captives neither shoot, hurt the player, nor receive repeated damage")
+	state.step(Vector2.DOWN, Vector2.ZERO)
+	_check(state.roxy.chain_phase == Roxy.ChainPhase.REELING and state.roxy.balls[0].position != pivot,
+		"Release immediately sends the ball along the chain")
+	for index: int in range(24):
+		state.step(Vector2.DOWN, Vector2.ZERO)
+	_check(state.kills == 4 and state.ability_hits == 4 and state.chain_enemies.is_empty()
+		and state.roxy.chain_phase == Roxy.ChainPhase.FREE, "Reel clears the catch once and returns to a free swing")
+
+	var short_press: State = _fresh(Roxy.Mode.CLOTHESLINE)
+	short_press.step(Vector2.ZERO, Vector2.ZERO, false, true)
+	short_press.step(Vector2.ZERO, Vector2.ZERO)
+	for index: int in range(10):
+		short_press.step(Vector2.ZERO, Vector2.ZERO)
+	_check(short_press.roxy.chain_phase == Roxy.ChainPhase.FREE, "One-step hold also returns to free swing")
+	short_press.step(Vector2.ZERO, Vector2.ZERO, false, true)
+	var victim: State.Enemy = _add_target(short_press, short_press.player_position, 2)
+	short_press.step(Vector2.ZERO, Vector2.ZERO, false, true)
+	_check(victim.is_captured, "Anchored chain includes the player end")
+	short_press.change_mode(Roxy.Mode.PENDULUM)
+	_check(not victim.is_captured and short_press.chain_enemies.is_empty()
+		and short_press.roxy.chain_phase == Roxy.ChainPhase.FREE, "Changing mode releases a live catch")
+
+	short_press.change_mode(Roxy.Mode.CLOTHESLINE)
+	short_press.step(Vector2.ZERO, Vector2.ZERO, false, true)
+	short_press.health = 1
+	short_press.add_projectile(short_press.player_position, Vector2.RIGHT, State.Faction.HOSTILE, 1)
+	short_press.step(Vector2.ZERO, Vector2.ZERO, false, true)
+	_check(short_press.is_dead and not victim.is_captured and short_press.chain_enemies.is_empty()
+		and short_press.roxy.chain_phase == Roxy.ChainPhase.FREE, "Death releases all captives and clears the anchor")
+	short_press.reset(State.Settings.new(), Roxy.Mode.CLOTHESLINE, KIND)
+	_check(not short_press.is_dead and short_press.ability_count == 0 and short_press.chain_enemies.is_empty(),
+		"Restart opens with a free, empty chain")
+
+func _test_clothesline_wave() -> void:
+	var state := State.new()
+	state.reset(State.Settings.new(), Roxy.Mode.CLOTHESLINE, KIND)
+	var reeled: int = 0
+	var is_shot_free: bool = true
+	for frame: int in range(900):
+		var held: bool = frame % 100 < 67
+		var distance: float = INF
+		var target: State.Enemy
+		for enemy: State.Enemy in state.enemies:
+			var squared: float = state.player_position.distance_squared_to(enemy.position)
+			if not enemy.is_captured and squared < distance:
+				distance = squared
+				target = enemy
+		var move := Vector2.RIGHT
+		if target != null:
+			if held:
+				var pivot: Vector2 = state.roxy.balls[0].position
+				var chord: Vector2 = (target.position - pivot).normalized()
+				move = (target.position + chord * 45.0 - state.player_position).normalized()
+			else:
+				move = (target.position - state.player_position).normalized().orthogonal()
+		var kills_before: int = state.kills
+		state.step(move, Vector2.ZERO, false, held)
+		if state.roxy.chain_caught_up:
+			reeled += state.kills - kills_before
+		for projectile: State.Projectile in state.projectiles:
+			is_shot_free = is_shot_free and projectile.faction == State.Faction.HOSTILE
+		if reeled >= 3 or state.is_dead:
+			break
+	print("Roxy F start: %d reeled, %d total kills, wave %d, step %d, %d/%d HP" %
+		[reeled, state.kills, state.wave, state.tick, state.health, state.max_health])
+	_check(reeled >= 3 and not state.is_dead, "Default waves allow three reel kills")
+	_check(is_shot_free and state.next_shot_tick == 0, "Clothesline never fires")
 
 func _test_start_waves() -> void:
 	for variant: int in range(5):

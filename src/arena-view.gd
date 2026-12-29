@@ -35,9 +35,14 @@ func _draw() -> void:
 
 	for crystal: Vector2 in state.crystals:
 		_diamond(crystal, 4.0, BLUE)
+	if state.knox.pile_phase != State.Knox.PilePhase.FREE:
+		_draw_pile()
 	for enemy: State.Enemy in state.enemies:
 		var color: Color = ORANGE if enemy.is_ranged else RED
-		if enemy.flight_ticks > 0:
+		if enemy.is_captured:
+			color = Fighter.COLORS[state.fighter]
+			draw_arc(enemy.position, 8.0, 0, TAU, 12, Color(color, 0.56), 1.0, true)
+		elif enemy.flight_ticks > 0:
 			draw_line(enemy.position, enemy.position - enemy.knockback * 0.07, Fighter.COLORS[Fighter.Kind.KNOX], 2)
 			color = Fighter.COLORS[Fighter.Kind.KNOX]
 		elif enemy.hit_ticks > 0:
@@ -87,13 +92,40 @@ func _draw() -> void:
 		_center("Welle %d  ·  %d Gegner erledigt  ·  %d EP" % [state.wave, state.kills, state.experience], 184, 12, INK)
 		_center("R / Start  ·  Sofort neu beginnen", 211, 13, GREEN)
 
+func _draw_pile() -> void:
+	var center: Vector2 = state.knox.pile_position
+	var direction: Vector2 = state.knox.pile_direction
+	var radius: float = state.knox.pile_radius(state.pile_enemies.size())
+	var accent: Color = Fighter.COLORS[Fighter.Kind.KNOX]
+	draw_circle(center, radius, Color(accent, 0.16), true, -1.0, true)
+	draw_arc(center, radius, 0.0, TAU, 28, Color(accent, 0.7), 1.5, true)
+	if state.knox.pile_phase == State.Knox.PilePhase.ROLLING:
+		for lane: int in [-1, 0, 1]:
+			var edge: Vector2 = center + direction.orthogonal() * radius * lane * 0.58
+			draw_line(edge - direction * radius * 2.0, edge, Color(accent, 0.45), 2.0, true)
+		var tip: Vector2 = center + direction * (radius + 14.0)
+		var wing: Vector2 = direction.orthogonal() * 5.0
+		draw_line(tip - direction * 8.0 + wing, tip, accent, 2.0, true)
+		draw_line(tip - direction * 8.0 - wing, tip, accent, 2.0, true)
+	else:
+		draw_line(state.player_position, center, Color(accent, 0.7), 3.0, true)
+
 func _draw_wrecking_ball(ball: State.Roxy.Ball, accent: Color) -> void:
 	var position: Vector2 = ball.position
 	var anchor: Vector2 = state.player_position
 	if ball.swing_speed > 90.0:
 		draw_line(position, position.lerp(ball.previous_position, 2.5), Color(accent, 0.44), 5.0, true)
 	draw_line(anchor, position, Color("#371e46"), 5.0, true)
-	draw_dashed_line(anchor, position, accent, 2.0, 3.0, false, true)
+	match state.roxy.chain_phase:
+		State.Roxy.ChainPhase.ANCHORED:
+			var taut: bool = anchor.distance_to(position) >= State.Roxy.MAX_CHAIN_LENGTH - 12.0
+			draw_line(anchor, position, INK if taut else accent, 3.0, true)
+			draw_arc(position, 14.0, 0.0, TAU, 24, accent, 2.0, true)
+			draw_line(position - Vector2(0, 11), position + Vector2(0, 13), accent, 2.0, true)
+		State.Roxy.ChainPhase.REELING:
+			draw_line(anchor, position, INK, 3.0, true)
+		_:
+			draw_dashed_line(anchor, position, accent, 2.0, 3.0, false, true)
 	draw_circle(position, State.Roxy.BALL_RADIUS, Color("#36194b"), true, -1.0, true)
 	draw_arc(position, State.Roxy.BALL_RADIUS - 1.0, 0.0, TAU, 20, accent, 2.0, true)
 	_diamond(position, 3.5, accent)
@@ -139,6 +171,16 @@ func _draw_hud() -> void:
 	if state.fighter == Fighter.Kind.KNOX:
 		var charge: int = roundi(state.knox.charge * 100.0)
 		match state.variant:
+			State.Knox.PILE_UP:
+				match state.knox.pile_phase:
+					State.Knox.PilePhase.PUSHING:
+						status = "Schiebt  ·  %d Gegner" % state.pile_enemies.size()
+					State.Knox.PilePhase.ROLLING:
+						status = "Rollt  ·  %d Gegner" % state.pile_enemies.size()
+					_:
+						status = "%d %%  ·  %s" % [charge, "Fangbereit" if state.knox.charge >= State.Knox.PILE_CHARGE else "Anlauf"]
+						if state.effect_ticks > 0:
+							status = "Wandtreffer"
 			0, 2:
 				var threshold: float = State.Knox.RAM_CHARGE if state.variant == 0 else State.Knox.DOMINO_CHARGE
 				status = "%d %%  ·  %s" % [charge, "Rammen bereit" if state.knox.charge >= threshold else "Anlauf"]
@@ -159,6 +201,16 @@ func _draw_hud() -> void:
 					_:
 						var readiness: String = "Bereit" if state.roxy.charge >= State.Roxy.LAUNCH_CHARGE else "Lädt"
 						status = "%s  ·  %d %%" % [readiness, roundi(state.roxy.charge * 100.0)]
+			State.Roxy.Mode.CLOTHESLINE:
+				match state.roxy.chain_phase:
+					State.Roxy.ChainPhase.ANCHORED:
+						var length: float = state.roxy.balls[0].position.distance_to(state.player_position)
+						var tension: int = roundi(100.0 * length / State.Roxy.MAX_CHAIN_LENGTH)
+						status = "Gefangen %d  ·  Leine %d %%" % [state.chain_enemies.size(), tension]
+					State.Roxy.ChainPhase.REELING:
+						status = "Zieht ein  ·  %d Gegner" % state.chain_enemies.size()
+					_:
+						status = "Freies Pendel"
 			State.Roxy.Mode.CHAIN_REACTION:
 				status = "Trefferserie  %d / %d" % [state.roxy.combo, State.Roxy.MAX_COMBO]
 			_:
@@ -173,10 +225,22 @@ func _draw_hud() -> void:
 		hint_color = RED
 	elif not state.tape.clips.is_empty():
 		hint = "Wiedergabe läuft  ·  Warte bis zur letzten Kopie"
+	elif state.fighter == Fighter.Kind.KNOX and state.variant == State.Knox.PILE_UP:
+		match state.knox.pile_phase:
+			State.Knox.PilePhase.PUSHING:
+				hint = "Du biegst ab, die Horde nicht. Mach einen scharfen Haken."
+			State.Knox.PilePhase.ROLLING:
+				hint = "Seitlich in die Lawine laufen, um sie umzulenken. An der Wand räumt sie ab."
+	elif state.fighter == Fighter.Kind.ROXY and state.variant == State.Roxy.Mode.CLOTHESLINE:
+		match state.roxy.chain_phase:
+			State.Roxy.ChainPhase.ANCHORED:
+				hint = "Kugel verankert. Gegner mit der Leine fangen. Leertaste / X loslassen zum Einziehen."
+			State.Roxy.ChainPhase.REELING:
+				hint = "Kugel zieht die Gefangenen ein. Danach schwingt sie wieder frei."
 	elif state.next_wave_tick > state.tick:
 		hint = "Nächste Welle in %.1f s" % ((state.next_wave_tick - state.tick) * State.STEP_SECONDS)
 	_label(hint, Vector2(16, 329), 12, hint_color)
-	var controls: String = "WASD / LS  Laufen  ·  1–5  Variante  ·  F2–F4  Figur  ·  R  Neu"
+	var controls: String = "WASD / LS  Laufen  ·  1–6  Variante  ·  F2–F4  Figur  ·  R  Neu"
 	if state.fighter == Fighter.Kind.ECHO:
 		var aim_label: String = "Mausziel" if uses_mouse else "Autoziel"
 		controls = "WASD / LS  Laufen  ·  LMT / RS  Zielen  ·  %s  ·  1–5  Variante  ·  F2–F4  Figur  ·  R  Neu" % aim_label

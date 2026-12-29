@@ -12,7 +12,35 @@ Knox lädt über den tatsächlich zurückgelegten Weg. Rammen und Durchbruch pr�
 
 Roxys Kettenzustand verwaltet Winkel, Drehgeschwindigkeit, Länge, Wurfphase und aktive Kontakte. Der feste Schritt simuliert höchstens zwei Kugeln. Beim Pendel wirkt die Beschleunigung der Figur entgegen der Bewegung auf die Kugel. Kettenänderungen verlaufen geglättet und zählen für sich nicht als Schwung. Die Arena prüft die Wegstrecke der Kugel relativ zur Gegnerbewegung im räumlichen Raster. Ein getroffener Gegner muss den Kugelkontakt verlassen, bevor derselbe Kontakt erneut Schaden auslösen kann. Ränder begrenzen Kugelposition und Wurfweite.
 
+Pile-Up hält maximal 24 Gegner in der Gruppe. Solange Knox schiebt, bestimmt der erste frontale Fang die Ablöserichtung. Nach einem deutlichen Haken, auch über eine Diagonale, löst sich die Lawine in dieser Richtung. Sie rollt von 66 % auf 41 % von Knox' Höchsttempo aus und erreicht die Wand aus eigener Bewegung. Knox kann die Gruppe mit ausreichendem Tempo von der Seite neu ausrichten. Eine kurze Sperre nach Ablösung und Umlenkung verhindert mehrfache Auslösung beim selben Kontakt.
+
+Clothesline verankert die aktuelle Kugelposition und begrenzt Roxys Laufweg relativ zum Anker auf 148 Pixel. Der feste Schritt prüft die Fläche zwischen alter und neuer Leinenposition relativ zur Gegnerbewegung. Der Zug zurück endet an Roxy. Die Kugel geht mit wachsender Pendellänge zurück in den freien Schwung. In beiden Varianten bleiben gefangene Gegner ohne eigene Bewegung, Schüsse und Kontaktschaden. Arena und Eingabeebene räumen Zustände bei Moduswechsel, Tod und Neustart auf. Wechsel ins Labor und Fokusverlust beenden den Halteimpuls. Ein bereits gehaltenes X oder Space beginnt danach erst mit einer frischen Betätigung erneut.
+
 Das räumliche Raster aus 32-Pixel-Zellen begrenzt die Gegnerkandidaten bei schnellen Angriffen und Projektilen. Eine Hüllbox verwirft weitere Projektilkandidaten vor der exakten Prüfung. Die Darstellung bündelt Projektile pro Farbe und Form.
+
+## Abnahme v0.4
+
+Die Prüfbefehle stehen im [README](../README.md). Der Vergleichsstand ist `85ace4b` auf `v0.3.x`.
+
+- Pile-Up sammelt im X11-Lauf eine Gruppe von 20 Gegnern. Die Tastenfolge D → W+D → W löst sie in der alten Richtung ab. Die rollende Gruppe zieht einen Schützen mit. Knox läuft zwei Flanken an, lenkt beide Male um und räumt an der rechten Wand alle 21 Gegner ab. Er bleibt bei 8/8 LP. Ergänzende Simulationsprüfungen decken Anlaufen, Flanke und Wand bei festem Lauftempo 40, 60 und 84 ab.
+- Clothesline fängt im X11-Lauf vier Gegner, während Roxy mit gehaltener Leertaste die ortsfeste Kette durch Gegner zieht. Nach Loslassen werden alle vier abgeräumt. Die Eingabetests prüfen außerdem X, kurze Betätigung bei 0,25× Spieltempo, Loslassen im Labor, Fokusverlust, Figuren- und Moduswechsel, Tod und Neustart.
+- Im regulären Seed-2590-Start besiegte Knox sechs Gegner in Welle 1 nach 346 Schritten. Roxy räumte vier Gegner mit der eingezogenen Leine in Welle 1 nach 284 Schritten ab. Die Aufnahmen mitten im Spiel liegen in `build/screenshots-v0.4/`.
+- 79 Prüfungen für Arena und Eingabe, 58 für Knox und 48 für Roxy bestanden. Die grafische X11-Abnahme meldete 0 Fehler.
+- Linux x86_64 lief headless und mit X11 jeweils 120 Frames. Windows x86_64 lief mit Fenster unter Wine 10.0 und beendete sich nach 120 Frames regulär. Wine meldete wie in v0.3 eine nicht implementierte WinRT-Funktion und einen nicht abfragbaren SDR-Weißwert. Natives Windows und ein physisches Gamepad bleiben offen.
+- Lokale Exporte liegen in `build/linux/rewind-riot.x86_64` und `build/windows/Rewind Riot.exe`. Die Prüfsummen in `build/sha256sums-v0.4.txt` wurden nach Übernahme der geprüften Binärdateien verifiziert.
+
+### Lastmessung v0.4
+
+Gemessen mit Godot 4.8 Standard auf demselben Linux-Rechner, Seed 2590, je 180 Schritte Vorlauf und 360 Messschritte. Die Referenz-CSV-Dateien `build/benchmark-headless-v0.3.csv` und `build/benchmark-rendered-v0.3.csv` stammen von `90588a2`. Spielcode, Projektkonfiguration und Messskript sind dort identisch mit der Ausgangsbasis `85ace4b`. Echo B, Knox D und Roxy D behalten Eingaben, Bestände und Trefferzahlen im Vergleich bei. Pile-Up löst die Lawine durch längere Laufabschnitte mit Haken aus. Clothesline hält die Kette in jedem 72-Schritte-Zyklus für 50 Schritte. Die F-Spalten zählen bei Knox die Wandtreffer und bei Roxy ausschließlich beim Einziehen verursachte Treffer.
+
+| Gegner / Projektile | Echo B p95 vorher → nachher, headless / X11 (ms) | Knox D p95 vorher → nachher, headless / X11 (ms) | Roxy D p95 vorher → nachher, headless / X11 (ms) | Pile-Up p95 headless / X11 (ms) / Treffer | Clothesline p95 headless / X11 (ms) / Treffer |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 50 / 100 | 0,464 → 0,444 / 2,770 → 2,953 | 0,567 → 0,470 / 2,742 → 2,820 | 0,520 → 0,565 / 3,409 → 3,275 | 0,466 / 3,509 / 31 | 0,481 / 3,154 / 22 |
+| 150 / 500 | 1,754 → 1,805 / 6,575 → 6,516 | 1,867 → 1,862 / 6,301 → 6,516 | 2,037 → 1,900 / 6,860 → 6,980 | 2,215 / 7,725 / 63 | 2,043 / 6,971 / 32 |
+| 500 / 2000 | 7,381 → 7,723 / 19,582 → 18,205 | 7,086 → 9,518 / 19,773 → 19,788 | 7,916 → 7,458 / 19,839 → 20,164 | 7,330 / 19,437 / 42 | 7,013 / 20,514 / 111 |
+| 1000 / 5000 | 17,629 → 20,363 / 39,719 → 40,700 | 17,923 → 18,265 / 41,671 → 42,781 | 17,214 → 19,018 / 42,905 → 44,275 | 17,369 / 41,113 / 49 | 17,961 / 42,687 / 120 |
+
+Die neuen Varianten bleiben bei 50/100 und 150/500 unter 16,7 ms gerendertem p95. Ab 500/2.000 überschreiten beide dieses Budget im synthetischen Dauerlasttest. Die Messung erfolgte vor den abschließenden HUD-Texten und dem Rücksetzen des inaktiven Ankers beim Figurenwechsel. Die v0.4-Rohdaten liegen in `build/benchmark-headless-v0.4.csv` und `build/benchmark-rendered-v0.4.csv`.
 
 ## Abnahme v0.3
 
@@ -21,7 +49,7 @@ Geprüfter Spielstand `90588a2` auf `v0.3.x` mit Godot 4.8 Standard. Die Befehle
 - 67 Prüfungen für Arena, Echo und Eingabe, 43 für Knox und 35 für Roxy bestanden. Die Kampfproben verwenden die reguläre Startwelle mit unveränderten Laborwerten und Seed 2590. Jede Knox- und Roxy-Variante erreichte lebend mindestens drei Kills. Die Versuche mit zurückweichenden Fernkämpfern bestanden mit jeder Knox-Variante.
 - Der grafische X11-Lauf prüfte WASD, Echo-Kopien, Laborpause, Figurenauswahl, Variantenwechsel und Neustart. Knox B durchbrach mit einer Fähigkeitstaste eine gezielt aufgestellte Gruppe von 20 Gegnern bei 8/8 LP. Roxy A traf nach einem Richtungswechsel. Die Aufnahmen liegen in `build/screenshots-v0.3/`.
 - Linux x86_64 lief headless sowie mit X11 jeweils 120 Frames. Windows x86_64 lief mit Fenster unter Wine 10.0 und beendete sich nach 120 Frames regulär. Wine meldete eine nicht implementierte WinRT-Funktion und einen nicht abfragbaren SDR-Weißwert. Natives Windows und ein physisches Gamepad bleiben offen.
-- Beide Exporte verwenden die Standard-Exportvorlagen von Godot 4.8. Die Prüfsummen in `build/sha256sums.txt` wurden nach Übernahme der geprüften Binärdateien verifiziert.
+- Beide Exporte verwenden die Standard-Exportvorlagen von Godot 4.8. Die Prüfsummen dieses Stands sind in `build/sha256sums-v0.3.txt` archiviert.
 
 ### Lastmessung v0.3
 

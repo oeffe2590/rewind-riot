@@ -1,12 +1,12 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Echo, Knox und Roxy haben je fünf Varianten. Sie teilen dieselbe Arena, dieselben Gegnerregeln und denselben Startseed.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. In der Testfassung v0.4 spielt Echo mit Zeit, Knox mit Impuls und Roxy mit Raum. Sie teilen dieselbe Arena, dieselben Gegnerregeln und denselben Startseed.
 
 ## Start
 
 Unter Linux im Projektordner `./run-local` ausführen. Der Starter verwendet das lokal bereitgestellte Godot 4.8 Standard. In einem frischen Checkout kann `REWIND_GODOT` auf eine [offizielle portable Godot-4.8-Binärdatei](https://godotengine.org/download/archive/4.8-stable/) zeigen. Alternativ lässt sich `project.godot` im Godot-Manager öffnen und mit F6 für die Arena-Szene oder F5 für das Projekt starten.
 
-Die Arena beginnt sofort mit **B · Originalspur**. Nach 1,5 Sekunden erscheint die erste Kopie. Rot markiert Nahkämpfer, orange Dreiecke markieren Fernkämpfer. Blaue Kristalle geben beim Einsammeln je einen EP. Grüne und türkise Striche sind eigene Schüsse beziehungsweise Echo-Schüsse, orange Quadrate gegnerische Schüsse.
+Die Arena startet mit **Echo · Originalspur**. **F3** startet Knox mit **Pile-Up**, **F4** Roxy mit **Clothesline**. Nach 1,5 Sekunden erscheint die erste Kopie. Rot markiert Nahkämpfer, orange Dreiecke markieren Fernkämpfer. Blaue Kristalle geben beim Einsammeln je einen EP. Grüne und türkise Striche sind eigene Schüsse beziehungsweise Echo-Schüsse, orange Quadrate gegnerische Schüsse.
 
 | Aktion | Tastatur / Maus | Gamepad |
 | --- | --- | --- |
@@ -17,11 +17,11 @@ Die Arena beginnt sofort mit **B · Originalspur**. Nach 1,5 Sekunden erscheint 
 | Wieder mit demselben Seed starten | R | Start |
 | Labor öffnen | F1 | Back |
 | Figur wechseln | F2 Echo, F3 Knox, F4 Roxy oder Labor | Im Labor LB/RB |
-| Variante wechseln | 1–5 oder Labor | Im Labor Steuerkreuz links/rechts |
+| Variante wechseln | 1–5 für Echo, 1–6 für Knox und Roxy oder Labor | Im Labor Steuerkreuz links/rechts |
 
 ## Figuren und Varianten vergleichen
 
-F2–F4 starten einen neuen Lauf mit gleichem Seed und den aktuellen Laborwerten. Das Labor bleibt bei der Figurenauswahl pausiert. Das Spiel merkt sich die gewählte Variante je Figur. 1–5 wechseln die Variante sofort und löschen ihren Spezialzustand. Beim Eingeben eines Laborwerts gehören die Ziffern dem Eingabefeld.
+F3 und F4 starten die neuen Varianten direkt mit demselben Seed und den aktuellen Laborwerten. F2 kehrt zur gewählten Echo-Variante zurück. Das Labor bleibt bei der Figurenauswahl pausiert und merkt sich die zuletzt ausgewählte Variante jeder Figur. 1–5 öffnen die Vergleichsvarianten, 6 wählt Pile-Up oder Clothesline. Ein Variantenwechsel setzt den Spezialzustand zurück. Beim Eingeben eines Laborwerts gehören die Ziffern dem Eingabefeld.
 
 ### Echo
 
@@ -39,6 +39,8 @@ Ein Variantenwechsel löscht den Echo-Verlauf und bestehende türkisfarbene Sch�
 
 ### Knox
 
+Drücke **F3**, laufe frontal durch die ersten Gegner und biege scharf ab. Die gesammelte Gruppe rollt in der bisherigen Richtung weiter und nimmt weitere Gegner mit. Laufe nebenher und von der Seite hinein, um sie auch mehrfach umzulenken. Beim Wandaufprall räumt sie die gesammelten Gegner und nahe Ziele ab. Pile-Up braucht nur Bewegung.
+
 Knox beschleunigt und bremst träge. Er erreicht 90 % des eingestellten Lauftempos und hat zwei LP zusätzlich. Tatsächlich zurückgelegte Strecke lädt die Angriffe auf. Knox kämpft in allen Varianten schussfrei. Erfolgreiche Angriffe geben kurz Schutz. Weiße Treffer, goldene Ringe und weggeschleuderte Gegner zeigen die Wirkung.
 
 | Variante | Verhalten |
@@ -48,8 +50,11 @@ Knox beschleunigt und bremst träge. Er erreicht 90 % des eingestellten Lauftemp
 | C · Domino | Ab 29 % Ladung im Lauf Gegner in weitere Gegner oder gegen eine Wand schleudern. Geschleuderte Fernkämpfer feuern im Flug nicht. |
 | D · Hard Brake | Leertaste/X bremst sofort und löst eine Schockwelle aus. Mehr Anlauf erhöht Reichweite und Schaden. |
 | E · Counter | Leertaste/X löst einen Nahbereichskonter aus. Anlauf und bis zu drei erlittene Treffer verstärken Angriff und Schutz. Der Grundkonter schützt nur kurz, danach folgt eine Erholzeit. |
+| F · Pile-Up | Ab 26 % Ladung sammelt Knox frontal laufend Gegner. Ein Haken oder Anhalten löst die Lawine. Seitlicher Anlauf lenkt sie um. |
 
 ### Roxy · The Wrecking Queen
+
+Drücke **F4**. Halte **Leertaste/X**, um die Kugel am Boden zu verankern. Laufe weiter und fege mit der Leine durch die Gegner. Die helle, gespannte Kette und die Anzeige im HUD zeigen das Reichweitenlimit. Lass die Taste los. Die Kugel zieht entlang der Leine zu Roxy und räumt die gefangenen Gegner ab. Danach schwingt sie wieder frei.
 
 Die violette Abrisskugel an der Kette folgt Roxys Bewegungen mit Trägheit. Laufe an Gegnern vorbei und ändere die Richtung, um die Kugel in sie hineinzuschwingen. Eine ruhende Kugel verursacht keinen Schaden. Die Kettenvarianten brauchen keine Schüsse und keine Maus.
 
@@ -60,6 +65,7 @@ Die violette Abrisskugel an der Kette folgt Roxys Bewegungen mit Trägheit. Lauf
 | C · Slingshot | Durch Laufen auf mindestens 25 % laden. Leertaste/X schleudert die Kugel in Ziel- oder Laufrichtung. Erneut drücken holt sie vorzeitig zurück. An der Wand oder bei maximaler Reichweite kehrt sie selbst zurück. |
 | D · Twin Trouble | Bewegung treibt zwei gegenläufige Kugeln an. |
 | E · Chain Reaction | Treffer verlängern die Kette und steigern die Wucht bis zu fünf Stufen. Nach einer Trefferpause fällt die Serie stufenweise ab. |
+| F · Clothesline | Halten verankert die Kugel, Loslassen zieht sie ein. Bis zu 24 Gegner lassen sich sammeln und beim Einziehen abräumen. |
 
 Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle Bewegung bei den drei Figuren übernimmt.
 

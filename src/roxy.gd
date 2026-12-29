@@ -1,7 +1,13 @@
 extends RefCounted
 
-enum Mode { PENDULUM, TORNADO, SLINGSHOT, TWIN_TROUBLE, CHAIN_REACTION }
+enum Mode { PENDULUM, TORNADO, SLINGSHOT, TWIN_TROUBLE, CHAIN_REACTION, CLOTHESLINE }
 enum ThrowPhase { SWING, OUTBOUND, RETURNING }
+
+enum ChainPhase { FREE, ANCHORED, REELING }
+
+const MAX_CHAIN_LENGTH: float = 148.0
+const MAX_CHAIN_ENEMIES: int = 24
+const REEL_SPEED: float = 520.0
 
 const BALL_RADIUS: float = 9.0
 const BASE_LENGTH: float = 38.0
@@ -19,6 +25,8 @@ class Ball:
 	var chain_length: float
 	var contacts: Dictionary[RefCounted, bool]
 
+var chain_phase: ChainPhase
+var chain_caught_up: bool
 var balls: Array[Ball] = []
 var last_velocity: Vector2
 var spin: float
@@ -30,7 +38,12 @@ var throw_direction: Vector2
 var throw_speed: float
 var throw_length: float
 
+func reset_chain() -> void:
+	chain_phase = ChainPhase.FREE
+	chain_caught_up = false
+
 func reset(anchor: Vector2, mode: int, field: Rect2) -> void:
+	reset_chain()
 	last_velocity = Vector2.ZERO
 	spin = 0.0
 	charge = 0.0
@@ -46,9 +59,29 @@ func reset(anchor: Vector2, mode: int, field: Rect2) -> void:
 		ball.previous_position = ball.position
 		balls.append(ball)
 
+func set_chain_hold(is_held: bool) -> bool:
+	if is_held and chain_phase == ChainPhase.FREE:
+		chain_phase = ChainPhase.ANCHORED
+		balls[0].contacts.clear()
+		return true
+	if not is_held and chain_phase == ChainPhase.ANCHORED:
+		chain_phase = ChainPhase.REELING
+	return false
+
+func constrain_chain_walk(position: Vector2) -> Vector2:
+	if chain_phase == ChainPhase.ANCHORED:
+		var pivot: Vector2 = balls[0].position
+		return pivot + (position - pivot).limit_length(MAX_CHAIN_LENGTH)
+	return position
+
 func step(anchor: Vector2, travel: Vector2, speed: float, delta: float, tick: int,
 		mode: int, field: Rect2) -> void:
 	var velocity: Vector2 = travel / delta
+	chain_caught_up = false
+	if mode == Mode.CLOTHESLINE and chain_phase != ChainPhase.FREE:
+		_step_chain(balls[0], anchor, delta)
+		last_velocity = velocity
+		return
 	var drive: float = minf(1.0, velocity.length() / speed)
 	if combo > 0 and tick >= combo_until:
 		combo -= 1
@@ -81,6 +114,22 @@ func step(anchor: Vector2, travel: Vector2, speed: float, delta: float, tick: in
 			ball.chain_length = move_toward(ball.chain_length, _chain_length(mode), 42.0 * delta)
 			ball.position = _inside_field(anchor + arm * ball.chain_length, field)
 	last_velocity = velocity
+
+func _step_chain(ball: Ball, anchor: Vector2, delta: float) -> void:
+	ball.previous_position = ball.position
+	ball.swing_speed = 0.0
+	if chain_phase == ChainPhase.ANCHORED:
+		return
+	var arm: Vector2 = ball.position - anchor
+	if arm.length_squared() > 0.01:
+		ball.angle = arm.angle()
+	ball.position = ball.position.move_toward(anchor, REEL_SPEED * delta)
+	ball.swing_speed = ball.position.distance_to(ball.previous_position) / delta
+	if ball.position == anchor:
+		ball.chain_length = 0.0
+		ball.angular_speed = 0.0
+		chain_phase = ChainPhase.FREE
+		chain_caught_up = true
 
 func action(direction: Vector2) -> bool:
 	match throw_phase:

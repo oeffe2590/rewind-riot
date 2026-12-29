@@ -55,11 +55,9 @@ func setup(settings: State.Settings, mode: int) -> void:
 	_label("LB / RB  Figur", Vector2(426, 50), 11, View.MUTED)
 	_label("Steuerkreuz ← →  Variante", Vector2(426, 64), 11, View.MUTED)
 	var group := ButtonGroup.new()
-	var x: float = 62.0
-	for index: int in range(5):
-		var button: Button = _button("", Vector2(x, 86), Vector2(100, 23))
+	for index: int in range(Fighter.LABELS[Fighter.Kind.KNOX].size()):
+		var button: Button = _button("", Vector2(62, 86), Vector2(100, 23))
 		button.add_theme_font_size_override("font_size", 11)
-		x += 104.0
 		button.toggle_mode = true
 		button.button_group = group
 		button.pressed.connect(_emit_mode.bind(index))
@@ -93,8 +91,27 @@ func set_fighter(next_fighter: Fighter.Kind, mode: int) -> void:
 		fighter_buttons[index].set_pressed_no_signal(index == fighter)
 	for control: Control in echo_controls:
 		control.visible = fighter == Fighter.Kind.ECHO
+	var mode_count: int = Fighter.LABELS[fighter].size()
+	var minimum_widths: Array[float] = []
+	var minimum_total: float = 0.0
 	for index: int in range(mode_buttons.size()):
-		mode_buttons[index].text = Fighter.label(fighter, index)
+		var button: Button = mode_buttons[index]
+		button.visible = index < mode_count
+		if button.visible:
+			button.text = Fighter.label(fighter, index)
+			button.add_theme_font_size_override("font_size", 11 if mode_count == 5 else 10)
+			var width: float = button.get_minimum_size().x
+			minimum_widths.append(width)
+			minimum_total += width
+	var extra: float = floorf((516.0 - 4.0 * (mode_count - 1) - minimum_total) / mode_count)
+	var x: float = 62.0
+	for index: int in range(mode_count):
+		var button: Button = mode_buttons[index]
+		var width: float = 100.0 if mode_count == 5 else minimum_widths[index] + maxf(0.0, extra)
+		button.custom_minimum_size.x = width
+		button.size.x = width
+		button.position.x = x
+		x += width + 4.0
 	set_mode(mode)
 
 func set_mode(mode: int) -> void:

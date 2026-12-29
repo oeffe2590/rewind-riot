@@ -225,9 +225,9 @@ func _test_live_scene() -> void:
 	_check(not arena.lab.visible and arena.state.tick == 0 and arena.state.health == arena.settings.max_health,
 		"Lab restart resumes the arena from step zero")
 	_send_key(KEY_F3)
-	_check(arena.state.fighter == State.Fighter.Kind.KNOX and arena.state.variant == 0
+	_check(arena.state.fighter == State.Fighter.Kind.KNOX and arena.state.variant == State.Knox.PILE_UP
 		and arena.state.tick == 0 and arena.state.max_health == arena.settings.max_health + 2,
-		"F3 changes fighter with a fresh run and Knox's health")
+		"F3 opens Pile-Up with a fresh run and Knox's health")
 	_send_key(KEY_5)
 	_check(arena.state.variant == 4, "Number keys select Knox variants")
 	_send_key(KEY_F2)
@@ -241,8 +241,8 @@ func _test_live_scene() -> void:
 	_check(arena.lab.visible and arena.state.fighter == State.Fighter.Kind.ECHO,
 		"Other shoulder cycles back to Echo")
 	_send_key(KEY_F4)
-	_check(arena.lab.visible and arena.state.fighter == State.Fighter.Kind.ROXY and arena.state.tick == 0,
-		"F4 works while paused")
+	_check(arena.lab.visible and arena.state.fighter == State.Fighter.Kind.ROXY and arena.state.tick == 0
+		and arena.state.variant == State.Roxy.Mode.CLOTHESLINE, "F4 selects Clothesline while paused")
 	_check(arena.lab.fighter_buttons[State.Fighter.Kind.ROXY].button_pressed
 		and not arena.lab.fighter_buttons[State.Fighter.Kind.KNOX].button_pressed
 		and not arena.lab.fighter_buttons[State.Fighter.Kind.ECHO].button_pressed, "F4 highlights only Roxy in the lab")
@@ -261,8 +261,72 @@ func _test_live_scene() -> void:
 	_send_key(KEY_R)
 	_check(not arena.lab.visible and arena.state.tick == 0 and arena.state.variant == 4,
 		"R restarts directly from the lab")
+	_test_chain_input(arena)
 	arena.queue_free()
 	await process_frame
+
+func _test_chain_input(arena: Arena) -> void:
+	_send_key(KEY_6)
+	_check(arena.state.variant == State.Roxy.Mode.CLOTHESLINE, "6 selects Clothesline")
+	_set_controller_ability(true)
+	_set_controller_ability(false)
+	for index: int in range(4):
+		arena._physics_process(State.STEP_SECONDS)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.ANCHORED, "Brief X tap anchors even at 0.25 speed")
+	for index: int in range(4):
+		arena._physics_process(State.STEP_SECONDS)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.REELING, "Brief X tap releases on the next step")
+
+	arena.settings.game_speed = 1.0
+	_send_key(KEY_R)
+	_set_controller_ability(true)
+	arena._physics_process(State.STEP_SECONDS)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.ANCHORED, "Held X stays anchored")
+	_send_key(KEY_F1)
+	_set_controller_ability(false)
+	_send_key(KEY_F1)
+	for index: int in range(10):
+		arena._physics_process(State.STEP_SECONDS)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.FREE, "Releasing while the lab is open completes on resume")
+
+	_set_controller_ability(true)
+	arena._physics_process(State.STEP_SECONDS)
+	root.focus_exited.emit()
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.REELING, "Focus loss ends the hold")
+	root.focus_entered.emit()
+	for index: int in range(10):
+		arena._physics_process(State.STEP_SECONDS)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.FREE, "Focus return with X held does not anchor again")
+	_set_controller_ability(false)
+	_set_controller_ability(true)
+	arena._physics_process(State.STEP_SECONDS)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.ANCHORED, "Fresh X press can anchor after focus returns")
+
+	_send_key(KEY_F3)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.FREE, "Leaving Roxy clears the dormant chain")
+	_send_key(KEY_F4)
+	arena._physics_process(State.STEP_SECONDS)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.FREE, "Fighter switches discard the old hold")
+	_set_controller_ability(false)
+	_set_controller_ability(true)
+	arena._physics_process(State.STEP_SECONDS)
+	_send_key(KEY_R)
+	arena._physics_process(State.STEP_SECONDS)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.FREE and arena.state.ability_count == 0,
+		"Restart with X held doesn't carry the anchor into the new run")
+	_set_controller_ability(false)
+	_send_key(KEY_F2)
+	_send_key(KEY_6)
+	_check(arena.state.tape.mode == Tape.Mode.RETARGET and not arena.lab.mode_buttons[5].visible,
+		"Echo retains five variants and ignores 6")
+
+func _set_controller_ability(pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = 0
+	event.button_index = JOY_BUTTON_X
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 func _send_key(key: Key) -> void:
 	var event := InputEventKey.new()

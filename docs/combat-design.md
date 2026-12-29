@@ -1,10 +1,10 @@
 # Bewegung als Kampfmechanik
 
-Bewegung ist unsere zentrale Kampfmechanik. Jeder Charakter verwandelt Bewegung auf eine andere Art in Schaden.
+Bewegung ist unsere zentrale Kampfmechanik. Die Figuren verändern mit ihrer Bewegung jeweils eine andere Regel des Kampfes.
 
-- Echo nutzt die zurückgelegte Route und Schüsse. Kopien machen frühere Laufwege zu weiteren Schusslinien. Solo dient als Referenz.
-- Knox gewinnt Wucht aus Anlauf. Er rammt, bricht durch Gruppen, schleudert Gegner oder setzt seinen Schwung beim Bremsen und Kontern frei.
-- Roxy „The Wrecking Queen“ überträgt ihre Bewegung auf die Abrisskugel. Laufwege und Richtungswechsel bestimmen, wohin die Kette schwingt und mit welcher Wucht sie trifft.
+- Echo spielt mit **Zeit**. Kopien machen frühere Laufwege zu weiteren Schusslinien. Bewegung legt fest, was später wieder passiert.
+- Knox spielt mit **Impuls**. Pile-Up sammelt Gegner im Anlauf. Bei einem scharfen Haken läuft die Masse in der alten Richtung weiter. Ein seitlicher Anlauf gibt ihr gezielt eine neue Richtung, die Wand beendet den Lauf.
+- Roxy spielt mit **Raum**. Clothesline macht den aktuellen Standort der Kugel zum Anker. Roxy entscheidet mit ihrem Laufweg, welchen Raum die Leine abstreicht. Beim Loslassen zieht sie die überstrichene Linie zusammen und räumt die gefangenen Gegner ab.
 
 Schüsse gehören zu Echo. Jede Knox- und Roxy-Variante muss mit Bewegung und höchstens einer Fähigkeitstaste Gegner besiegen können. Die Graybox nutzt dieselbe Arena, Gegner und Startparameter für den Vergleich.
 

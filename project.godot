@@ -2,6 +2,7 @@ config_version=5
 
 [application]
 config/name="Rewind Riot"
+config/version="0.4.0"
 run/main_scene="res://arena.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
@@ -121,6 +122,11 @@ select_mode_d={
 select_mode_e={
 "deadzone": 0.22,
 "events": [Object(InputEventKey,"physical_keycode":53)]
+}
+
+select_mode_f={
+"deadzone": 0.22,
+"events": [Object(InputEventKey,"physical_keycode":54)]
 }
 
 select_echo={

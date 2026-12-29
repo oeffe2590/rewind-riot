@@ -30,12 +30,14 @@ func _run() -> void:
 		Engine.get_version_info().string, DisplayServer.get_name(),
 		RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(),
 		root.get_visible_rect().size, DisplayServer.window_get_size(), SEED, WARMUP, SAMPLES])
-	print("mode;variant;target_enemy;target_proj;min_enemy;max_enemy;avg_enemy;min_proj;max_proj;avg_proj;min_copies;max_copies;echo_shots;elapsed_s;mean_ms;p95_ms;engine_static_MiB;rss_MiB;fighter;ability_uses;ability_hits")
+	print("mode;variant;target_enemy;target_proj;min_enemy;max_enemy;avg_enemy;min_proj;max_proj;avg_proj;min_copies;max_copies;echo_shots;elapsed_s;mean_ms;p95_ms;engine_static_MiB;rss_MiB;fighter;ability_uses;ability_hits;wall_or_reel_hits")
 	for load_amount: Vector2i in LOADS:
 		await _measure(load_amount, Tape.Mode.SOLO)
 		await _measure(load_amount, Tape.Mode.ORIGINAL)
 		await _measure(load_amount, 3, State.Fighter.Kind.KNOX)
 		await _measure(load_amount, 3, State.Fighter.Kind.ROXY)
+		await _measure(load_amount, State.Knox.PILE_UP, State.Fighter.Kind.KNOX)
+		await _measure(load_amount, State.Roxy.Mode.CLOTHESLINE, State.Fighter.Kind.ROXY)
 	quit(1 if missing_ability_hits else 0)
 
 func _measure(load_amount: Vector2i, mode: int, fighter: State.Fighter.Kind = State.Fighter.Kind.ECHO) -> void:
@@ -56,6 +58,9 @@ func _measure(load_amount: Vector2i, mode: int, fighter: State.Fighter.Kind = St
 	var sample_start: int = 0
 	var first_uses: int = 0
 	var first_hits: int = 0
+	var mechanic_hits: int = 0
+	var is_pile_up: bool = fighter == State.Fighter.Kind.KNOX and mode == State.Knox.PILE_UP
+	var is_clothesline: bool = fighter == State.Fighter.Kind.ROXY and mode == State.Roxy.Mode.CLOTHESLINE
 	for frame: int in range(WARMUP + SAMPLES):
 		# Measure the real update at maintained load; fixture replenishment is outside step timing.
 		_replenish(load_amount)
@@ -65,9 +70,14 @@ func _measure(load_amount: Vector2i, mode: int, fighter: State.Fighter.Kind = St
 			first_uses = state.ability_count
 			first_hits = state.ability_hits
 		var active_before := Vector2i(state.enemies.size(), state.projectiles.size())
-		var direction: Vector2 = ROUTE[int(frame / 30.0) % ROUTE.size()]
+		var leg_ticks: float = 68.0 if is_pile_up else 30.0
+		var direction: Vector2 = ROUTE[int(frame / leg_ticks) % ROUTE.size()]
 		var action: bool = fighter != State.Fighter.Kind.ECHO and frame % 56 == 55
-		state.step(direction, direction.orthogonal(), action)
+		var held: bool = is_clothesline and frame % 72 < 50
+		var previous_hits: int = state.ability_hits
+		state.step(direction, direction.orthogonal(), action, held)
+		if frame >= WARMUP and (is_pile_up or (is_clothesline and state.roxy.chain_caught_up)):
+			mechanic_hits += state.ability_hits - previous_hits
 		if rendered:
 			view.queue_redraw()
 			await RenderingServer.frame_post_draw
@@ -91,12 +101,15 @@ func _measure(load_amount: Vector2i, mode: int, fighter: State.Fighter.Kind = St
 	if fighter != State.Fighter.Kind.ECHO and hits == 0:
 		missing_ability_hits = true
 		printerr("No ability hit for %s at %s" % [State.Fighter.NAMES[fighter], load_amount])
-	print("%s;%s;%d;%d;%d;%d;%.1f;%d;%d;%.1f;%d;%d;%d;%.3f;%.3f;%.3f;%.1f;%.1f;%s;%d;%d" % [
-		"rendered" if rendered else "headless", "ABCDE"[mode],
+	if (is_pile_up or is_clothesline) and mechanic_hits == 0:
+		missing_ability_hits = true
+		printerr("No wall or reel hit for %s at %s" % [State.Fighter.NAMES[fighter], load_amount])
+	print("%s;%s;%d;%d;%d;%d;%.1f;%d;%d;%.1f;%d;%d;%d;%.3f;%.3f;%.3f;%.1f;%.1f;%s;%d;%d;%d" % [
+		"rendered" if rendered else "headless", "ABCDEF"[mode],
 		load_amount.x, load_amount.y, minimum.x, maximum.x, float(counts.x) / SAMPLES,
 		minimum.y, maximum.y, float(counts.y) / SAMPLES, min_copies, max_copies, echo_shots, elapsed,
 		total / SAMPLES, timings[ceili(SAMPLES * 0.95) - 1],
-		OS.get_static_memory_usage() / 1048576.0, _rss_mib(), State.Fighter.NAMES[fighter], uses, hits])
+		OS.get_static_memory_usage() / 1048576.0, _rss_mib(), State.Fighter.NAMES[fighter], uses, hits, mechanic_hits])
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
 	if rendered and fighter == State.Fighter.Kind.ECHO and mode == Tape.Mode.ORIGINAL and load_amount.x >= 500 and not arguments.is_empty():
 		var filename: String = "last-%d-%d.png" % [load_amount.x, load_amount.y]

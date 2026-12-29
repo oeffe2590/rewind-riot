@@ -16,6 +16,8 @@ func _initialize() -> void:
 	_test_counter_protection()
 	_test_empty_pulses()
 	_test_group_breakthrough()
+	_test_pile_up()
+	_test_pile_up_at_lower_speeds()
 	_test_retreating_shooters()
 	_test_shot_free()
 	_test_start_waves()
@@ -181,20 +183,115 @@ func _test_group_breakthrough() -> void:
 		"One charged breakthrough clears 20 opponents without losing health")
 	print("Knox B group: %d/20 defeated, %d/%d HP" % [state.kills, state.health, state.max_health])
 
+func _test_pile_up() -> void:
+	var state: State = _fresh(State.Knox.PILE_UP)
+	for index: int in range(65):
+		state.step(Vector2.LEFT, Vector2.ZERO)
+	_place_pile_group(state)
+	for index: int in range(100):
+		state.step(Vector2.RIGHT, Vector2.ZERO)
+		if state.pile_enemies.size() == 20:
+			break
+	_check(state.pile_enemies.size() == 20 and state.knox.pile_phase == State.Knox.PilePhase.PUSHING,
+		"Frontal run gathers the group ahead of Knox")
+	_check(state.kills == 0 and state.health == state.max_health, "Captured enemies deal and take no contact damage")
+	for index: int in range(8):
+		state.step(Vector2(1, -1).normalized(), Vector2.ZERO)
+	_check(state.knox.pile_phase == State.Knox.PilePhase.PUSHING, "First diagonal of a gradual hook keeps pushing")
+	var launch_position: Vector2 = state.knox.pile_position
+	for index: int in range(24):
+		state.step(Vector2.UP, Vector2.ZERO)
+	_check(state.knox.pile_phase == State.Knox.PilePhase.ROLLING and state.knox.pile_direction == Vector2.RIGHT
+		and state.knox.pile_position.x > launch_position.x and is_equal_approx(state.knox.pile_position.y, launch_position.y),
+		"Gradual hook releases along the old heading")
+	var reinforcement: State.Enemy = _add_target(state, state.knox.pile_position - state.player_position + Vector2(38, 0), 9)
+	reinforcement.is_ranged = true
+	for index: int in range(64):
+		state.step(Vector2.RIGHT, Vector2.ZERO)
+	_check(state.pile_enemies.size() == 21 and reinforcement.is_captured, "Rolling pile sweeps in a fresh shooter")
+	reinforcement.shot_tick = state.tick
+	var projectile_count: int = state.projectiles.size()
+	for index: int in range(28):
+		state.step(Vector2.DOWN, Vector2.ZERO)
+	_check(state.ability_count == 2 and state.knox.pile_direction.dot(Vector2.DOWN) > 0.9,
+		"Knox runs to the far flank and redirects the pile")
+	_check(state.projectiles.size() == projectile_count, "A captured shooter cannot fire")
+	for index: int in range(24):
+		state.step(Vector2.LEFT, Vector2.ZERO)
+	for index: int in range(52):
+		state.step(Vector2.DOWN, Vector2.ZERO)
+	for index: int in range(50):
+		state.step(Vector2.RIGHT, Vector2.ZERO)
+	_check(state.ability_count == 3 and state.knox.pile_direction.dot(Vector2.RIGHT) > 0.9,
+		"Knox can reach the new flank to redirect the same pile again")
+	for index: int in range(280):
+		if state.knox.pile_phase == State.Knox.PilePhase.FREE:
+			break
+		state.step(Vector2.ZERO, Vector2.ZERO)
+	_check(state.kills == 21 and state.ability_hits == 21 and state.pile_enemies.is_empty()
+		and state.effect_origin.x >= State.FIELD.end.x - 39.0 and state.health == state.max_health,
+		"Right wall defeats the full pile once and shows the impact")
+	print("Knox F group: %d defeated, %d redirects, %d/%d HP" %
+		[state.kills, state.ability_count - 1, state.health, state.max_health])
+
+func _place_pile_group(state: State) -> void:
+	for index: int in range(20):
+		state.add_enemy(State.FIELD.get_center() + Vector2(2 + floori(index / 4.0) * 13, (index % 4 - 1.5) * 8), false)
+
+func _test_pile_up_at_lower_speeds() -> void:
+	for speed: float in [40.0, 60.0, 84.0]:
+		var settings := State.Settings.new()
+		settings.player_speed = speed
+		var state := State.new()
+		state.reset(settings, State.Knox.PILE_UP, KIND)
+		state.spawns_enabled = false
+		for index: int in range(260):
+			state.step(Vector2.LEFT, Vector2.ZERO)
+			if state.player_position.x <= 217.0:
+				break
+		_place_pile_group(state)
+		for index: int in range(130):
+			state.step(Vector2.RIGHT, Vector2.ZERO)
+			if state.pile_enemies.size() == 20:
+				break
+		for index: int in range(8):
+			state.step(Vector2(1, -1).normalized(), Vector2.ZERO)
+		for index: int in range(135):
+			state.step(Vector2.UP, Vector2.ZERO)
+			if state.player_position.y < state.knox.pile_position.y - 42.0:
+				break
+		for index: int in range(540):
+			state.step(Vector2.RIGHT, Vector2.ZERO)
+			if state.player_position.x >= state.knox.pile_position.x - 4.0:
+				break
+		for index: int in range(175):
+			state.step(Vector2.DOWN, Vector2.ZERO)
+			if state.ability_count >= 2:
+				break
+		var turned: bool = state.ability_count == 2 and state.knox.pile_direction.dot(Vector2.DOWN) > 0.65
+		for index: int in range(1200):
+			if state.knox.pile_phase == State.Knox.PilePhase.FREE:
+				break
+			state.step(Vector2.ZERO, Vector2.ZERO)
+		_check(turned and state.kills == 20 and state.health == state.max_health,
+			"At lab speed %.0f, Knox outruns the flank, redirects and clears the pile at a wall" % speed)
+
 func _test_retreating_shooters() -> void:
-	for variant: int in range(5):
+	for variant: int in range(6):
 		var state: State = _fresh(variant)
 		state.add_enemy(state.player_position + Vector2(90, 0), true)
 		for index: int in range(220):
 			if state.kills > 0 or state.is_dead:
 				break
 			var offset: Vector2 = state.enemies[0].position - state.player_position
+			if state.enemies[0].is_captured:
+				offset = state.knox.pile_direction
 			var reach: float = 65.0 if variant == 1 else 34.0
 			state.step(offset.normalized(), Vector2.ZERO, offset.length() <= reach)
 		_check(state.kills == 1 and not state.is_dead, "Variant %d can catch a retreating shooter" % variant)
 
 func _test_shot_free() -> void:
-	for variant: int in range(5):
+	for variant: int in range(6):
 		var state: State = _fresh(variant)
 		_add_target(state, Vector2(95, 0), 200)
 		var is_shot_free: bool = true
@@ -206,7 +303,7 @@ func _test_shot_free() -> void:
 			"Variant %d never fires with manual or automatic aim" % variant)
 
 func _test_start_waves() -> void:
-	for variant: int in range(5):
+	for variant: int in range(6):
 		var state := State.new()
 		state.reset(State.Settings.new(), variant, KIND)
 		for index: int in range(1200):
@@ -215,7 +312,7 @@ func _test_start_waves() -> void:
 			var approach: Vector2 = Vector2.ZERO
 			var distance: float = INF
 			for enemy: State.Enemy in state.enemies:
-				if enemy.flight_ticks > 0:
+				if enemy.flight_ticks > 0 or enemy.is_captured:
 					continue
 				var offset: Vector2 = enemy.position - state.player_position
 				if offset.length_squared() < distance:
@@ -226,9 +323,11 @@ func _test_start_waves() -> void:
 				or (variant == 3 and distance < 39.0 * 39.0)
 				or (variant == 4 and distance < 35.0 * 35.0)
 			)
+			if variant == State.Knox.PILE_UP and state.knox.pile_phase == State.Knox.PilePhase.PUSHING:
+				approach = state.knox.pile_direction
 			state.step(approach, Vector2.ZERO, action)
 		print("Knox %s: %d attacks, %d hits, wave %d, step %d, %d kills" %
-			["ABCDE"[variant], state.ability_count, state.ability_hits, state.wave, state.tick, state.kills])
+			["ABCDEF"[variant], state.ability_count, state.ability_hits, state.wave, state.tick, state.kills])
 		_check(state.kills >= 3 and not state.is_dead, "Default waves allow three kills with variant %d" % variant)
 
 func _check(condition: bool, description: String) -> void:

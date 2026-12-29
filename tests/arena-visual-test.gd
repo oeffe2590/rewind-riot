@@ -51,6 +51,8 @@ func _run() -> void:
 	_check(arena.state.tick == 0 and arena.state.health == arena.settings.max_health,
 		"Restart enters the arena with full health")
 	await _test_fighters()
+	await _test_pile_inputs()
+	await _test_clothesline_inputs()
 	print("Graphical acceptance: %d failures." % failures)
 	quit(1 if failures else 0)
 
@@ -129,6 +131,92 @@ func _test_roxy_swing() -> void:
 		"Roxy hits the target after a WASD reversal")
 	await _capture("roxy.png")
 	_steer(Vector2.ZERO)
+
+func _test_pile_inputs() -> void:
+	_press(KEY_F3)
+	_check(arena.state.variant == State.Knox.PILE_UP, "F3 immediately opens Pile-Up")
+	arena.state.spawns_enabled = false
+	await _drive(Vector2.LEFT, 65)
+	for index: int in range(20):
+		arena.state.add_enemy(State.FIELD.get_center() + Vector2(2 + floori(index / 4.0) * 13, (index % 4 - 1.5) * 8), false)
+	_steer(Vector2.RIGHT)
+	for index: int in range(100):
+		if arena.state.pile_enemies.size() == 20:
+			break
+		await physics_frame
+	_check(arena.state.pile_enemies.size() == 20 and arena.state.knox.pile_phase == State.Knox.PilePhase.PUSHING,
+		"WASD run collects a group of twenty")
+	await _capture_state("knox-pile-up-pushing.png")
+	await _drive(Vector2(1, -1), 8)
+	var before_hook: Vector2 = arena.state.knox.pile_position
+	await _drive(Vector2.UP, 24)
+	_check(arena.state.knox.pile_phase == State.Knox.PilePhase.ROLLING
+		and arena.state.knox.pile_direction == Vector2.RIGHT
+		and is_equal_approx(arena.state.knox.pile_position.y, before_hook.y),
+		"D to W+D to W releases the pile along the previous heading")
+	await _capture_state("knox-pile-up-rolling.png")
+	arena.state.add_enemy(arena.state.knox.pile_position + Vector2(38, 0), true)
+	await _drive(Vector2.RIGHT, 64)
+	_check(arena.state.pile_enemies.size() == 21, "Rolling pile sweeps in a shooter")
+	await _drive(Vector2.DOWN, 28)
+	_check(arena.state.ability_count == 2 and arena.state.knox.pile_direction.dot(Vector2.DOWN) > 0.9,
+		"Knox reaches the flank on foot and redirects the pile downward")
+	await _drive(Vector2.LEFT, 24)
+	await _drive(Vector2.DOWN, 52)
+	await _drive(Vector2.RIGHT, 50)
+	_check(arena.state.ability_count == 3 and arena.state.knox.pile_direction.dot(Vector2.RIGHT) > 0.9,
+		"Knox reaches the flank again and redirects the same pile right")
+	_steer(Vector2.ZERO)
+	for index: int in range(280):
+		if arena.state.kills >= 21:
+			break
+		await physics_frame
+	_check(arena.state.kills == 21 and arena.state.pile_enemies.is_empty()
+		and arena.state.health == arena.state.max_health, "The redirected pile clears every captive at the wall")
+	await _capture_state("knox-pile-up-impact.png")
+
+func _test_clothesline_inputs() -> void:
+	_press(KEY_F4)
+	_check(arena.state.variant == State.Roxy.Mode.CLOTHESLINE, "F4 immediately opens Clothesline")
+	arena.state.spawns_enabled = false
+	var pivot: Vector2 = arena.state.roxy.balls[0].position
+	for offset: Vector2 in [Vector2(-24, 17), Vector2(-48, 31), Vector2(-67, 45), Vector2(-82, 58)]:
+		arena.state.add_enemy(pivot + offset, false)
+	_set_key(KEY_SPACE, true)
+	await _drive(Vector2.LEFT, 28)
+	await _drive(Vector2.DOWN, 28)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.ANCHORED
+		and arena.state.roxy.balls[0].position == pivot and arena.state.chain_enemies.size() == 4,
+		"Held Space stays fixed while WASD sweeps four enemies onto the chain")
+	await _capture_state("roxy-clothesline-anchored.png")
+	_steer(Vector2.ZERO)
+	_set_key(KEY_SPACE, false)
+	await _drive(Vector2.ZERO, 4)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.REELING
+		and arena.state.roxy.balls[0].position.distance_to(pivot) > 0.0, "Released Space reels toward Roxy")
+	await _capture_state("roxy-clothesline-reeling.png")
+	await _drive(Vector2.ZERO, 20)
+	_check(arena.state.roxy.chain_phase == State.Roxy.ChainPhase.FREE
+		and arena.state.chain_enemies.is_empty() and arena.state.kills == 4,
+		"Reel defeats all four and resumes the free pendulum")
+	_press(KEY_F1)
+	await process_frame
+	await _capture("charakterauswahl-v0.4.png")
+	_press(KEY_F1)
+
+func _drive(direction: Vector2, ticks: int) -> void:
+	_steer(direction)
+	var until: int = arena.state.tick + ticks
+	for index: int in range(ticks + 2):
+		if arena.state.tick >= until or arena.state.is_dead:
+			break
+		await physics_frame
+	_check(arena.state.tick >= until, "Live simulation advanced for the driven input")
+
+func _capture_state(filename: String) -> void:
+	arena.set_physics_process(false)
+	await _capture(filename)
+	arena.set_physics_process(true)
 
 func _steer(direction: Vector2) -> void:
 	_set_key(KEY_A, direction.x < -0.37)
