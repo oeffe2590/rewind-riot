@@ -3,10 +3,14 @@ extends "res://src/arena-state.gd"
 const Run = preload("res://src/director-run.gd")
 const Catalog = Run.Catalog
 const Risk = preload("res://src/director-risk.gd")
+const Films = preload("res://src/film-effects.gd")
 const DEFAULTS = preload("res://src/default-settings.tres")
 
 var run := Run.new()
 var risk := Risk.new()
+var films := Films.new()
+var previous_player_position: Vector2
+var pending_kills: Array[Enemy] = []
 var anchor_needs_release: bool
 
 func prepare(kind: Fighter.Kind, run_seed: int) -> void:
@@ -18,6 +22,8 @@ func prepare(kind: Fighter.Kind, run_seed: int) -> void:
 	rules.delay_seconds = 0.85
 	var core: int = [Tape.Mode.ORIGINAL, Knox.PILE_UP, Roxy.Mode.CLOTHESLINE][kind]
 	run.prepare(kind, run_seed)
+	films.reset_run(run_seed)
+	pending_kills.clear()
 	risk.reset()
 	anchor_needs_release = false
 	roxy.anchor_limit = Roxy.MAX_CHAIN_LENGTH
@@ -26,6 +32,8 @@ func prepare(kind: Fighter.Kind, run_seed: int) -> void:
 func begin_scene(index: int) -> bool:
 	if not run.begin_scene(index):
 		return false
+	films.reset_scene()
+	pending_kills.clear()
 	risk.reset()
 	anchor_needs_release = false
 	enemies.clear()
@@ -48,7 +56,11 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 	if not ability_held:
 		anchor_needs_release = false
 	var can_anchor: bool = not anchor_needs_release and risk.recovery == 0
-	super.step(move, aim, ability_pressed, ability_held and can_anchor)
+	previous_player_position = player_position
+	super.step(films.move_player(self, run, move), aim, ability_pressed, ability_held and can_anchor)
+	for index: int in range(pending_kills.size()):
+		films.on_kill(self, run, pending_kills[index], before + index + 1)
+	pending_kills.clear()
 	settings.copy_count = copy_count
 	run.register_kills(kills - before)
 	run.wave_tick += 1
@@ -86,7 +98,15 @@ func _update_wave() -> void:
 		_: spawn = Vector2(inset.position.x, lerpf(inset.position.y, inset.end.y, fraction))
 	if spawn.distance_to(player_position) < 70.0:
 		spawn = FIELD.get_center() * 2.0 - spawn
-	add_enemy(spawn, wave > 1 and rng.randf() < 0.12 + wave * 0.04)
+	var roll: float = rng.randf()
+	var ranged: bool = wave > 1 and roll < 0.12 + wave * 0.04
+	add_enemy(spawn, ranged)
+	var enemy: Enemy = enemies.back()
+	if wave >= 3 and ranged and roll < 0.11:
+		enemy.pattern = EnemyPattern.STRAFER
+	elif wave >= 2 and roll >= (0.73 if wave < 5 else 0.59):
+		enemy.pattern = EnemyPattern.CHARGER
+		enemy.health += 1
 	next_spawn_tick = tick + (25 if wave == 5 else 77 - wave * 10)
 
 func _hurt_player(amount: int) -> void:
@@ -132,4 +152,32 @@ func _ball_damage(ball: Roxy.Ball) -> int:
 func _update_projectiles() -> void:
 	if fighter == Fighter.Kind.ECHO:
 		risk.step_fracture(self, run.rank(&"paradox") * 3)
+	films.step(self, run)
 	super._update_projectiles()
+
+func _on_enemy_killed(enemy: Enemy) -> void:
+	pending_kills.append(enemy)
+
+func _move_enemy(enemy: Enemy, direction: Vector2, distance_squared: float, speed: float) -> void:
+	speed = films.manipulate_enemy(self, run, enemy, speed)
+	if enemy.pattern == EnemyPattern.CHARGER:
+		if enemy.maneuver_tick == 0 and distance_squared < 95.0 * 95.0:
+			enemy.maneuver_tick = tick + 26
+			enemy.charge_direction = direction
+		if enemy.maneuver_tick > 0:
+			if tick < enemy.maneuver_tick:
+				return
+			if tick < enemy.maneuver_tick + 23:
+				enemy.position += enemy.charge_direction * 184.0 * STEP_SECONDS
+				return
+			if tick < enemy.maneuver_tick + 62:
+				speed *= 0.55
+			else:
+				enemy.maneuver_tick = 0
+	elif enemy.pattern == EnemyPattern.STRAFER:
+		var sign_of_orbit: float = -1.0 if enemy.shot_tick % 2 == 0 else 1.0
+		enemy.position += direction.orthogonal() * sign_of_orbit * 49.0 * STEP_SECONDS
+	elif enemy.pattern == EnemyPattern.REVENANT:
+		speed *= 1.38
+	films.running_contact(self, run, previous_player_position, enemy)
+	super._move_enemy(enemy, direction, distance_squared, speed)

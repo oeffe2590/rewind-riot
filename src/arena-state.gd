@@ -15,10 +15,14 @@ const MAX_FLYING_ENEMIES: int = 4
 const KNOX_SHIELD_TICKS: int = 26
 
 enum Faction { PLAYER, ECHO, HOSTILE }
+enum EnemyPattern { STANDARD, CHARGER, STRAFER, REVENANT }
 
 class Enemy:
 	var position: Vector2
 	var is_ranged: bool
+	var pattern: EnemyPattern
+	var maneuver_tick: int
+	var charge_direction: Vector2
 	var health: int
 	var shot_tick: int
 	var hit_ticks: int = 0
@@ -291,7 +295,7 @@ func _update_enemies(check_contacts: bool = true) -> void:
 	_clear_grid()
 	var tracks_sweeps: bool = fighter == Fighter.Kind.ROXY
 	for enemy: Enemy in enemies:
-		if enemy.is_captured:
+		if enemy.health <= 0 or enemy.is_captured:
 			continue
 		if tracks_sweeps:
 			enemy.previous_position = enemy.position
@@ -303,10 +307,8 @@ func _update_enemies(check_contacts: bool = true) -> void:
 			enemy.previous_position = enemy.position
 			enemy.position += enemy.knockback * STEP_SECONDS
 			enemy.knockback = enemy.knockback.move_toward(Vector2.ZERO, 700.0 * STEP_SECONDS)
-		elif not enemy.is_ranged or distance_squared > 108.0 * 108.0:
-			enemy.position += direction * speed * STEP_SECONDS
-		elif distance_squared < 76.0 * 76.0:
-			enemy.position -= direction * speed * STEP_SECONDS
+		else:
+			_move_enemy(enemy, direction, distance_squared, speed)
 		var bounded: Vector2 = enemy.position.clamp(FIELD.position + Vector2.ONE * 7, FIELD.end - Vector2.ONE * 7)
 		enemy.hit_wall = enemy.flight_ticks > 0 and bounded != enemy.position
 		enemy.position = bounded
@@ -321,6 +323,15 @@ func _update_enemies(check_contacts: bool = true) -> void:
 		if grid[cell].is_empty():
 			occupied_cells.append(cell)
 		grid[cell].append(enemy)
+
+func _move_enemy(enemy: Enemy, direction: Vector2, distance_squared: float, speed: float) -> void:
+	if not enemy.is_ranged or distance_squared > 108.0 * 108.0:
+		enemy.position += direction * speed * STEP_SECONDS
+	elif distance_squared < 76.0 * 76.0:
+		enemy.position -= direction * speed * STEP_SECONDS
+
+func _on_enemy_killed(_enemy: Enemy) -> void:
+	pass
 
 func _ability_direction(move: Vector2, aim: Vector2) -> Vector2:
 	if aim != Vector2.ZERO:
@@ -700,6 +711,7 @@ func _update_projectiles() -> void:
 		if enemy.health <= 0:
 			crystals.append(enemy.position)
 			kills += 1
+			_on_enemy_killed(enemy)
 		else:
 			enemies[survivors] = enemy
 			survivors += 1

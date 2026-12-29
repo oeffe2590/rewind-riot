@@ -47,7 +47,9 @@ func _draw() -> void:
 			color = Fighter.COLORS[Fighter.Kind.KNOX]
 		elif enemy.hit_ticks > 0:
 			color = INK
-		if enemy.is_ranged:
+		if enemy.pattern != State.EnemyPattern.STANDARD:
+			_draw_enemy_pattern(enemy, color)
+		elif enemy.is_ranged:
 			var direction: Vector2 = (state.player_position - enemy.position).normalized()
 			if direction == Vector2.ZERO:
 				direction = Vector2.RIGHT
@@ -91,6 +93,19 @@ func _draw() -> void:
 		_center("RUN BEENDET", 159, 21, RED)
 		_center("Welle %d  ·  %d Gegner erledigt  ·  %d EP" % [state.wave, state.kills, state.experience], 184, 12, INK)
 		_center("R / Start  ·  Sofort neu beginnen", 211, 13, GREEN)
+
+func _draw_enemy_pattern(enemy: State.Enemy, color: Color) -> void:
+	match enemy.pattern:
+		State.EnemyPattern.CHARGER:
+			_diamond(enemy.position, 8.0, color)
+			if enemy.maneuver_tick > state.tick and not enemy.is_captured:
+				draw_line(enemy.position, enemy.position + enemy.charge_direction * 64.0, Color(RED, 0.75), 1.5)
+		State.EnemyPattern.STRAFER:
+			draw_arc(enemy.position, 7.0, 0.2, TAU - 0.2, 12, ORANGE, 2.0)
+			draw_circle(enemy.position, 2.5, color)
+		State.EnemyPattern.REVENANT:
+			draw_line(enemy.position - Vector2(6, 6), enemy.position + Vector2(6, 6), BLUE, 2.5)
+			draw_line(enemy.position - Vector2(6, -6), enemy.position + Vector2(6, -6), BLUE, 2.5)
 
 func _draw_pile() -> void:
 	var center: Vector2 = state.knox.pile_position

@@ -1,0 +1,129 @@
+extends SceneTree
+
+const State = preload("res://src/director-state.gd")
+const Run = State.Run
+const CATALOG = Run.Catalog
+var checks: int
+var failures: int
+
+func _initialize() -> void:
+	for card: CATALOG.Card in CATALOG.films():
+		_test_film(card)
+	_test_combination()
+	_test_enemy_patterns()
+	print("Director films: %d checks, %d failures." % [checks, failures])
+	quit(1 if failures else 0)
+
+func _test_film(card: CATALOG.Card) -> void:
+	var state := State.new()
+	state.prepare(State.Fighter.Kind.KNOX, 2590)
+	state.run.offers = [card]
+	state.begin_scene(0)
+	state.spawns_enabled = false
+	match card.id:
+		&"gravity", &"frozen":
+			state.step(Vector2.ZERO, Vector2.ZERO)
+			state.player_position = state.films.field_center + Vector2(20, 0)
+			var affected: Vector2 = state.films.move_player(state, state.run, Vector2.RIGHT)
+			_check(affected.x < 0.6, "Local field changes movement")
+			if card.id == &"gravity":
+				state.add_enemy(state.player_position + Vector2(45, 0), false)
+				var enemy: State.Enemy = state.enemies.back()
+				var before: float = enemy.position.x
+				state.films.manipulate_enemy(state, state.run, enemy, 55.0)
+				_check(enemy.position.x < before, "Gravity stunt gathers enemies")
+			else:
+				state.step(Vector2.ZERO, Vector2.ZERO)
+				state.add_enemy(state.films.wake[0], false)
+				_check(state.films.manipulate_enemy(state, state.run, state.enemies.back(), 55.0) < 55.0,
+					"Frozen stunt slows an enemy")
+		&"canyon", &"action", &"blackout", &"stampede":
+			var cue_tick: int = {&"canyon": 90, &"action": 85, &"blackout": 82, &"stampede": 75}[card.id]
+			state.run.wave_tick = cue_tick
+			state.step(Vector2.ZERO, Vector2.ZERO)
+			_check(not state.films.cues.is_empty(), "Film telegraphs its threat: " + card.title)
+			if not state.films.cues.is_empty():
+				var cue: State.Films.Cue = state.films.cues[0]
+				state.run.wave_tick = cue.due
+				if cue.radius > 0.0:
+					state.player_position = cue.position
+				var health: int = state.health
+				state.hit_ticks = 0
+				state.step(Vector2.ZERO, Vector2.ZERO)
+				_check(state.films.cues.is_empty() and (state.health < health or not state.projectiles.is_empty()),
+					"Telegraphed threat resolves into combat: " + card.title)
+			if card.id == &"blackout":
+				state.run.wave_tick = 425
+				state.step(Vector2.ZERO, Vector2.ZERO)
+				_check(state.shield_ticks == 85, "Blackout stunt shields periodically")
+			if card.id == &"stampede":
+				state.add_enemy(state.player_position + Vector2(15, 0), false)
+				var enemy: State.Enemy = state.enemies.back()
+				state.films.running_contact(state, state.run, state.player_position - Vector2(5, 0), enemy)
+				_check(enemy.health <= 0, "Stampede stunt damages on a running contact")
+		&"midnight":
+			var enemy := State.Enemy.new()
+			enemy.position = Vector2(110, 100)
+			state.films.on_kill(state, state.run, enemy, 4)
+			state.run.wave_tick = 110
+			state.step(Vector2.ZERO, Vector2.ZERO)
+			_check(state.enemies.back().pattern == State.EnemyPattern.REVENANT, "Midnight brings back a fallen enemy")
+			_check(not state.films.allies.is_empty() and not state.projectiles.is_empty(), "Midnight ally fires")
+		&"pinball":
+			state.run.wave_tick = 65
+			state.step(Vector2.ZERO, Vector2.ZERO)
+			state.run.wave_tick = 75
+			state.step(Vector2.ZERO, Vector2.ZERO)
+			_check(state.films.balls.size() == 2 and not state.films.balls[0].friendly and state.films.balls[1].friendly,
+				"Pinball has distinct hostile and friendly balls")
+			state.films.balls[0].position.x = State.FIELD.end.x - 8.0
+			state.step(Vector2.ZERO, Vector2.ZERO)
+			_check(state.films.balls[0].velocity.x < 0.0, "Pinball reflects from a wall")
+
+func _test_combination() -> void:
+	var state := State.new()
+	state.prepare(State.Fighter.Kind.ROXY, 2590)
+	var cards: Array[CATALOG.Card] = CATALOG.films()
+	for index: int in [0, 4, 6, 5]:
+		state.run.offers = [cards[index]]
+		state.run.phase = Run.Phase.FILM
+		state.begin_scene(0)
+	state.spawns_enabled = false
+	state.add_enemy(Vector2(148, 166), false)
+	var enemy: State.Enemy = state.enemies.back()
+	state.films.on_kill(state, state.run, enemy, 3)
+	state.films.on_kill(state, state.run, enemy, 5)
+	_check(state.projectiles.size() == 1 and enemy.health <= 0, "Canyon and Action stack for Roxy")
+	state.run.wave_tick = 65
+	state.step(Vector2.ZERO, Vector2.ZERO)
+	_check(state.films.cues.is_empty() and state.films.balls.size() == 1 and state.shield_ticks == 85,
+		"Old threats expire while Blackout and Pinball stunts work together")
+
+func _test_enemy_patterns() -> void:
+	var state := State.new()
+	state.prepare(State.Fighter.Kind.KNOX, 2590)
+	state.begin_scene(0)
+	state.spawns_enabled = false
+	state.add_enemy(state.player_position + Vector2(70, 0), false)
+	var charger: State.Enemy = state.enemies.back()
+	charger.pattern = State.EnemyPattern.CHARGER
+	var x: float = charger.position.x
+	for frame: int in range(23):
+		state.step(Vector2.ZERO, Vector2.ZERO)
+	_check(charger.position.x == x and charger.maneuver_tick > state.tick, "Charger pauses to show its route")
+	for frame: int in range(18):
+		state.step(Vector2.ZERO, Vector2.ZERO)
+	_check(charger.position.x < x - 30.0, "Charger then rushes along the marked route")
+	state.add_enemy(state.player_position + Vector2(90, 0), true)
+	var strafer: State.Enemy = state.enemies.back()
+	strafer.pattern = State.EnemyPattern.STRAFER
+	var y: float = strafer.position.y
+	for frame: int in range(18):
+		state.step(Vector2.ZERO, Vector2.ZERO)
+	_check(absf(strafer.position.y - y) > 10.0, "Strafer circles while ranged enemies stand at distance")
+
+func _check(condition: bool, message: String) -> void:
+	checks += 1
+	if not condition:
+		failures += 1
+		printerr(message)

@@ -1,0 +1,231 @@
+extends RefCounted
+
+const Arena = preload("res://src/arena-state.gd")
+const Run = preload("res://src/director-run.gd")
+
+enum CueKind { SALVO, BARREL, BLACKOUT, STAMPEDE }
+
+class Cue:
+	var kind: CueKind
+	var position: Vector2
+	var direction: Vector2
+	var due: int
+	var radius: float
+
+class Ball:
+	var position: Vector2
+	var velocity: Vector2
+	var bounces: int
+	var friendly: bool
+
+class Ally:
+	var position: Vector2
+	var remaining: int = 170
+	var next_shot: int
+
+var cues: Array[Cue] = []
+var balls: Array[Ball] = []
+var allies: Array[Ally] = []
+var fallen: PackedVector2Array
+var wake: PackedVector2Array
+var activated: Dictionary[StringName, int] = {}
+var field_center: Vector2
+var field_radius: float
+var field_id: StringName
+var rng := RandomNumberGenerator.new()
+
+func reset_run(run_seed: int) -> void:
+	rng.seed = run_seed + 197
+	activated.clear()
+	reset_scene()
+
+func reset_scene() -> void:
+	cues.clear()
+	balls.clear()
+	allies.clear()
+	fallen.clear()
+	wake.clear()
+	field_id = &""
+
+func move_player(arena: Arena, run: Run, move: Vector2) -> Vector2:
+	if run.film.id == &"gravity" or run.film.id == &"frozen":
+		var previous: StringName = field_id
+		field_id = run.film.id
+		field_radius = 66.0 if field_id == &"gravity" else 53.0
+		if previous != field_id or run.wave_tick % 240 == 0:
+			field_center = Vector2(rng.randf_range(105.0, 535.0), rng.randf_range(116.0, 246.0))
+		var offset: Vector2 = field_center - arena.player_position
+		if offset.length_squared() <= field_radius * field_radius:
+			if field_id == &"gravity":
+				return (move * 0.79 + offset.normalized() * 0.42).limit_length()
+			return move * 0.56
+	return move
+
+func manipulate_enemy(arena: Arena, run: Run, enemy: Arena.Enemy, speed: float) -> float:
+	if not wake.is_empty():
+		for patch: Vector2 in wake:
+			if enemy.position.distance_squared_to(patch) <= 23.0 * 23.0:
+				speed *= 0.68
+				break
+	if run.has_stunt(&"gravity"):
+		var offset: Vector2 = arena.player_position - enemy.position
+		# The ring bunches enemies for sweeping attacks and gives the player room inside.
+		var distance: float = offset.length()
+		if distance > 29.0 and distance < 91.0:
+			enemy.position += offset.normalized() * 0.42
+	return speed
+
+func step(arena: Arena, run: Run) -> void:
+	var frame: int = run.wave_tick
+	match run.film.id:
+		&"canyon":
+			if frame % 225 == 90:
+				var lane_y: float = clampf(arena.player_position.y, 94.0, 267.0)
+				var from_left: bool = rng.randf() > 0.5
+				for lane: int in [-1, 0, 1]:
+					_cue(CueKind.SALVO, Vector2(18.0 if from_left else 622.0, lane_y + 29.0 * lane),
+						Vector2.RIGHT if from_left else Vector2.LEFT, frame + 50, 0.0)
+		&"action":
+			if frame % 210 == 85:
+				_cue(CueKind.BARREL, _target(arena), Vector2.ZERO, frame + 54, 51.0)
+		&"blackout":
+			if frame % 200 == 82:
+				_cue(CueKind.BLACKOUT, _target(arena), Vector2.ZERO, frame + 49, 55.0)
+		&"stampede":
+			if frame % 230 == 75:
+				var x: float = clampf(arena.player_position.x, 70.0, 570.0)
+				var direction: Vector2 = Vector2.DOWN if rng.randf() < 0.5 else Vector2.UP
+				for lane: int in [-1, 0, 1]:
+					_cue(CueKind.STAMPEDE, Vector2(x + lane * 27.0, 54.0 if direction.y > 0 else 308.0),
+						direction, frame + 47, 0.0)
+		&"pinball":
+			if frame % 219 == 65:
+				_bounce(Vector2(28, 72), Vector2(2.0, rng.randf_range(0.7, 1.4)).normalized() * 205.0, false)
+		&"midnight":
+			if not fallen.is_empty() and frame % 148 == 110:
+				arena.add_enemy(fallen[0], false)
+				arena.enemies.back().health += 1
+				arena.enemies.back().pattern = Arena.EnemyPattern.REVENANT
+				fallen.remove_at(0)
+	for cue: Cue in cues.duplicate():
+		if frame >= cue.due:
+			_fire_cue(arena, cue)
+			cues.erase(cue)
+	if run.has_stunt(&"frozen") and frame % 15 == 0:
+		wake.append(arena.player_position)
+		if wake.size() > 7:
+			wake.remove_at(0)
+	if run.has_stunt(&"pinball") and frame % 240 == 75:
+		_bounce(arena.player_position, arena.player_facing.rotated(0.41) * 247.0, true)
+		_register(&"pinball")
+	if run.has_stunt(&"blackout") and frame % 360 == 65:
+		arena.shield_ticks = maxi(arena.shield_ticks, 85)
+		_register(&"blackout")
+	_step_balls(arena)
+	_step_allies(arena)
+
+func on_kill(arena: Arena, run: Run, enemy: Arena.Enemy, kill_number: int) -> void:
+	var origin: Vector2 = enemy.position
+	if run.film.id == &"midnight" and enemy.pattern != Arena.EnemyPattern.REVENANT and kill_number % 4 == 0:
+		if fallen.size() < 4:
+			fallen.append(origin)
+	if run.has_stunt(&"canyon") and kill_number % 3 == 0:
+		var x: float = Arena.FIELD.position.x + 3.0 if origin.x < Arena.FIELD.get_center().x else Arena.FIELD.end.x - 3.0
+		var rim := Vector2(x, clampf(origin.y + 11.0, 60.0, 300.0))
+		arena.add_projectile(rim, (origin - rim).normalized() * 260.0, Arena.Faction.ECHO, 3)
+		_register(&"canyon")
+	if run.has_stunt(&"midnight") and kill_number % 4 == 0:
+		var ally := Ally.new()
+		ally.position = origin
+		allies.append(ally)
+		_register(&"midnight")
+	if run.has_stunt(&"action") and kill_number % 5 == 0:
+		_blast(arena, origin, 47.0, 3, false)
+		_register(&"action")
+
+func running_contact(arena: Arena, run: Run, old_position: Vector2, enemy: Arena.Enemy) -> void:
+	if not run.has_stunt(&"stampede") or enemy.is_captured or arena.tick < enemy.next_ram_tick:
+		return
+	var travel: Vector2 = arena.player_position - old_position
+	if travel.length() < arena.settings.player_speed * Arena.STEP_SECONDS * 0.67:
+		return
+	if arena._hit_fraction(old_position, arena.player_position, enemy.position, 23.0) <= 1.0:
+		enemy.next_ram_tick = arena.tick + 30
+		arena._knock_enemy(enemy, travel.normalized(), 2, 185.0, 8)
+		_register(&"stampede")
+
+func _target(arena: Arena) -> Vector2:
+	var bounds: Rect2 = Arena.FIELD.grow(-28.0)
+	var offset: Vector2 = Vector2.from_angle(rng.randf_range(0.0, TAU)) * 27.0
+	return (arena.player_position + offset).clamp(bounds.position, bounds.end)
+
+func _cue(kind: CueKind, position: Vector2, direction: Vector2, due: int, radius: float) -> void:
+	var cue := Cue.new()
+	cue.kind = kind
+	cue.position = position
+	cue.direction = direction
+	cue.due = due
+	cue.radius = radius
+	cues.append(cue)
+
+func _fire_cue(arena: Arena, cue: Cue) -> void:
+	match cue.kind:
+		CueKind.SALVO, CueKind.STAMPEDE:
+			arena.add_projectile(cue.position, cue.direction * (242.0 if cue.kind == CueKind.SALVO else 310.0),
+				Arena.Faction.HOSTILE, 1)
+		CueKind.BARREL:
+			_blast(arena, cue.position, cue.radius, 4, true)
+		CueKind.BLACKOUT:
+			_blast(arena, cue.position, cue.radius, 1, true)
+
+func _blast(arena: Arena, origin: Vector2, radius: float, damage: int, dangerous: bool) -> void:
+	if dangerous and origin.distance_squared_to(arena.player_position) <= radius * radius:
+		arena._hurt_player(1)
+	for enemy: Arena.Enemy in arena.enemies:
+		if not enemy.is_captured and enemy.position.distance_squared_to(origin) <= radius * radius:
+			arena._knock_enemy(enemy, (enemy.position - origin).normalized(), damage, 170.0, 0)
+	arena._show_effect(radius, origin)
+
+func _bounce(position: Vector2, velocity: Vector2, friendly: bool) -> void:
+	var ball := Ball.new()
+	ball.position = position
+	ball.velocity = velocity
+	ball.friendly = friendly
+	ball.bounces = 4
+	balls.append(ball)
+
+func _step_balls(arena: Arena) -> void:
+	var bounds: Rect2 = Arena.FIELD.grow(-8.0)
+	for ball: Ball in balls.duplicate():
+		var next: Vector2 = ball.position + ball.velocity * Arena.STEP_SECONDS
+		var bounded: Vector2 = next.clamp(bounds.position, bounds.end)
+		if next.x != bounded.x:
+			ball.velocity.x *= -1.0
+		if next.y != bounded.y:
+			ball.velocity.y *= -1.0
+		if next != bounded:
+			ball.bounces -= 1
+		if ball.friendly:
+			var enemy: Arena.Enemy = arena._find_hit(ball.position, bounded)
+			if enemy != null and arena.tick >= enemy.next_ball_hit_tick:
+				enemy.next_ball_hit_tick = arena.tick + 24
+				arena._knock_enemy(enemy, ball.velocity.normalized(), 3, 160.0, 0)
+		elif arena._hit_fraction(ball.position, bounded, arena.player_position, 14.0) <= 1.0:
+			arena._hurt_player(1)
+		ball.position = bounded
+		if ball.bounces <= 0:
+			balls.erase(ball)
+
+func _step_allies(arena: Arena) -> void:
+	for ally: Ally in allies.duplicate():
+		ally.remaining -= 1
+		if ally.remaining <= 0:
+			allies.erase(ally)
+		elif arena.tick >= ally.next_shot:
+			var aim: Vector2 = arena._aim_at_enemy(ally.position)
+			if aim != Vector2.ZERO and not arena.enemies.is_empty():
+				arena.add_projectile(ally.position, aim * 235.0, Arena.Faction.ECHO, 2)
+			ally.next_shot = arena.tick + 46
+
+func _register(id: StringName) -> void:
+	activated[id] = activated.get(id, 0) + 1

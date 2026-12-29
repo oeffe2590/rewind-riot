@@ -14,13 +14,17 @@ func _draw_hud() -> void:
 		run.credits, state.experience], Vector2(151, 39), 11, BLUE)
 	if run.film != null:
 		_label(run.film.title, Vector2(346, 21), 15, accent)
-		_label("Stunts aktiv  %d" % run.stunts.size(), Vector2(346, 40), 11, INK)
+		var active: PackedStringArray = []
+		for card: Run.Catalog.Card in run.stunts:
+			active.append(card.title.split(" ")[0])
+		_label("Stunts  " + " / ".join(active), Vector2(346, 40), 9, INK)
 	_label("WASD / Stick · Bewegen     Space / X · Fähigkeit", Vector2(16, 336), 11, MUTED)
 
 func _draw() -> void:
 	super._draw()
 	if director == null or director.run.phase == Run.Phase.START:
 		return
+	_draw_film_effects()
 	var risk: Director.Risk = director.risk
 	if risk.pushing != null:
 		_draw_roll(risk.pushing, false)
@@ -61,3 +65,28 @@ func _draw_roll(pile: Director.Risk.Pile, rolling: bool) -> void:
 	draw_arc(pile.position, radius + 5.0, angle - 0.73, angle + 0.73, 10, RED, 3.0, true)
 	draw_line(pile.position, pile.position + pile.direction * (radius + 11.0), RED, 2.0)
 	_label("%d · ↔%d" % [pile.captives.size(), pile.bounces_left], pile.position + Vector2(-14, -radius - 7), 10, INK)
+
+func _draw_film_effects() -> void:
+	var films: Director.Films = director.films
+	if films.field_id != &"":
+		var color: Color = Color("#c685f4") if films.field_id == &"gravity" else BLUE
+		draw_circle(films.field_center, films.field_radius, Color(color, 0.14))
+		draw_arc(films.field_center, films.field_radius, 0.0, TAU, 28, Color(color, 0.72), 2.0)
+	for patch: Vector2 in films.wake:
+		draw_circle(patch, 23.0, Color(BLUE, 0.10))
+	if director.run.has_stunt(&"gravity"):
+		draw_arc(state.player_position, 89.0, 0.0, TAU, 42, Color("#c685f446"), 1.0)
+	for cue: Director.Films.Cue in films.cues:
+		if cue.radius > 0.0:
+			var color: Color = ORANGE if cue.kind == Director.Films.CueKind.BARREL else RED
+			draw_arc(cue.position, cue.radius, 0.0, TAU, 28, color, 2.0)
+			draw_rect(Rect2(cue.position - Vector2.ONE * 5.0, Vector2.ONE * 10.0), color)
+		else:
+			var length: float = State.FIELD.size.x if cue.direction.x != 0.0 else State.FIELD.size.y
+			draw_dashed_line(cue.position, cue.position + cue.direction * (length - 4.0), RED, 1.5, 6.0)
+	for ball: Director.Films.Ball in films.balls:
+		var color: Color = TEAL if ball.friendly else RED
+		draw_circle(ball.position, 7.0, color)
+		draw_arc(ball.position, 10.0, 0, TAU, 16, color, 1.2)
+	for ally: Director.Films.Ally in films.allies:
+		_diamond(ally.position, 8.0, TEAL)
