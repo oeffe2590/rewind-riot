@@ -28,6 +28,8 @@ Filmgefahren beziehen Randpositionen und Zielbereiche aus dem aktiven Feld. Elit
 
 ## Abnahme v0.7
 
+Geprüfter Spielstand `4fa905b` auf `v0.7.x`.
+
 ### Nachschub und Feldgröße
 
 Die isolierte Spawnprobe lässt den regulären Nachschub und die angekündigten Gruppen für je 1.800 Schritte laufen. Sie leert den Gegnerbestand nach jedem Schritt, damit das Limit die Messung der Spawnrate nicht verdeckt. Das Limit wird zusätzlich mit belegtem Feld geprüft. Eliten und Filmgegner sind aus den folgenden Zahlen herausgerechnet.
@@ -55,6 +57,9 @@ Alle 1.618 gezielten Headless-Prüfungen, die sechs bisherigen vollständigen Pl
 | Roxy 310 | Classic | Sieg, W10 | 25 | 641 | 0,641 | 30 / 12 |
 | Roxy 310 | Wide | Sieg, W10 | 25 | 761 | 1,028 | 38 / 31 |
 | Roxy 310 | Grand | Sieg, W10 | 27 | 882 | 1,382 | 50 / 45 |
+| Knox 177245612 | Grand | Sieg, W10 | 7 | 445 | 1,253 | 64 / 44 |
+
+Der Zusatzlauf mit Knox und Seed 177245612 nutzt den früheren Nutzerseed und dieselbe reguläre Route. Er erreichte in W10 das Grand-Nachschublimit.
 
 Classic reproduzierte in allen drei Kaufreferenzen aus v0.6.1 die Kills, EP, LP, Filmfolge, Einkäufe und aktivierten Kombinationen. Die archivierten Classic-Referenzen lagen in W10 bei 0,791 ms für Echo, 0,399 ms für Knox und 0,630 ms für Roxy. Jedes erfolgreiche Headless-Ergebnis umfasst 1.800 Messschritte in W10. Die Rohdaten der Vergleichsmatrix stehen in `build/director-v0.7-profile-*.log`, die v0.6.1-Referenz in `build/director-playthrough-test-v0.6.1.log`.
 
@@ -78,6 +83,17 @@ Für die Bildzeitmessung lief Echo mit demselben Seed auf jeder Karte über alle
 | Grand | Sieg, W10 | 10 | 937 | 5,341 | 43 / 49 |
 
 Auswahl, Vergleichsszenen, Pause und Ergebnisse liegen in `build/screenshots-v0.7/`. Rohdaten stehen in `build/director-visual-*-v0.7.log`.
+
+### Testbuilds
+
+`build/linux/rewind-riot.x86_64` und `build/windows/Rewind Riot.exe` stammen aus dem geprüften Commit `4fa905b` und wurden mit den Godot-4.8-Standardvorlagen exportiert. Linux lief headless und mit X11 jeweils 120 Frames. Windows lief unter Wine 10.0 mit Fenster bis zum regulären Ende nach 120 Frames. Wine meldete beim Start erneut die bekannten WinRT- und SDR-Einschränkungen. Natives Windows und ein physisches Gamepad bleiben offen.
+
+Die geprüften Dateien stimmen mit `build/sha256sums.txt` und `build/sha256sums-v0.7.txt` überein. Das Archiv unter `build/v0.6.1-original/` enthält die vorherigen Exporte samt ursprünglicher Prüfsummenliste. Beide Stände lassen sich aus dem Checkout prüfen.
+
+```bash
+(cd build && sha256sum -c sha256sums-v0.7.txt)
+(cd build/v0.6.1-original && sha256sum -c sha256sums.txt)
+```
 
 ## Abnahme v0.6.1
 
