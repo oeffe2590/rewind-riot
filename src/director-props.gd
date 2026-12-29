@@ -66,6 +66,8 @@ func step_afterimages(arena: Arena, can_create: bool) -> void:
 		elif not image.fired and arena.tick >= image.born + 12:
 			image.fired = true
 			arena.add_projectile(image.position, image.aim * 252.0, Arena.Faction.ECHO, 1)
+			arena.projectiles.back().weapon_damage_units = arena._weapon_damage_units(
+				Arena.Faction.ECHO, arena.settings.copy_count + 2)
 
 func break_copies(arena: Arena, copies: PackedVector2Array, can_burst: bool) -> void:
 	if can_burst:

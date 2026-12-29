@@ -16,6 +16,7 @@ var mode: Mode = Mode.ORIGINAL
 var copies: PackedVector2Array
 var shot_positions: PackedVector2Array
 var shot_directions: PackedVector2Array
+var shot_slots: PackedInt32Array
 var clips: Array[Clip] = []
 var recording: bool = false
 var manual_start_tick: int
@@ -85,17 +86,18 @@ func step(tick: int, player_position: Vector2, shot: Vector2, count: int, delay_
 			var offset: int = (index + 1) * delay_ticks
 			if offset <= history_size:
 				var slot: int = (tick - offset) % HISTORY_TICKS
-				_emit(positions[slot], shots[slot])
+				_emit(positions[slot], shots[slot], index)
 		for index: int in range(bonus_count):
 			var offset: int = (index + 1) * BONUS_SPACING
 			if offset <= history_size:
 				var slot: int = (tick - offset) % HISTORY_TICKS
-				_emit(positions[slot], shots[slot])
+				_emit(positions[slot], shots[slot], count + index)
 	else:
-		for clip: Clip in clips:
+		for index: int in range(clips.size()):
+			var clip: Clip = clips[index]
 			var frame: int = tick - clip.start_tick
 			if frame >= 0 and frame < clip.positions.size():
-				_emit(clip.positions[frame], clip.shots[frame])
+				_emit(clip.positions[frame], clip.shots[frame], index)
 	if mode != Mode.MANUAL or recording:
 		var slot: int = tick % HISTORY_TICKS
 		positions[slot] = player_position
@@ -112,9 +114,11 @@ func _clear_output() -> void:
 	copies.clear()
 	shot_positions.clear()
 	shot_directions.clear()
+	shot_slots.clear()
 
-func _emit(position: Vector2, direction: Vector2) -> void:
+func _emit(position: Vector2, direction: Vector2, slot: int) -> void:
 	copies.append(position)
 	if direction != Vector2.ZERO:
 		shot_positions.append(position)
 		shot_directions.append(direction)
+		shot_slots.append(slot)

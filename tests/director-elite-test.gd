@@ -74,19 +74,26 @@ func _test_matchup(kind: State.Fighter.Kind, style: Elite.Style) -> void:
 				if enemy.health <= 0:
 					break
 		State.Fighter.Kind.KNOX:
-			for pass_index: int in range(2):
+			var saw_release: bool
+			for pass_index: int in range(3):
+				if enemy.health <= 0:
+					break
+				var previous_hp: int = enemy.health
 				state.player_position = Vector2(398, 190)
 				state.knox.velocity = Vector2.ZERO
 				enemy.position = Vector2(500, 190)
 				for frame: int in range(140):
 					state.step(Vector2.RIGHT, Vector2.ZERO)
-					if not enemy.is_captured and enemy.health < state.elite.maximum_health - pass_index * 3:
+					if not enemy.is_captured and enemy.health < previous_hp:
 						break
-				if pass_index == 0:
-					_check(enemy.health == state.elite.maximum_health - 3 and not enemy.is_captured
+				if not saw_release and enemy.health < previous_hp and enemy.health > 0:
+					saw_release = true
+					_check(enemy.health in [previous_hp - 3, previous_hp - 2, previous_hp - 1] and not enemy.is_captured
 						and enemy.capture_protected_until > state.tick and enemy.knockback != Vector2.ZERO,
 						"Wall impact releases a surviving elite with a capture grace period and recoil")
+				if enemy.health > 0:
 					_wait_release(state, enemy)
+			_check(saw_release, "Controlled wall impact releases an actual surviving elite")
 		State.Fighter.Kind.ROXY:
 			for pass_index: int in range(3):
 				if enemy.health <= 0:

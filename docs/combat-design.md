@@ -8,6 +8,12 @@ Bewegung ist unsere zentrale Kampfmechanik. Die Figuren verändern mit ihrer Bew
 
 Schüsse gehören zu Echo. Jede Knox- und Roxy-Variante muss mit Bewegung und höchstens einer Fähigkeitstaste Gegner besiegen können. Die Graybox nutzt dieselbe Arena, Gegner und Startparameter für den Vergleich.
 
+## Kampfbalance im Director’s Cut
+
+Echos eigener Schuss startet bei 0,78 LP. Hard Cut hebt den Wert um 0,24 LP. Jeder weitere Kopienplatz übernimmt 66 % des vorherigen Werts. Überladene Kopien liegen hinter den regulären Plätzen. Bruchteile sammeln sich am getroffenen Gegner. Filmgeschosse behalten ihre eigenen Werte.
+
+Knox bekommt beim Anstoßen einer Lawine bis zu sieben Schutzschritte. Fortgesetztes Schieben verlängert den Schutz nicht. Schwung lässt sich durch Anlauf und gezielte Kontakte an Flanke oder Heck aufbauen. Beim Aufprall bestimmt der Schwung den Schaden. Bei einem Kontakttreffer gegen Knox wird der angreifende Gegner weggedrückt. Zähe Überlebende eines Lawinenaufpralls werden weggestoßen und können kurz nicht wieder eingefangen werden. Sog und Teil-Lawinen laufen kürzer als eine normale Lawine. Gruppen ab Welle 4 und größere Gruppen ab Welle 7 gehören zum Szenenplan.
+
 ## Prüffragen beim Spielen
 
 - Welche Route, welcher Anlauf oder welcher Richtungswechsel hat den Treffer ermöglicht?

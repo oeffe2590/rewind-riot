@@ -119,7 +119,7 @@ func _draw_roll(pile: Director.Risk.Pile, rolling: bool) -> void:
 	draw_circle(pile.position, radius, Color(color, 0.18))
 	draw_arc(pile.position, radius, 0.0, TAU, 22, color, 1.5, true)
 	if pile.has_suction:
-		var radius_of_suction: float = 102.0 if director.risk.gravity_assist else 68.0
+		var radius_of_suction: float = director.risk.suction_radius_for(pile)
 		draw_arc(pile.position, radius_of_suction, 0.0, TAU, 30, Color(color, 0.52), 1.5)
 	if not rolling:
 		draw_line(state.player_position, pile.position, color, 2.0)
@@ -128,7 +128,7 @@ func _draw_roll(pile: Director.Risk.Pile, rolling: bool) -> void:
 	var half_angle: float = acos(Director.Risk.PILE_FRONT_DOT)
 	draw_arc(pile.position, radius + 5.0, angle - half_angle, angle + half_angle, 12, RED, 3.0, true)
 	draw_line(pile.position, pile.position + pile.direction * (radius + 11.0), RED, 2.0)
-	_label("%d · ↔%d" % [pile.captives.size(), pile.bounces_left], pile.position + Vector2(-14, -radius - 7), 10, INK)
+	_label("%d · %d%%" % [pile.captives.size(), roundi(pile.momentum * 100.0)], pile.position + Vector2(-14, -radius - 7), 10, INK)
 
 func _draw_props() -> void:
 	var props: Director.Props = director.props

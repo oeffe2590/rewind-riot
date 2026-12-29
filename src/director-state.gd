@@ -11,6 +11,7 @@ const SPAWN_INTERVALS: Array[int] = [86, 74, 63, 53, 43, 38, 34, 30, 27, 24]
 const WAVE_SPEED_BONUS: Array[float] = [0.0, 3.0, 6.0, 9.0, 13.0, 15.0, 17.0, 19.0, 21.0, 23.0]
 const WAVE_HEALTH_BONUS: Array[int] = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3]
 const OPENING_XP: int = 5
+const DAMAGE_UNITS_PER_HP: int = 10000
 const DEFAULTS = preload("res://src/default-settings.tres")
 
 var run := Run.new()
@@ -181,7 +182,7 @@ func _warn_pack() -> void:
 	var center: Vector2 = (player_position + along * 126.0).clamp(bounds.position, bounds.end)
 	var flank: Vector2 = along.orthogonal()
 	for slot: int in range(-2, 3):
-		for depth: int in range(3 if risk.critical_mass else 2):
+		for depth: int in range(3 if wave >= 7 else 2):
 			var position: Vector2 = center + flank * slot * 12.0 + along * depth * 14.0
 			enemy_roles.pack_positions.append(position.clamp(bounds.position, bounds.end))
 
@@ -194,6 +195,20 @@ func _hurt_player(amount: int) -> void:
 	super._hurt_player(amount)
 	if health < before:
 		hit_ticks += run.rank(&"guard") * 7
+
+func _check_player_contacts() -> void:
+	if fighter != Fighter.Kind.KNOX:
+		super._check_player_contacts()
+		return
+	if hit_ticks > 0 or shield_ticks > 0:
+		return
+	for enemy: Enemy in enemies:
+		if enemy.health > 0 and not enemy.is_captured and enemy.flight_ticks == 0 \
+				and enemy.position.distance_squared_to(player_position) <= 14.0 * 14.0:
+			_hurt_player(1)
+			var away: Vector2 = (enemy.position - player_position).normalized()
+			enemy.knockback = (away if away != Vector2.ZERO else -player_facing) * 238.0
+			return
 
 func _collect_crystals() -> void:
 	var radius: float = 46.0 + run.rank(&"magnet") * 12.0
@@ -250,13 +265,26 @@ func _update_projectiles() -> void:
 	films.step(self, run)
 	super._update_projectiles()
 
+func _weapon_damage_units(faction: Faction, copy_slot: int) -> int:
+	if faction == Faction.HOSTILE or fighter != Fighter.Kind.ECHO:
+		return 0
+	var primary: float = 7800.0 + 2400.0 * run.rank(&"damage")
+	return roundi(primary * pow(0.66, copy_slot + 1))
+
 func _hit_enemy_with_projectile(enemy: Enemy, projectile: Projectile) -> void:
 	var travel: Vector2 = projectile.velocity.normalized()
 	var target: Enemy = enemy_roles.projectile_target(self, enemy, travel)
 	if target.pattern == EnemyPattern.SHIELD_BEARER and target.charge_direction.dot(travel) < -0.65:
 		_show_effect(15.0, target.position)
 		return
-	super._hit_enemy_with_projectile(target, projectile)
+	if projectile.weapon_damage_units == 0:
+		super._hit_enemy_with_projectile(target, projectile)
+		return
+	var accumulated: int = target.damage_remainder + projectile.weapon_damage_units
+	@warning_ignore("integer_division")
+	target.health -= accumulated / DAMAGE_UNITS_PER_HP
+	target.damage_remainder = accumulated % DAMAGE_UNITS_PER_HP
+	target.hit_ticks = 5
 
 func _grants_kill_reward(enemy: Enemy) -> bool:
 	return enemy.pattern != EnemyPattern.SHARD

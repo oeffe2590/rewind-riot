@@ -18,6 +18,7 @@ enum Faction { PLAYER, ECHO, HOSTILE }
 enum EnemyPattern { STANDARD, CHARGER, STRAFER, REVENANT, ELITE, INTERCEPTOR, MAGNET, SPLITTER, SHIELD_BEARER, TRAPPER, SHARD }
 
 class Enemy:
+	var damage_remainder: int
 	var has_been_puppet: bool
 	var special_tick: int
 	var special_target: Vector2
@@ -44,6 +45,7 @@ class Projectile:
 	var velocity: Vector2
 	var faction: Faction
 	var damage: int
+	var weapon_damage_units: int
 
 var settings: Settings
 var tape := Tape.new()
@@ -243,7 +245,7 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false,
 			var direction: Vector2 = tape.shot_directions[index]
 			if tape.mode == Tape.Mode.RETARGET:
 				direction = _aim_at_enemy(origin)
-			_fire(origin, direction, Faction.ECHO)
+			_fire(origin, direction, Faction.ECHO, tape.shot_slots[index])
 	_update_projectiles()
 	_collect_crystals()
 	is_dead = health <= 0
@@ -682,13 +684,17 @@ func _aim_at_enemy(origin: Vector2) -> Vector2:
 			direction = offset
 	return direction.normalized() if direction != Vector2.ZERO or closest == INF else player_facing
 
-func _fire(position: Vector2, direction: Vector2, faction: Faction) -> bool:
+func _fire(position: Vector2, direction: Vector2, faction: Faction, copy_slot: int = -1) -> bool:
 	if direction == Vector2.ZERO:
 		return false
 	var speed: float = 121.0 if faction == Faction.HOSTILE else settings.projectile_speed
 	var damage: int = 1 if faction == Faction.HOSTILE else settings.damage
 	add_projectile(position, direction * speed, faction, damage)
+	projectiles.back().weapon_damage_units = _weapon_damage_units(faction, copy_slot)
 	return true
+
+func _weapon_damage_units(_faction: Faction, _copy_slot: int) -> int:
+	return 0
 
 func add_projectile(position: Vector2, velocity: Vector2, faction: Faction, damage: int) -> void:
 	var projectile := Projectile.new()

@@ -14,6 +14,8 @@ func _initialize() -> void:
 	_splitter()
 	_magnet()
 	_trapper()
+	_echo_damage()
+	_knox_momentum()
 	_echo_props()
 	_knox_props()
 	_roxy_props()
@@ -132,6 +134,62 @@ func _trapper() -> void:
 	while state.tick <= snare.expires_at:
 		state.step(Vector2.ZERO, Vector2.ZERO)
 	_check(state.health == hp - 1 and state.enemy_roles.snares.is_empty(), "Snare cannot be a persistent damaging area")
+
+func _echo_damage() -> void:
+	var state: State = _scene(State.Fighter.Kind.ECHO)
+	var primary: int = state._weapon_damage_units(State.Faction.PLAYER, -1)
+	_check(primary == 7800, "Primary Echo shot deals 0.78 HP")
+	var previous: int = primary
+	for slot: int in range(5):
+		var units: int = state._weapon_damage_units(State.Faction.ECHO, slot)
+		_check(units > 0 and units < previous, "Each stable copy slot, including overcharge, fires a weaker shot")
+		previous = units
+	state.run.upgrades[&"damage"] = 1
+	_check(state._weapon_damage_units(State.Faction.PLAYER, -1) == 10200
+		and state._weapon_damage_units(State.Faction.ECHO, 1) - 3398 < 1200, "Hard Cut is attenuated for copies")
+	var tape: State.Tape = state.tape
+	for frame: int in range(3):
+		tape.step(frame, Vector2.ONE, Vector2.RIGHT if frame == 0 else Vector2.ZERO, 2, 1)
+	_check(tape.shot_slots.size() == 1 and tape.shot_slots[0] == 1, "Silent first copy does not renumber the second")
+	state.run.upgrades.clear()
+	var target: State.Enemy = _add(state, Pattern.STANDARD, Vector2(510, 160))
+	state._fire(Vector2(500, 160), Vector2.RIGHT, State.Faction.PLAYER)
+	var shot: State.Projectile = state.projectiles.back()
+	state._hit_enemy_with_projectile(target, shot)
+	_check(target.health == 1 and target.damage_remainder == primary, "Fractional damage is kept on the individual target")
+	state._hit_enemy_with_projectile(target, shot)
+	_check(target.health == 0, "Two sub-HP shots defeat a 1 HP target")
+	var film_target: State.Enemy = _add(state, Pattern.STANDARD, Vector2(480, 160))
+	film_target.health = 4
+	state.add_projectile(Vector2(470, 160), Vector2.RIGHT, State.Faction.ECHO, 3)
+	state._hit_enemy_with_projectile(film_target, state.projectiles.back())
+	_check(film_target.health == 1 and film_target.damage_remainder == 0, "Film projectiles retain full stated damage")
+
+func _knox_momentum() -> void:
+	var state: State = _scene(State.Fighter.Kind.KNOX, 0, 7)
+	var target: State.Enemy = _add(state, Pattern.STANDARD, Vector2(392, 181))
+	target.health = 8
+	for frame: int in range(46):
+		state.step(Vector2.RIGHT, Vector2.ZERO)
+	_check(state.risk.pushing != null and target.is_captured and state.shield_ticks == 0,
+		"Sustained forward push exhausts brief protection while keeping the captive")
+	var pile: State.Risk.Pile = state.risk.pushing
+	if pile != null:
+		pile.momentum = 0.28
+		state.risk._explode(state, pile, 22.0, 0, 0)
+		_check(target.health == 6 and not target.is_captured and target.knockback != Vector2.ZERO
+			and target.capture_protected_until > state.tick, "Low momentum dents a tough captive and lets it escape safely")
+	for wave: int in [4, 7]:
+		state.wave = wave
+		state.enemy_roles.pack_positions.clear()
+		state.risk.critical_mass = false
+		state._warn_pack()
+		var without_item: PackedVector2Array = state.enemy_roles.pack_positions.duplicate()
+		state.enemy_roles.pack_positions.clear()
+		state.risk.critical_mass = true
+		state._warn_pack()
+		_check(state.enemy_roles.pack_positions == without_item and without_item.size() == (15 if wave >= 7 else 10),
+			"Regular cast group depends on the wave and stays identical with Critical Mass")
 
 func _echo_props() -> void:
 	var state: State = _scene(State.Fighter.Kind.ECHO)

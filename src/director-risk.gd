@@ -21,6 +21,9 @@ class Pile:
 	var previous_position: Vector2
 	var is_split: bool
 	var has_suction: bool
+	var suction_until: int
+	var momentum: float = 0.6
+	var push_steps: int
 
 var meter: float
 var recovery: int
@@ -52,6 +55,7 @@ var cannonball_ready_at: int
 var split_count: int
 var critical_count: int
 var critical_splits: int
+var next_capture_guard_tick: int
 var cannonball_count: int
 
 func reset() -> void:
@@ -74,6 +78,7 @@ func reset() -> void:
 	split_count = 0
 	critical_count = 0
 	critical_splits = 0
+	next_capture_guard_tick = 0
 	cannonball_count = 0
 
 func echo_input(arena: Arena, pressed: bool, held: bool, stabilizer: int) -> int:
@@ -151,25 +156,32 @@ func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, 
 	var travel: Vector2 = arena.player_position - old_position
 	var direction: Vector2 = travel.normalized()
 	var full_step: float = arena.settings.player_speed * Knox.SPEED_FACTOR * Arena.STEP_SECONDS
-	if pushing != null and (move == Vector2.ZERO or move.normalized().dot(pushing.direction) < 0.57):
-		pushing.bounces_left = _tier(pushing.captives.size()) + metal
+	if pushing != null and (move == Vector2.ZERO or move.normalized().dot(pushing.direction) < 0.57
+			or pushing.push_steps >= 110):
+		pushing.bounces_left = mini(1, _tier(pushing.captives.size())) + metal
 		pushing.protected_until = arena.tick + 21
 		piles.append(pushing)
 		pushing = null
-		arena.shield_ticks = maxi(arena.shield_ticks, 15)
 		arena.ability_count += 1
 
 	if pushing == null and piles.size() < MAX_ROLLING_PILES and arena.knox.can_ram(Knox.PILE_CHARGE, travel, full_step):
 		var candidate := Pile.new()
 		candidate.position = arena.player_position
 		candidate.direction = direction
-		_gather(arena, candidate, old_position, arena.player_position + direction * 13.0, 16.0, direction)
+		_gather(arena, candidate, old_position, arena.player_position + direction * 15.0, 18.0, direction)
 		if not candidate.captives.is_empty():
 			pushing = candidate
+			candidate.momentum = clampf(travel.length() / full_step, 0.4, 1.0)
+			if arena.tick >= next_capture_guard_tick:
+				arena.shield_ticks = maxi(arena.shield_ticks, 7)
+				next_capture_guard_tick = arena.tick + 52
 	if pushing != null:
 		var radius: float = arena.knox.pile_radius(pushing.captives.size())
 		var destination: Vector2 = arena.player_position + pushing.direction * Knox.PILE_OFFSET
-		arena.shield_ticks = maxi(arena.shield_ticks, 2)
+		if travel.length() >= full_step * 0.62 and direction.dot(pushing.direction) > 0.7:
+			_gather(arena, pushing, old_position, arena.player_position + direction * 15.0, 18.0, direction)
+		pushing.push_steps += 1
+		pushing.momentum = move_toward(pushing.momentum, minf(1.0, travel.length() / full_step), 0.055)
 		if _advance(arena, pushing, destination, radius):
 			var wall: Vector2 = (destination - pushing.position).sign()
 			if not _split(arena, pushing, wall):
@@ -182,14 +194,15 @@ func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, 
 		var radius: float = arena.knox.pile_radius(pile.captives.size())
 		pile.previous_position = pile.position
 		var coast: float = minf(1.0, float(pile.age) / Knox.PILE_COAST_TICKS)
-		var speed_factor: float = lerpf(0.84, 0.54, coast)
+		var speed_factor: float = lerpf(0.88, 0.58, coast) * lerpf(0.83, 1.0, pile.momentum)
 		var boost: float = 1.32 if arena.tick < pile.boost_until else 1.0
 		var destination: Vector2 = pile.position + pile.direction * full_step * speed_factor * boost
 		pile.age += 1
+		pile.momentum = maxf(0.28, pile.momentum - 0.0025)
 		var hit_wall: bool = _advance(arena, pile, destination, radius)
 		if hit_wall and _split(arena, pile, (destination - pile.position).sign()):
 			continue
-		if pile.age >= (240 if pile.is_split else 960) or (hit_wall and pile.bounces_left == 0):
+		if pile.age >= (125 if pile.is_split else 425) or (hit_wall and pile.bounces_left == 0):
 			_explode(arena, pile, radius, impact_bonus, damage_bonus)
 			piles.erase(pile)
 		elif hit_wall:
@@ -197,6 +210,7 @@ func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, 
 			pile.direction = Vector2(pile.direction.x if wall.x == 0.0 else -pile.direction.x,
 				pile.direction.y if wall.y == 0.0 else -pile.direction.y)
 			pile.bounces_left -= 1
+			pile.momentum *= 0.70
 			arena._show_effect(radius + 14.0, pile.position)
 	_resolve_pile_collision(arena, helmet, impact_bonus, damage_bonus)
 	for pile: Pile in piles:
@@ -232,9 +246,10 @@ func _contact_pile(arena: Arena, pile: Pile, old_position: Vector2, direction: V
 			pile.direction = direction
 		else:
 			pile.boost_until = arena.tick + 36
-		pile.age = 0
+		if not pile.is_split:
+			pile.age = 0
+		pile.momentum = minf(1.0, pile.momentum + 0.34)
 		pile.protected_until = arena.tick + 21
-		arena.shield_ticks = maxi(arena.shield_ticks, 15)
 		arena.ability_count += 1
 		arena._show_effect(radius + 14.0, pile.position)
 
@@ -242,21 +257,28 @@ func _advance(arena: Arena, pile: Pile, destination: Vector2, radius: float) -> 
 	var previous: Vector2 = pile.position
 	var bounds: Rect2 = Arena.FIELD.grow(-radius)
 	pile.position = destination.clamp(bounds.position, bounds.end)
-	_gather(arena, pile, previous, pile.position, radius, Vector2.ZERO)
-	if critical_mass and pile.captives.size() >= 15 and not pile.has_suction:
+	if pile.momentum >= 0.36:
+		_gather(arena, pile, previous, pile.position, radius, Vector2.ZERO)
+	if critical_mass and pile.captives.size() >= 15 and pile.suction_until == 0 and not pile.is_split:
 		pile.has_suction = true
+		pile.suction_until = arena.tick + (108 if gravity_assist else 80)
 		critical_count += 1
+	pile.has_suction = arena.tick < pile.suction_until
 	if pile.has_suction:
-		var suction_radius: float = 102.0 if gravity_assist else 68.0
+		var suction_radius: float = suction_radius_for(pile)
 		for enemy: Arena.Enemy in arena.enemies:
 			if not enemy.is_captured and enemy.health > 0 and enemy.position.distance_squared_to(pile.position) < suction_radius * suction_radius:
-				enemy.position = enemy.position.move_toward(pile.position, 2.8 if gravity_assist else 1.75)
+				enemy.position = enemy.position.move_toward(pile.position, 1.65 if gravity_assist else 1.15)
 	var enemy_bounds: Rect2 = Arena.FIELD.grow(-Arena.ENEMY_RADIUS)
 	for index: int in range(pile.captives.size()):
 		var enemy: Arena.Enemy = pile.captives[index]
 		var slot: Vector2 = pile.position + Vector2.from_angle(index * 2.4) * sqrt(float(index)) * 6.5
 		enemy.position = enemy.position.move_toward(slot.clamp(enemy_bounds.position, enemy_bounds.end), 9.0)
 	return (destination - pile.position).dot(pile.direction) > 0.01
+
+func suction_radius_for(pile: Pile) -> float:
+	var radius: float = 78.0 if gravity_assist else 54.0
+	return radius * 0.72 if pile.is_split else radius
 
 func launch_knox(arena: Arena) -> void:
 	if arena.tick < cannonball_ready_at:
@@ -277,7 +299,7 @@ func launch_knox(arena: Arena) -> void:
 		return
 
 func _split(arena: Arena, parent: Pile, wall: Vector2) -> bool:
-	if not bowling_alley or parent.is_split or parent.captives.size() < 2:
+	if not bowling_alley or parent.is_split or parent.captives.size() < 2 or parent.momentum < 0.47:
 		return false
 	var is_rolling: bool = piles.has(parent)
 	if piles.size() + (1 if is_rolling else 2) > MAX_ROLLING_PILES:
@@ -289,12 +311,14 @@ func _split(arena: Arena, parent: Pile, wall: Vector2) -> bool:
 		var child := Pile.new()
 		child.is_split = true
 		child.has_suction = parent.has_suction
+		child.suction_until = arena.tick + (54 if gravity_assist else 35) if child.has_suction else 0
+		child.momentum = parent.momentum * 0.64
 		child.position = parent.position
 		child.previous_position = child.position
 		child.direction = inward.rotated(side * 0.93)
 		child.bounces_left = 1 if child.has_suction and gravity_assist else 0
 		child.protected_until = arena.tick + 22
-		child.boost_until = arena.tick + 54
+		child.boost_until = arena.tick + 22
 		children.append(child)
 		piles.append(child)
 	for index: int in range(parent.captives.size()):
@@ -312,7 +336,7 @@ func _gather(arena: Arena, pile: Pile, start: Vector2, end: Vector2, radius: flo
 	for row: int in range(first.y, last.y + 1):
 		for column: int in range(first.x, last.x + 1):
 			for enemy: Arena.Enemy in arena.grid[row * Arena.GRID_COLUMNS + column]:
-				if pile.captives.size() == Knox.MAX_PILE_ENEMIES:
+				if pile.captives.size() >= (12 if pile.is_split else Knox.MAX_PILE_ENEMIES):
 					return
 				if enemy.health > 0 and not enemy.is_captured and arena.tick >= enemy.capture_protected_until \
 						and (enemy.position - start).dot(frontal) >= 0.0 \
@@ -345,14 +369,21 @@ func _resolve_pile_collision(arena: Arena, helmet: int, impact_bonus: int, damag
 
 func _explode(arena: Arena, pile: Pile, radius: float, impact_bonus: int, damage_bonus: int) -> void:
 	var captives: Array[Arena.Enemy] = pile.captives.duplicate()
+	var impact: int = 1 + roundi(2.0 * pile.momentum) + (1 if pile.momentum >= 0.76 and captives.size() >= 8 else 0)
+	var bonus: int = mini(3, floori(sqrt(float(damage_bonus))))
+	var captive_damage: int = maxi(1, impact + bonus - (1 if pile.is_split else 0))
 	for enemy: Arena.Enemy in captives:
-		var captive_damage: int = 3 + damage_bonus if enemy.pattern == Arena.EnemyPattern.ELITE else enemy.health
-		arena._knock_enemy(enemy, pile.direction, captive_damage, 0.0, 12)
+		var inward: Vector2 = (Arena.FIELD.get_center() - enemy.position).normalized()
+		var away: Vector2 = (enemy.position - arena.player_position).normalized()
+		var escape: Vector2 = (inward + away * 0.45).normalized()
+		arena._knock_enemy(enemy, escape, captive_damage, 218.0, 0)
+		if enemy.health > 0:
+			enemy.capture_protected_until = arena.tick + 62
 	arena._release_captives(pile.captives)
-	var blast: float = radius + 22.0 + impact_bonus
+	var blast: float = radius + (10.0 if pile.is_split else 17.0) + impact_bonus
 	for enemy: Arena.Enemy in arena.enemies:
 		if not enemy.is_captured and not captives.has(enemy) and enemy.position.distance_squared_to(pile.position) <= blast * blast:
-			arena._knock_enemy(enemy, (enemy.position - pile.position).normalized(), 3 + damage_bonus)
+			arena._knock_enemy(enemy, (enemy.position - pile.position).normalized(), maxi(1, captive_damage - 1), 135.0, 0)
 	arena._show_effect(blast + 8.0, pile.position)
 
 func _tier(count: int) -> int:
