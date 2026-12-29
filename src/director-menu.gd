@@ -29,13 +29,12 @@ func get_run_seed() -> int:
 		return -1
 	return seed_text.to_int()
 
-func show_phase(state: Director) -> void:
+func _reset() -> void:
 	for child: Node in surface.get_children():
 		surface.remove_child(child)
 		child.queue_free()
 	buttons.clear()
 	show()
-	var run: Run = state.run
 	var background := ColorRect.new()
 	background.color = Color("#101d28")
 	background.size = surface.size
@@ -46,6 +45,17 @@ func show_phase(state: Director) -> void:
 	line.size = Vector2(25, 3)
 	surface.add_child(line)
 	_caption("REWIND RIOT  /  DIRECTOR’S CUT", Rect2(56, 14, 540, 24), 12, ACCENT)
+
+func show_pause(state: Director) -> void:
+	_reset()
+	_heading("Pause", "%s   ·   Welle %d / %d" % [Fighter.NAMES[state.fighter], state.wave, Run.WAVE_COUNT])
+	_button("Weiterspielen", 0, Rect2(22, 126, 235, 49))
+	_button("Run beenden · Besetzung", 1, Rect2(22, 194, 235, 49))
+	buttons[0].grab_focus()
+
+func show_phase(state: Director) -> void:
+	_reset()
+	var run: Run = state.run
 	match run.phase:
 		Run.Phase.START:
 			_heading("Besetzung wählen", "Fünf Szenen · 30 Sekunden pro Welle")

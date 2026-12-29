@@ -15,6 +15,7 @@ Wähle die Figur und einen der drei Startfilme. Ohne Seed startet ein neuer Zufa
 | Echo überladen / Roxys Kette verankern | Leertaste | X |
 | Menü bedienen | Maus oder Pfeiltasten und Enter | Steuerkreuz und A |
 | Labor von der Besetzung aus öffnen | F1 | Back |
+| Pause / Fortsetzen | Esc oder R | Start |
 
 - **Echo – Time Fracture.** Überladen liefert zusätzliche Zeitkopien. An der roten Spur Schaden austeilen und quer zu ihr ausweichen.
 - **Knox – Controlled Chaos.** Mit Anlauf sammeln und scharf abbiegen. An die Flanke zum Umlenken, von hinten zum Beschleunigen. Die rote Front stößt Knox zurück. Zusammenstoßende Lawinen explodieren.
@@ -38,7 +39,7 @@ Je vier Kills bringen einen Credit. Abgeschlossene Szenen bringen vor dem nächs
 
 ## Figuren und Varianten im Labor vergleichen
 
-F1 auf der Besetzung öffnet das separate v0.4-Variantenlabor. F5 wechselt aus dem Labor zur Besetzung.
+F1 auf der Besetzung öffnet das separate v0.4-Variantenlabor. F5 oder der Button am unteren Rand wechselt aus dem Labor zur Besetzung.
 
 F3 und F4 starten die neuen Varianten direkt mit demselben Seed und den aktuellen Laborwerten. F2 kehrt zur gewählten Echo-Variante zurück. Das Labor bleibt bei der Figurenauswahl pausiert und merkt sich die zuletzt ausgewählte Variante jeder Figur. 1–5 öffnen die Vergleichsvarianten, 6 wählt Pile-Up oder Clothesline. Ein Variantenwechsel setzt den Spezialzustand zurück. Beim Eingeben eines Laborwerts gehören die Ziffern dem Eingabefeld.
 
@@ -98,6 +99,8 @@ Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle
 ./run-local --headless --script res://tests/director-risk-test.gd
 ./run-local --headless --script res://tests/director-film-test.gd
 ./run-local --headless --script res://tests/director-shop-test.gd
+./run-local --headless --script res://tests/director-set-test.gd
+./run-local --headless --script res://tests/director-playthrough-test.gd
 capture_directory="$(mktemp -d)"
 ./run-local --script res://tests/arena-visual-test.gd -- "$capture_directory"
 ./run-local --headless --script res://tests/arena-benchmark.gd

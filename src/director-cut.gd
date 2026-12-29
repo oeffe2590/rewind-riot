@@ -16,6 +16,7 @@ var lab: Node2D
 var ability_pending: bool
 var requires_release: bool
 var has_focus: bool = true
+var paused: bool
 
 func _ready() -> void:
 	view.state = state
@@ -29,7 +30,7 @@ func _ready() -> void:
 	_show_menu()
 
 func _physics_process(_delta: float) -> void:
-	if state.run.phase != Run.Phase.PLAY or not has_focus:
+	if state.run.phase != Run.Phase.PLAY or paused or not has_focus:
 		return
 	var held: bool = Input.is_action_pressed(&"ability")
 	if not held and not ability_pending:
@@ -48,21 +49,27 @@ func _process(_delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if state.run.phase == Run.Phase.PLAY:
-		if has_focus and event.is_action_pressed(&"ability"):
+		if event.is_action_pressed(&"restart") or event.is_action_pressed(&"close_lab"):
+			get_viewport().set_input_as_handled()
+			_set_paused(not paused)
+		elif not paused and has_focus and event.is_action_pressed(&"ability"):
 			ability_pending = true
 			requires_release = false
 		return
 	if lab != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5:
 		get_viewport().set_input_as_handled()
-		remove_child(lab)
-		lab.queue_free()
-		lab = null
-		_show_menu()
+		_close_lab()
 	elif lab == null and state.run.phase == Run.Phase.START and event.is_action_pressed(&"toggle_lab"):
 		get_viewport().set_input_as_handled()
 		_open_lab()
 
 func _select(index: int) -> void:
+	if paused:
+		_set_paused(false)
+		if index == 1:
+			state.run.phase = Run.Phase.START
+			_show_menu()
+		return
 	match state.run.phase:
 		Run.Phase.START:
 			if index == 3:
@@ -101,14 +108,30 @@ func _open_lab() -> void:
 	view.hide()
 	lab = LAB_SCENE.instantiate()
 	add_child(lab)
-	var hint := Label.new()
-	hint.text = "F5 · Zurück zum Director’s Cut"
-	hint.position = Vector2(430, 339)
-	hint.add_theme_font_size_override(&"font_size", 11)
+	var exit := Button.new()
+	exit.text = "F5 · Director’s Cut"
+	exit.position = Vector2(482, 333)
+	exit.size = Vector2(142, 23)
+	exit.add_theme_font_size_override(&"font_size", 11)
+	exit.pressed.connect(_close_lab)
 	var overlay := CanvasLayer.new()
 	overlay.layer = 5
 	lab.add_child(overlay)
-	overlay.add_child(hint)
+	overlay.add_child(exit)
+
+func _close_lab() -> void:
+	remove_child(lab)
+	lab.queue_free()
+	lab = null
+	_show_menu()
+
+func _set_paused(value: bool) -> void:
+	paused = value
+	_interrupt_ability()
+	if paused:
+		menu.show_pause(state)
+	else:
+		menu.hide()
 
 func _interrupt_ability() -> void:
 	ability_pending = false
