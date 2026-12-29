@@ -143,7 +143,7 @@ lab_next_fighter={
 "events": [Object(InputEventJoypadButton,"device":-1,"button_index":10)]
 }
 
-select_jinx={
+select_roxy={
 "deadzone": 0.22,
 "events": [Object(InputEventKey,"physical_keycode":4194335)]
 }

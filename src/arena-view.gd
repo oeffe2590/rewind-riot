@@ -42,8 +42,6 @@ func _draw() -> void:
 			color = Fighter.COLORS[Fighter.Kind.KNOX]
 		elif enemy.hit_ticks > 0:
 			color = INK
-		elif state.fighter == Fighter.Kind.JINX and enemy.was_stolen:
-			color = color.darkened(0.4)
 		if enemy.is_ranged:
 			var direction: Vector2 = (state.player_position - enemy.position).normalized()
 			if direction == Vector2.ZERO:
@@ -73,13 +71,13 @@ func _draw() -> void:
 			draw_line(state.player_position, state.player_position - state.knox.dash_direction * 24,
 				Color(accent, 0.6), 4.0)
 		draw_rect(Rect2(state.player_position - Vector2.ONE * 8, Vector2.ONE * 16), player_color)
-	elif state.fighter == Fighter.Kind.JINX:
+	elif state.fighter == Fighter.Kind.ROXY:
+		for ball: State.Roxy.Ball in state.roxy.balls:
+			_draw_wrecking_ball(ball, accent)
 		_diamond(state.player_position, 10.0, player_color)
-		if state.jinx.active_morph(state.tick) != State.Jinx.Power.NONE or state.tick < state.jinx.buff_until:
-			draw_arc(state.player_position, 13, 0.0, TAU, 20, accent, 1.0, true)
 	else:
 		draw_circle(state.player_position, 8, player_color)
-	draw_line(state.player_position, state.player_position + state.player_facing * 12, player_color, 2)
+		draw_line(state.player_position, state.player_position + state.player_facing * 12, player_color, 2)
 	_draw_hud()
 	if state.is_dead and not menu_visible:
 		draw_rect(Rect2(16, 52, 608, 258), Color(0.02, 0.04, 0.06, 0.72))
@@ -89,11 +87,21 @@ func _draw() -> void:
 		_center("Welle %d  ·  %d Gegner erledigt  ·  %d EP" % [state.wave, state.kills, state.experience], 184, 12, INK)
 		_center("R / Start  ·  Sofort neu beginnen", 211, 13, GREEN)
 
+func _draw_wrecking_ball(ball: State.Roxy.Ball, accent: Color) -> void:
+	var position: Vector2 = ball.position
+	var anchor: Vector2 = state.player_position
+	if ball.swing_speed > 90.0:
+		draw_line(position, position.lerp(ball.previous_position, 2.5), Color(accent, 0.44), 5.0, true)
+	draw_line(anchor, position, Color("#371e46"), 5.0, true)
+	draw_dashed_line(anchor, position, accent, 2.0, 3.0, false, true)
+	draw_circle(position, State.Roxy.BALL_RADIUS, Color("#36194b"), true, -1.0, true)
+	draw_arc(position, State.Roxy.BALL_RADIUS - 1.0, 0.0, TAU, 20, accent, 2.0, true)
+	_diamond(position, 3.5, accent)
+
 func _draw_projectiles() -> void:
 	var friendly := PackedVector2Array()
 	var echo := PackedVector2Array()
 	var hostile := PackedVector2Array()
-	var ability := PackedVector2Array()
 	for projectile: State.Projectile in state.projectiles:
 		var position: Vector2 = projectile.position
 		match projectile.faction:
@@ -103,9 +111,6 @@ func _draw_projectiles() -> void:
 			State.Faction.PLAYER:
 				friendly.append(position - projectile.velocity.normalized() * 5)
 				friendly.append(position)
-			State.Faction.ABILITY:
-				ability.append(position - projectile.velocity.normalized() * 7)
-				ability.append(position)
 			State.Faction.ECHO:
 				echo.append(position - projectile.velocity.normalized() * 5)
 				echo.append(position)
@@ -113,14 +118,13 @@ func _draw_projectiles() -> void:
 		draw_multiline(friendly, GREEN, 2.0)
 	if not echo.is_empty():
 		draw_multiline(echo, TEAL, 2.0)
-	if not ability.is_empty():
-		draw_multiline(ability, Fighter.COLORS[Fighter.Kind.JINX], 2.0)
 	if not hostile.is_empty():
 		draw_multiline(hostile, ORANGE, 4.0)
 
 func _draw_hud() -> void:
 	_label("REWIND RIOT", Vector2(16, 23), 19, INK)
-	_label(Fighter.NAMES[state.fighter].to_upper() + "  /  ARENATEST", Vector2(17, 40), 10, MUTED)
+	var subtitle: String = "THE WRECKING QUEEN" if state.fighter == Fighter.Kind.ROXY else "ARENATEST"
+	_label(Fighter.NAMES[state.fighter].to_upper() + "  /  " + subtitle, Vector2(17, 40), 10, MUTED)
 	_label("LP  %d/%d" % [state.health, state.max_health], Vector2(183, 20), 11, GREEN)
 	draw_rect(Rect2(183, 28, 83, 5), Color("#264032"))
 	draw_rect(Rect2(183, 28, 83.0 * state.health / state.max_health, 5), GREEN)
@@ -131,20 +135,26 @@ func _draw_hud() -> void:
 	var status: String = "Seed %d" % state.settings.seed_value
 	if state.fighter == Fighter.Kind.KNOX:
 		status = "Konter  %d / 3" % state.knox.counter_hits if state.variant == 4 else "Ladung  %d %%" % roundi(state.knox.charge * 100.0)
-	elif state.fighter == Fighter.Kind.JINX:
-		if state.variant == 4:
-			status = "Raub bereit" if state.tick >= state.jinx.recharge_tick else "Raub lädt  ·  %d Beute" % state.jinx.steal_count
-		else:
-			status = "Beute  %s" % state.jinx.loot_label()
+	elif state.fighter == Fighter.Kind.ROXY:
+		match state.variant:
+			State.Roxy.Mode.TORNADO, State.Roxy.Mode.TWIN_TROUBLE:
+				status = "Drehzahl  %d %%" % roundi(state.roxy.spin * 100.0)
+			State.Roxy.Mode.SLINGSHOT:
+				match state.roxy.throw_phase:
+					State.Roxy.ThrowPhase.OUTBOUND: status = "Kugel unterwegs"
+					State.Roxy.ThrowPhase.RETURNING: status = "Kugel kehrt zurück"
+					_:
+						var readiness: String = "Bereit" if state.roxy.charge >= State.Roxy.LAUNCH_CHARGE else "Lädt"
+						status = "%s  ·  %d %%" % [readiness, roundi(state.roxy.charge * 100.0)]
+			State.Roxy.Mode.CHAIN_REACTION:
+				status = "Trefferserie  %d / %d" % [state.roxy.combo, State.Roxy.MAX_COMBO]
+			_:
+				status = "Schwung  %d" % roundi(state.roxy.balls[0].swing_speed)
 	_label(status, Vector2(398, 39), 10, MUTED)
 	_label("F1  Labor", Vector2(558, 27), 12, INK)
 	var hint: String = Fighter.hint(state.fighter, state.variant)
 	var hint_color: Color = accent
-	if state.fighter == Fighter.Kind.JINX and state.jinx.active_morph(state.tick) != State.Jinx.Power.NONE:
-		hint = "Tarnform %s  ·  %.1f s" % [State.Jinx.POWER_LABELS[state.jinx.morph], (state.jinx.morph_until - state.tick) * State.STEP_SECONDS]
-	elif state.fighter == Fighter.Kind.JINX and state.tick < state.jinx.buff_until:
-		hint = "Tauschbonus: doppelter Schussschaden  ·  %.1f s" % ((state.jinx.buff_until - state.tick) * State.STEP_SECONDS)
-	elif state.tape.recording:
+	if state.tape.recording:
 		var elapsed: float = (state.tick - state.tape.manual_start_tick) * State.STEP_SECONDS
 		hint = "● Aufnahme  %.1f / 4 s   ·   Leertaste / X spielt ab" % elapsed
 		hint_color = RED
@@ -153,9 +163,11 @@ func _draw_hud() -> void:
 	elif state.next_wave_tick > state.tick:
 		hint = "Nächste Welle in %.1f s" % ((state.next_wave_tick - state.tick) * State.STEP_SECONDS)
 	_label(hint, Vector2(16, 329), 12, hint_color)
-	var aim_label: String = "Mausziel" if uses_mouse else "Autoziel"
-	_label("WASD / LS  Laufen  ·  LMT / RS  Zielen  ·  %s  ·  1–5  Variante  ·  F2–F4  Figur  ·  R  Neu" % aim_label,
-		Vector2(16, 348), 11, MUTED)
+	var controls: String = "WASD / LS  Laufen  ·  1–5  Variante  ·  F2–F4  Figur  ·  R  Neu"
+	if state.fighter == Fighter.Kind.ECHO:
+		var aim_label: String = "Mausziel" if uses_mouse else "Autoziel"
+		controls = "WASD / LS  Laufen  ·  LMT / RS  Zielen  ·  %s  ·  1–5  Variante  ·  F2–F4  Figur  ·  R  Neu" % aim_label
+	_label(controls, Vector2(16, 348), 11, MUTED)
 
 func _diamond(center: Vector2, radius: float, color: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([

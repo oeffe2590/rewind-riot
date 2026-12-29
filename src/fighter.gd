@@ -1,13 +1,13 @@
 extends RefCounted
 
-enum Kind { ECHO, KNOX, JINX }
+enum Kind { ECHO, KNOX, ROXY }
 
-const NAMES: Array[String] = ["Echo", "Knox", "Jinx"]
+const NAMES: Array[String] = ["Echo", "Knox", "Roxy"]
 const COLORS: Array[Color] = [Color("#66e5d6"), Color("#ffcf72"), Color("#ed9af8")]
 const LABELS: Array[Array] = [
 	["A · Solo", "B · Originalspur", "C · Neue Ziele", "D · Rückblick", "E · Handaufnahme"],
 	["A · Ram", "B · Breakthrough", "C · Domino", "D · Hard Brake", "E · Counter"],
-	["A · Taschendieb", "B · Doppelbeute", "C · Tarnform", "D · Tausch", "E · Gruppenraub"]
+	["A · Pendulum", "B · Tornado", "C · Slingshot", "D · Twin Trouble", "E · Chain Reaction"]
 ]
 const HINTS: Array[Array] = [
 	[
@@ -25,11 +25,11 @@ const HINTS: Array[Array] = [
 		"Leertaste / X kontert. Anlauf und eingesteckte Treffer geben mehr Wucht."
 	],
 	[
-		"Knapp vorbeilaufen und die Beute mit Leertaste / X einsetzen.",
-		"Zwei Kräfte sammeln und mit Leertaste / X gemeinsam zünden.",
-		"Leertaste / X übernimmt kurz die gestohlene Kampfform.",
-		"Leertaste / X tauscht die Beute gegen 1 LP und stärkere Schüsse.",
-		"Leertaste / X raubt Gegner in der Nähe aus und zündet die Beute."
+		"Richtung wechseln und die Kugel frei nachschwingen lassen.",
+		"In Bewegung bleiben: Die Kugel dreht immer schneller.",
+		"Laufen lädt. Leertaste / X schleudert die Kugel und holt sie zurück.",
+		"Laufen treibt zwei gegenläufige Kugeln an.",
+		"Treffer verlängern die Kette und machen die Kugel wuchtiger."
 	]
 ]
 

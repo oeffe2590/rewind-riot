@@ -12,7 +12,6 @@ const View = preload("res://src/arena-view.gd")
 var fighter: Fighter.Kind
 var fighter_buttons: Array[Button] = []
 var echo_controls: Array[Control] = []
-var jinx_controls: Array[Control] = []
 var mode_buttons: Array[Button] = []
 var help: Label
 
@@ -70,17 +69,13 @@ func setup(settings: State.Settings, mode: int) -> void:
 	var echo_first: int = get_child_count()
 	_number("Kopien", &"copy_count", settings, Vector2(69, 143))
 	_number("Abstand (s)", &"delay_seconds", settings, Vector2(69, 168))
-	for index: int in range(echo_first, get_child_count()):
-		echo_controls.append(get_child(index) as Control)
-	var jinx_first: int = get_child_count()
-	_number("Raubradius", &"jinx_steal_radius", settings, Vector2(69, 143))
-	for index: int in range(jinx_first, get_child_count()):
-		jinx_controls.append(get_child(index) as Control)
-	_number("Lauftempo", &"player_speed", settings, Vector2(69, 193))
 	_number("Schüsse / s", &"shots_per_second", settings, Vector2(69, 218))
 	_number("Schaden", &"damage", settings, Vector2(69, 243))
-	_number("Basis-LP", &"max_health", settings, Vector2(69, 268))
 	_number("Projektiltempo", &"projectile_speed", settings, Vector2(328, 143))
+	for index: int in range(echo_first, get_child_count()):
+		echo_controls.append(get_child(index) as Control)
+	_number("Lauftempo", &"player_speed", settings, Vector2(69, 193))
+	_number("Basis-LP", &"max_health", settings, Vector2(69, 268))
 	_number("Gegnerdichte ×", &"enemy_density", settings, Vector2(328, 168))
 	_number("Spawns / s", &"spawns_per_second", settings, Vector2(328, 193))
 	_number("Startwelle", &"start_wave", settings, Vector2(328, 218))
@@ -94,17 +89,17 @@ func setup(settings: State.Settings, mode: int) -> void:
 
 func set_fighter(next_fighter: Fighter.Kind, mode: int) -> void:
 	fighter = next_fighter
-	fighter_buttons[fighter].set_pressed_no_signal(true)
+	for index: int in range(fighter_buttons.size()):
+		fighter_buttons[index].set_pressed_no_signal(index == fighter)
 	for control: Control in echo_controls:
 		control.visible = fighter == Fighter.Kind.ECHO
-	for control: Control in jinx_controls:
-		control.visible = fighter == Fighter.Kind.JINX
 	for index: int in range(mode_buttons.size()):
 		mode_buttons[index].text = Fighter.label(fighter, index)
 	set_mode(mode)
 
 func set_mode(mode: int) -> void:
-	mode_buttons[mode].set_pressed_no_signal(true)
+	for index: int in range(mode_buttons.size()):
+		mode_buttons[index].set_pressed_no_signal(index == mode)
 	help.text = Fighter.hint(fighter, mode)
 
 func _emit_mode(mode: int) -> void:

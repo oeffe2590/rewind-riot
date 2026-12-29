@@ -4,7 +4,7 @@ const Settings = preload("res://src/arena-settings.gd")
 const Tape = preload("res://src/echo-tape.gd")
 const Fighter = preload("res://src/fighter.gd")
 const Knox = preload("res://src/knox.gd")
-const Jinx = preload("res://src/jinx.gd")
+const Roxy = preload("res://src/roxy.gd")
 const FIELD := Rect2(16, 52, 608, 258)
 const STEP_SECONDS: float = 1.0 / 60.0
 const GRID_SIZE: int = 32
@@ -13,7 +13,7 @@ const GRID_ROWS: int = 11
 const ENEMY_RADIUS: float = 7.0
 const MAX_FLYING_ENEMIES: int = 4
 
-enum Faction { PLAYER, ECHO, HOSTILE, ABILITY }
+enum Faction { PLAYER, ECHO, HOSTILE }
 
 class Enemy:
 	var position: Vector2
@@ -27,7 +27,7 @@ class Enemy:
 	var last_dash_tick: int = -1
 	var next_ram_tick: int
 	var hit_wall: bool
-	var was_stolen: bool
+	var next_ball_hit_tick: int
 
 class Projectile:
 	var position: Vector2
@@ -41,7 +41,7 @@ var fighter: Fighter.Kind
 var variant: int
 var max_health: int
 var knox := Knox.new()
-var jinx := Jinx.new()
+var roxy := Roxy.new()
 var flying_enemies: Array[Enemy] = []
 var effect_origin: Vector2
 var effect_radius: float
@@ -81,17 +81,15 @@ func reset(next_settings: Settings, mode: int, next_fighter: Fighter.Kind = Figh
 	max_health = settings.max_health
 	match fighter:
 		Fighter.Kind.KNOX: max_health += 2
-		Fighter.Kind.JINX: max_health = maxi(1, max_health - 2)
 	rng.seed = settings.seed_value
 	enemies.clear()
 	projectiles.clear()
 	crystals.clear()
 	_clear_grid()
+	player_position = FIELD.get_center()
 	_reset_ability()
 	ability_count = 0
 	ability_hits = 0
-	jinx.steal_count = 0
-	player_position = FIELD.get_center()
 	player_facing = Vector2.RIGHT
 	health = max_health
 	experience = 0
@@ -108,7 +106,7 @@ func change_mode(mode: int) -> void:
 	_reset_ability()
 	var survivors: int = 0
 	for projectile: Projectile in projectiles:
-		if projectile.faction != Faction.ECHO and projectile.faction != Faction.ABILITY:
+		if projectile.faction != Faction.ECHO:
 			projectiles[survivors] = projectile
 			survivors += 1
 	projectiles.resize(survivors)
@@ -116,7 +114,11 @@ func change_mode(mode: int) -> void:
 func _reset_ability() -> void:
 	tape.reset(variant as Tape.Mode if fighter == Fighter.Kind.ECHO else Tape.Mode.SOLO)
 	knox.reset()
-	jinx.reset()
+	if fighter == Fighter.Kind.ROXY:
+		roxy.reset(player_position, variant, FIELD)
+		for enemy: Enemy in enemies:
+			enemy.next_ball_hit_tick = 0
+			enemy.knockback = Vector2.ZERO
 	flying_enemies.clear()
 	effect_ticks = 0
 	shield_ticks = 0
@@ -170,16 +172,11 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false) -> void:
 		if pulse_radius == 0.0 or variant == 4:
 			player_position += knox.move(move, settings.player_speed * Knox.SPEED_FACTOR, STEP_SECONDS)
 	else:
-		var speed: float = settings.player_speed
-		if fighter == Fighter.Kind.JINX:
-			speed *= 1.24
-			if jinx.active_morph(tick) == Jinx.Power.PULSE:
-				speed *= 1.21
-		player_position += move.limit_length() * speed * STEP_SECONDS
+		player_position += move.limit_length() * settings.player_speed * STEP_SECONDS
 	player_position = player_position.clamp(FIELD.position + Vector2.ONE * 9, FIELD.end - Vector2.ONE * 9)
 	if fighter == Fighter.Kind.KNOX and pulse_radius == 0.0 and not knox_attacking:
 		knox.charge_travel(player_position.distance_to(old_position), settings.player_speed * Knox.SPEED_FACTOR, STEP_SECONDS)
-	if fighter == Fighter.Kind.KNOX and player_position != old_position:
+	if fighter != Fighter.Kind.ECHO and player_position != old_position:
 		player_facing = (player_position - old_position).normalized()
 	elif aim != Vector2.ZERO:
 		player_facing = aim.normalized()
@@ -187,28 +184,19 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false) -> void:
 	if fighter == Fighter.Kind.KNOX:
 		_update_enemies(false)
 		_knox_attacks(old_position, knox_attacking, pulse_radius, pulse_damage)
+	elif fighter == Fighter.Kind.ROXY:
+		_update_enemies(false)
+		_roxy_attacks(old_position, move, aim, ability_pressed)
 	else:
 		_update_enemies()
-		if fighter == Fighter.Kind.JINX and health > 0:
-			_jinx_actions(old_position, aim, ability_pressed)
-	var fired: Vector2 = Vector2.ZERO
-	if fighter != Fighter.Kind.KNOX and tick >= next_shot_tick:
-		var approach: Vector2 = move.normalized() if _can_reserve_target() else Vector2.ZERO
-		var direction: Vector2 = player_facing if aim != Vector2.ZERO else _aim_at_enemy(player_position, approach)
-		var is_jinx: bool = fighter == Fighter.Kind.JINX
-		var is_fan: bool = is_jinx and jinx.active_morph(tick) == Jinx.Power.FAN
-		var is_boosted: bool = is_jinx and tick < jinx.buff_until
-		var faction: Faction = Faction.ABILITY if is_fan or is_boosted else Faction.PLAYER
-		if _fire(player_position, direction, faction, settings.damage * 2 if is_boosted else 0):
-			player_facing = direction
-			fired = direction
-			var rate: float = settings.shots_per_second
-			if is_fan:
-				rate *= 1.6
-				_fire(player_position, direction.rotated(-0.15), Faction.ABILITY)
-				_fire(player_position, direction.rotated(0.15), Faction.ABILITY)
-			next_shot_tick = tick + maxi(1, roundi(Tape.TICKS_PER_SECOND / rate))
 	if fighter == Fighter.Kind.ECHO:
+		var fired: Vector2 = Vector2.ZERO
+		if tick >= next_shot_tick:
+			var direction: Vector2 = player_facing if aim != Vector2.ZERO else _aim_at_enemy(player_position)
+			if _fire(player_position, direction, Faction.PLAYER):
+				player_facing = direction
+				fired = direction
+				next_shot_tick = tick + maxi(1, roundi(Tape.TICKS_PER_SECOND / settings.shots_per_second))
 		tape.step(tick, player_position, fired, settings.copy_count, delay_ticks)
 		for index: int in range(tape.shot_directions.size()):
 			var origin: Vector2 = tape.shot_positions[index]
@@ -265,7 +253,10 @@ func _clear_grid() -> void:
 
 func _update_enemies(check_contacts: bool = true) -> void:
 	_clear_grid()
+	var tracks_sweeps: bool = fighter == Fighter.Kind.ROXY
 	for enemy: Enemy in enemies:
+		if tracks_sweeps:
+			enemy.previous_position = enemy.position
 		var offset: Vector2 = player_position - enemy.position
 		var distance_squared: float = offset.length_squared()
 		var direction: Vector2 = offset.normalized()
@@ -345,19 +336,22 @@ func _knox_attacks(old_position: Vector2, is_dashing: bool, radius: float, damag
 			knox.charge = maxf(0.0, knox.charge - (0.10 if variant == 2 else 0.045))
 			_show_effect(25.0)
 	_update_flying_enemies()
+	_check_player_contacts()
+
+func _check_player_contacts() -> void:
 	for enemy: Enemy in enemies:
 		if enemy.health > 0 and enemy.flight_ticks == 0 and enemy.position.distance_squared_to(player_position) <= 14.0 * 14.0:
 			_hurt_player(1)
 			break
 
-func _knock_enemy(enemy: Enemy, direction: Vector2, damage: int) -> void:
+func _knock_enemy(enemy: Enemy, direction: Vector2, damage: int, force: float = 195.0, protection: int = 26) -> void:
 	if enemy.health <= 0:
 		return
 	ability_hits += 1
 	enemy.health -= damage
 	enemy.hit_ticks = 8
-	enemy.knockback = direction * 195.0
-	shield_ticks = maxi(shield_ticks, 26)
+	enemy.knockback = direction * force
+	shield_ticks = maxi(shield_ticks, protection)
 
 func _update_flying_enemies() -> void:
 	var survivors: int = 0
@@ -388,96 +382,57 @@ func _show_effect(radius: float, origin: Vector2 = Vector2.INF) -> void:
 	effect_radius = radius
 	effect_ticks = 16
 
-func _jinx_actions(old_position: Vector2, aim: Vector2, ability_pressed: bool) -> void:
-	var pulse_count: int = 0
-	var fan_count: int = 0
-	if variant == 4:
-		if ability_pressed and tick >= jinx.recharge_tick:
-			var radius: float = settings.jinx_steal_radius + Jinx.GROUP_RADIUS_BONUS
-			for enemy: Enemy in enemies:
-				if enemy.health <= 0 or enemy.was_stolen:
+func _roxy_attacks(old_position: Vector2, move: Vector2, aim: Vector2, ability_pressed: bool) -> void:
+	if variant == Roxy.Mode.SLINGSHOT and ability_pressed and roxy.action(_ability_direction(move, aim)):
+		ability_count += 1
+	roxy.step(player_position, player_position - old_position, settings.player_speed, STEP_SECONDS, tick, variant, FIELD)
+	for ball: Roxy.Ball in roxy.balls:
+		_sweep_ball(ball)
+	_check_player_contacts()
+
+func _sweep_ball(ball: Roxy.Ball) -> void:
+	var hit_radius: float = Roxy.BALL_RADIUS + ENEMY_RADIUS
+	var overlap_squared: float = hit_radius * hit_radius
+	var origin: Vector2 = ball.previous_position
+	var end: Vector2 = ball.position
+	# Enemies are indexed at the end of their step. Include the maximum shove travel.
+	var margin: Vector2 = Vector2.ONE * (hit_radius + 4.0)
+	var floor_bound: Vector2 = origin.min(end) - margin
+	var ceiling_bound: Vector2 = origin.max(end) + margin
+	var first_cell: Vector2i = _grid_cell(floor_bound)
+	var last_cell: Vector2i = _grid_cell(ceiling_bound)
+	var next_contacts: Dictionary[RefCounted, bool]
+	var damage: int = 2 + floori(ball.swing_speed / 210.0) + floori(roxy.combo / 2.0)
+	for row: int in range(first_cell.y, last_cell.y + 1):
+		for column: int in range(first_cell.x, last_cell.x + 1):
+			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
+				if enemy.health <= 0:
 					continue
-				if enemy.position.distance_squared_to(player_position) > radius * radius:
+				var relative_end: Vector2 = end - enemy.position
+				var overlaps: bool = relative_end.length_squared() <= overlap_squared
+				if ball.contacts.has(enemy):
+					if overlaps:
+						next_contacts[enemy] = true
 					continue
-				if enemy.is_ranged and fan_count < 3:
-					fan_count += 1
-					_mark_stolen(enemy)
-				elif not enemy.is_ranged and pulse_count < 3:
-					pulse_count += 1
-					_mark_stolen(enemy)
-			if pulse_count + fan_count > 0:
-				jinx.recharge_tick = tick + Jinx.GROUP_COOLDOWN
-				_use_jinx_loot(aim, pulse_count, fan_count, radius)
-		return
+				if ball.swing_speed < 47.0 or tick < enemy.next_ball_hit_tick:
+					continue
+				var relative_start: Vector2 = origin - enemy.previous_position
+				if _hit_fraction(relative_start, relative_end, Vector2.ZERO, hit_radius) > 1.0:
+					continue
+				var direction: Vector2 = (end - origin).normalized()
+				_knock_enemy(enemy, direction, damage, minf(210.0, 75.0 + ball.swing_speed * 0.31 + roxy.combo * 8.0), 16)
+				enemy.next_ball_hit_tick = tick + 12
+				if overlaps:
+					next_contacts[enemy] = true
+				roxy.register_hit(variant, tick)
+				_show_effect(24.0, enemy.position)
+	ball.contacts = next_contacts
 
-	var limit: int = jinx.capacity(variant)
-	if jinx.loot.size() < limit and player_position != old_position:
-		for enemy: Enemy in enemies:
-			if enemy.health <= 0 or enemy.was_stolen:
-				continue
-			if _hit_fraction(old_position, player_position, enemy.position, settings.jinx_steal_radius) > 1.0:
-				continue
-			jinx.loot.append(Jinx.Power.FAN if enemy.is_ranged else Jinx.Power.PULSE)
-			_mark_stolen(enemy)
-			_show_effect(settings.jinx_steal_radius)
-			if jinx.loot.size() == limit:
-				break
-	if ability_pressed and not jinx.loot.is_empty():
-		if variant == 2:
-			jinx.morph = jinx.loot[0]
-			jinx.morph_until = tick + 180
-			jinx.next_pulse_tick = tick
-			next_shot_tick = tick
-			_show_effect(36.0)
-			ability_count += 1
-		elif variant == 3:
-			health = mini(max_health, health + 1)
-			jinx.buff_until = tick + 150
-			next_shot_tick = tick
-			_show_effect(36.0)
-			ability_count += 1
-		else:
-			pulse_count = jinx.loot.count(Jinx.Power.PULSE)
-			fan_count = jinx.loot.count(Jinx.Power.FAN)
-			_use_jinx_loot(aim, pulse_count, fan_count)
-		jinx.loot.clear()
-	if jinx.active_morph(tick) == Jinx.Power.PULSE and tick >= jinx.next_pulse_tick:
-		if _jinx_pulse(29.0, 2):
-			_show_effect(29.0)
-			jinx.next_pulse_tick = tick + 20
+func _grid_cell(position: Vector2) -> Vector2i:
+	return Vector2i(clampi(int(position.x / GRID_SIZE), 0, GRID_COLUMNS - 1),
+		clampi(int(position.y / GRID_SIZE), 0, GRID_ROWS - 1))
 
-func _mark_stolen(enemy: Enemy) -> void:
-	enemy.was_stolen = true
-	jinx.steal_count += 1
-
-func _use_jinx_loot(aim: Vector2, pulse_count: int, fan_count: int, raid_radius: float = 0.0) -> void:
-	ability_count += 1
-	var radius: float = raid_radius if raid_radius > 0.0 else (35.0 + pulse_count * 10.0 if pulse_count > 0 else 28.0)
-	if pulse_count > 0:
-		_jinx_pulse(radius, 1 + pulse_count)
-	if fan_count > 0:
-		var direction: Vector2 = aim.normalized() if aim != Vector2.ZERO else _aim_at_enemy(player_position)
-		if direction == Vector2.ZERO:
-			direction = player_facing
-		for index: int in range(-fan_count, fan_count + 1):
-			_fire(player_position, direction.rotated(index * 0.16), Faction.ABILITY, 2)
-	_show_effect(radius)
-
-func _jinx_pulse(radius: float, damage: int) -> bool:
-	var hit: bool = false
-	for enemy: Enemy in enemies:
-		if enemy.health > 0 and enemy.position.distance_squared_to(player_position) <= radius * radius:
-			enemy.health -= damage
-			enemy.hit_ticks = 8
-			ability_hits += 1
-			hit = true
-	return hit
-
-func _can_reserve_target() -> bool:
-	return fighter == Fighter.Kind.JINX and (
-		tick >= jinx.recharge_tick if variant == 4 else jinx.loot.size() < jinx.capacity(variant))
-
-func _aim_at_enemy(origin: Vector2, approach: Vector2 = Vector2.ZERO) -> Vector2:
+func _aim_at_enemy(origin: Vector2) -> Vector2:
 	var closest: float = INF
 	var direction: Vector2 = Vector2.ZERO
 	for enemy: Enemy in enemies:
@@ -485,21 +440,16 @@ func _aim_at_enemy(origin: Vector2, approach: Vector2 = Vector2.ZERO) -> Vector2
 			continue
 		var offset: Vector2 = enemy.position - origin
 		var squared: float = offset.length_squared()
-		# Keep targets in the player's approach lane for contact abilities.
-		if (approach != Vector2.ZERO and squared <= 140.0 * 140.0
-				and offset.dot(approach) > sqrt(squared) * 0.70
-				and not enemy.was_stolen):
-			continue
 		if squared < closest:
 			closest = squared
 			direction = offset
 	return direction.normalized() if direction != Vector2.ZERO or closest == INF else player_facing
 
-func _fire(position: Vector2, direction: Vector2, faction: Faction, bonus_damage: int = 0) -> bool:
+func _fire(position: Vector2, direction: Vector2, faction: Faction) -> bool:
 	if direction == Vector2.ZERO:
 		return false
 	var speed: float = 121.0 if faction == Faction.HOSTILE else settings.projectile_speed
-	var damage: int = 1 if faction == Faction.HOSTILE else maxi(settings.damage, bonus_damage)
+	var damage: int = 1 if faction == Faction.HOSTILE else settings.damage
 	add_projectile(position, direction * speed, faction, damage)
 	return true
 
@@ -526,8 +476,6 @@ func _update_projectiles() -> void:
 			var enemy: Enemy = _find_hit(origin, end)
 			if enemy != null:
 				enemy.health -= projectile.damage
-				if projectile.faction == Faction.ABILITY:
-					ability_hits += 1
 				enemy.hit_ticks = 5
 				did_hit = true
 		if not did_hit and boundary.has_point(end):

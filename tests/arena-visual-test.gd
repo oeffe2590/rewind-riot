@@ -60,65 +60,75 @@ func _test_fighters() -> void:
 	await _click(arena.lab.fighter_buttons[State.Fighter.Kind.KNOX].get_global_rect().get_center())
 	_check(arena.lab.visible and arena.state.fighter == State.Fighter.Kind.KNOX and arena.state.tick == 0,
 		"Knox lab button starts a paused fresh run")
-	await _click(arena.lab.mode_buttons[3].get_global_rect().get_center())
-	_check(arena.state.variant == 3, "Knox lab variant selection")
-	await _capture("charakterauswahl.png")
+	await _click(arena.lab.mode_buttons[1].get_global_rect().get_center())
+	_check(arena.state.variant == 1, "Knox lab variant selection")
 	_press(KEY_F1)
 	await process_frame
-	await _test_live_ability(false)
-	await _capture("knox.png")
+	await _test_knox_dash()
 	_press(KEY_R)
-	_check(arena.state.variant == 3 and arena.state.tick == 0 and arena.state.ability_count == 0,
+	_check(arena.state.variant == 1 and arena.state.tick == 0 and arena.state.ability_count == 0,
 		"Knox restart keeps variant and clears ability state")
 
 	_press(KEY_F4)
-	_check(arena.state.fighter == State.Fighter.Kind.JINX and arena.state.tick == 0,
+	_check(arena.state.fighter == State.Fighter.Kind.ROXY and arena.state.tick == 0,
 		"F4 changes fighter during play")
 	_press(KEY_F1)
 	await process_frame
 	for variant: int in range(5):
 		await _click(arena.lab.mode_buttons[variant].get_global_rect().get_center())
-		_check(arena.state.variant == variant, "Jinx lab button selected variant %d" % variant)
+		_check(arena.state.variant == variant, "Roxy lab button selected variant %d" % variant)
+	await _capture("charakterauswahl.png")
 	_press(KEY_F1)
 	await process_frame
-	await _test_live_ability(true)
-	await _capture("jinx.png")
+	await _test_roxy_swing()
 	_press(KEY_R)
-	_check(arena.state.variant == 4 and arena.state.tick == 0 and arena.state.jinx.steal_count == 0,
-		"Jinx restart keeps variant and clears loot")
+	_check(arena.state.variant == 0 and arena.state.tick == 0 and arena.state.roxy.combo == 0,
+		"Roxy restart keeps variant and clears swing state")
 	_press(KEY_F2)
 	await process_frame
 	_check(arena.state.fighter == State.Fighter.Kind.ECHO and arena.state.tape.mode == Tape.Mode.MANUAL,
-		"Returning from Jinx restores Echo's selected variant")
+		"Returning from Roxy restores Echo's selected variant")
 
-func _test_live_ability(is_jinx: bool) -> void:
-	var used: bool = false
-	for index: int in range(660):
-		if arena.state.is_dead:
-			break
-		var offset: Vector2 = Vector2.ZERO
-		var distance: float = INF
-		for enemy: State.Enemy in arena.state.enemies:
-			if is_jinx and enemy.was_stolen:
-				continue
-			var travel: Vector2 = enemy.position - arena.state.player_position
-			if travel.length_squared() < distance:
-				distance = travel.length_squared()
-				offset = travel
-		_steer(offset.normalized())
-		var ready: bool = is_jinx or arena.state.knox.charge >= 0.3
-		var range_px: float = 49.0 if is_jinx else 38.0
-		if ready and distance < range_px * range_px:
-			_press(KEY_SPACE)
+func _test_knox_dash() -> void:
+	arena.state.spawns_enabled = false
+	await _hold(KEY_D, 50)
+	var origin: Vector2 = arena.state.player_position
+	for index: int in range(20):
+		arena.state.add_enemy(origin + Vector2(22 + floori(index / 4.0) * 19, (index % 4 - 1.5) * 8), false)
+	_steer(Vector2.RIGHT)
+	_press(KEY_SPACE)
+	for index: int in range(11):
+		await physics_frame
+	_check(arena.state.knox.dash_ticks > 0 and arena.state.kills > 0, "Knox is hitting the formation mid-dash")
+	await _capture("knox.png")
+	for index: int in range(16):
+		await physics_frame
+	_check(arena.state.kills == 20 and arena.state.health == arena.state.max_health,
+		"Knox cleared the formation with WASD and one press of Space")
+	_steer(Vector2.ZERO)
+
+func _test_roxy_swing() -> void:
+	_press(KEY_1)
+	arena.state.spawns_enabled = false
+	await _hold(KEY_S, 26)
+	var ball: State.Roxy.Ball = arena.state.roxy.balls[0]
+	var before: Vector2 = ball.position
+	_press(KEY_F1)
+	for index: int in range(3):
+		await physics_frame
+	_check(arena.lab.visible and ball.position == before, "The lab freezes the live chain")
+	_press(KEY_F1)
+	arena.state.add_enemy(ball.position + Vector2(-14, -13), true)
+	arena.state.add_enemy(ball.position + Vector2(-36, -21), false)
+	_steer(Vector2.UP)
+	for index: int in range(14):
 		await physics_frame
 		if arena.state.ability_hits > 0:
-			used = true
 			break
+	_check(arena.state.ability_hits > 0 and ball.position.distance_to(before) > 2.0,
+		"Roxy hits the target after a WASD reversal")
+	await _capture("roxy.png")
 	_steer(Vector2.ZERO)
-	_check(used, "WASD and the ability hit a live target with auto aim for %s" %
-		State.Fighter.NAMES[arena.state.fighter])
-	for index: int in range(5):
-		await physics_frame
 
 func _steer(direction: Vector2) -> void:
 	_set_key(KEY_A, direction.x < -0.37)

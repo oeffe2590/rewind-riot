@@ -241,17 +241,23 @@ func _test_live_scene() -> void:
 	_check(arena.lab.visible and arena.state.fighter == State.Fighter.Kind.ECHO,
 		"Other shoulder cycles back to Echo")
 	_send_key(KEY_F4)
-	_check(arena.lab.visible and arena.state.fighter == State.Fighter.Kind.JINX and arena.state.tick == 0,
+	_check(arena.lab.visible and arena.state.fighter == State.Fighter.Kind.ROXY and arena.state.tick == 0,
 		"F4 works while paused")
+	_check(arena.lab.fighter_buttons[State.Fighter.Kind.ROXY].button_pressed
+		and not arena.lab.fighter_buttons[State.Fighter.Kind.KNOX].button_pressed
+		and not arena.lab.fighter_buttons[State.Fighter.Kind.ECHO].button_pressed, "F4 highlights only Roxy in the lab")
 	_send_key(KEY_5)
-	_check(arena.state.variant == 4, "Number keys select Jinx variants while paused")
-	for control: Control in arena.lab.jinx_controls:
-		if control is SpinBox:
-			var field: LineEdit = (control as SpinBox).get_line_edit()
+	_check(arena.state.variant == 4, "Number keys select Roxy variants while paused")
+	for control: Control in arena.lab.echo_controls:
+		_check(not control.visible, "Echo-only lab settings are hidden for Roxy")
+	for child: Node in arena.lab.get_children():
+		if child is SpinBox and (child as SpinBox).visible:
+			var field: LineEdit = (child as SpinBox).get_line_edit()
 			field.grab_focus()
 			_send_key(KEY_1)
 			_check(arena.state.variant == 4, "Numeric editing does not switch variants")
 			field.release_focus()
+			break
 	_send_key(KEY_R)
 	_check(not arena.lab.visible and arena.state.tick == 0 and arena.state.variant == 4,
 		"R restarts directly from the lab")

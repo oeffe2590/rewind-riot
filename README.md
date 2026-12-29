@@ -1,6 +1,6 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für einen 2D-Arena-Shooter. Echo, Knox und Jinx haben je fünf Varianten. Sie teilen dieselbe Arena, dieselben Gegnerregeln und denselben Startseed.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für einen 2D-Arena-Kampfspiel. Echo, Knox und Roxy haben je fünf Varianten. Sie teilen dieselbe Arena, dieselben Gegnerregeln und denselben Startseed.
 
 ## Start
 
@@ -11,12 +11,12 @@ Die Arena beginnt sofort mit **B · Originalspur**. Nach 1,5 Sekunden erscheint 
 | Aktion | Tastatur / Maus | Gamepad |
 | --- | --- | --- |
 | Bewegen | WASD | Linker Stick |
-| Manuell zielen | Linke Maustaste im Spielfeld halten | Rechter Stick |
-| Automatisch zielen | Maustaste loslassen | Rechten Stick loslassen |
+| Manuell zielen (Echo, Knox B, Roxy C) | Linke Maustaste im Spielfeld halten | Rechter Stick |
+| Automatisch zielen (Echo) | Maustaste loslassen | Rechten Stick loslassen |
 | Fähigkeit | Leertaste | X |
 | Wieder mit demselben Seed starten | R | Start |
 | Labor öffnen | F1 | Back |
-| Figur wechseln | F2 Echo, F3 Knox, F4 Jinx oder Labor | Im Labor LB/RB |
+| Figur wechseln | F2 Echo, F3 Knox, F4 Roxy oder Labor | Im Labor LB/RB |
 | Variante wechseln | 1–5 oder Labor | Im Labor Steuerkreuz links/rechts |
 
 ## Figuren und Varianten vergleichen
@@ -49,26 +49,26 @@ Knox beschleunigt und bremst träge. Er erreicht 90 % des eingestellten Lauftemp
 | D · Hard Brake | Leertaste/X bremst sofort und löst eine Schockwelle aus. Mehr Anlauf erhöht Reichweite und Schaden. |
 | E · Counter | Leertaste/X löst einen Nahbereichskonter aus. Anlauf und bis zu drei erlittene Treffer verstärken ihn. |
 
-### Jinx
+### Roxy · The Wrecking Queen
 
-Jinx ist 24 % schneller als das eingestellte Lauftempo und startet mit zwei LP weniger, mindestens einem LP. Laufe knapp an einem lebenden Gegner vorbei. Ein Nahkämpfer gibt einen **Stoß**, ein Fernkämpfer einen **Fächer**. Autoziel lässt Beutekandidaten in Laufrichtung stehen. Manuelles Zielen übernimmt jederzeit die Kontrolle. Dunklere Gegner wurden in diesem Lauf bereits bestohlen. Ein Variantenwechsel leert die Beute, lässt bestohlene Gegner aber weiterhin markiert. Der Raubradius im Labor gilt beim nächsten Neustart.
+Die violette Abrisskugel an der Kette folgt Roxys Bewegungen mit Trägheit. Laufe an Gegnern vorbei und ändere die Richtung, um die Kugel in sie hineinzuschwingen. Eine ruhende Kugel verursacht keinen Schaden. Die Kettenvarianten brauchen keine Schüsse und keine Maus.
 
 | Variante | Verhalten |
 | --- | --- |
-| A · Taschendieb | Eine Beute speichern. Leertaste/X löst den Nahbereichsstoß oder den gezielten Schussfächer aus. |
-| B · Doppelbeute | Bis zu zwei Beuten speichern und zusammen auslösen. Zwei gleiche Kräfte verstärken den Stoß oder verbreitern den Fächer. |
-| C · Tarnform | Leertaste/X übernimmt für drei Sekunden die erbeutete Kampfform. Nahkampf macht schneller und stößt Gegner im Umkreis. Fernkampf gibt schnellere Fächerschüsse. |
-| D · Tausch | Leertaste/X tauscht eine Beute gegen einen LP und 2,5 Sekunden doppelten Schussschaden. |
-| E · Gruppenraub | Leertaste/X stiehlt im größeren Umkreis bis zu drei Kräfte pro Gegnertyp und setzt sie sofort ein. Nach einem erfolgreichen Raub folgt eine kurze Pause. |
+| A · Pendulum | Die Kugel schwingt frei und reagiert auf Starts, Stopps und Richtungswechsel. |
+| B · Tornado | Strecke baut Drehzahl auf. Bei Stillstand fällt sie wieder ab. |
+| C · Slingshot | Durch Laufen auf mindestens 25 % laden. Leertaste/X schleudert die Kugel in Ziel- oder Laufrichtung. Erneut drücken holt sie vorzeitig zurück. An der Wand oder bei maximaler Reichweite kehrt sie selbst zurück. |
+| D · Twin Trouble | Bewegung treibt zwei gegenläufige Kugeln an. |
+| E · Chain Reaction | Treffer verlängern die Kette und steigern die Wucht bis zu fünf Stufen. Nach einer Trefferpause fällt die Serie stufenweise ab. |
 
-Zum Vergleichen starte mit **Raubradius 23 px** und Seed **2590**. Laufe aktiv auf Gegner zu und weiche seitlich aus, sobald die Beute im HUD erscheint. Wechsle zwischen A und B, um denselben Weg mit einem und zwei Beuteplätzen zu versuchen.
+Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle Bewegung bei den drei Figuren übernimmt.
 
 ## Prüfen und exportieren
 
 ```bash
 ./run-local --headless --script res://tests/arena-test.gd
 ./run-local --headless --script res://tests/knox-test.gd
-./run-local --headless --script res://tests/jinx-test.gd
+./run-local --headless --script res://tests/roxy-test.gd
 capture_directory="$(mktemp -d)"
 ./run-local --script res://tests/arena-visual-test.gd -- "$capture_directory"
 ./run-local --headless --script res://tests/arena-benchmark.gd

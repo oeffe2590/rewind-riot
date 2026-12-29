@@ -11,7 +11,7 @@ const MODE_ACTIONS: Array[StringName] = [
 	&"select_mode_a", &"select_mode_b", &"select_mode_c", &"select_mode_d", &"select_mode_e"
 ]
 
-const FIGHTER_ACTIONS: Array[StringName] = [&"select_echo", &"select_knox", &"select_jinx"]
+const FIGHTER_ACTIONS: Array[StringName] = [&"select_echo", &"select_knox", &"select_roxy"]
 
 var state := State.new()
 var controls := Controls.new()

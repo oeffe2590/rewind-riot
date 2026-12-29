@@ -35,7 +35,7 @@ func _run() -> void:
 		await _measure(load_amount, Tape.Mode.SOLO)
 		await _measure(load_amount, Tape.Mode.ORIGINAL)
 		await _measure(load_amount, 3, State.Fighter.Kind.KNOX)
-		await _measure(load_amount, 4, State.Fighter.Kind.JINX)
+		await _measure(load_amount, 3, State.Fighter.Kind.ROXY)
 	quit(1 if missing_ability_hits else 0)
 
 func _measure(load_amount: Vector2i, mode: int, fighter: State.Fighter.Kind = State.Fighter.Kind.ECHO) -> void:

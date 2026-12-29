@@ -8,11 +8,13 @@ Rewind Riot verwendet Godot 4.8 Standard, den Compatibility-Renderer und typisie
 
 Ein Ringpuffer für 960 Spielschritte hält Position und Schussrichtung pro Zeitschritt. Weil Echo maximal einen eigenen Schuss pro Schritt erzeugt, genügt pro Eintrag ein Richtungsvektor. Der Nullvektor markiert einen Schritt ohne abgegebenen Schuss. B und C lesen verzögerte Schritte vor dem Überschreiben des ältesten Eintrags. D und E halten einen Ausschnitt von höchstens 240 Schritten, den mehrere Kopien mit versetzten Startzeitpunkten lesen. Nur die Spielfigur wird aufgezeichnet.
 
-Knox nutzt den tatsächlichen Weg im Spielfeld für seine Ladung. Rammen und Durchbruch prüfen die Bewegungsstrecke. Bis zu vier Domino-Gegner nutzen für Folgetreffer dasselbe begrenzende Raster wie die Projektile, mit der Summe beider Gegnerradien. Jinx prüft beim Passieren ebenfalls eine Strecke. Ihr Gruppenraub und beide Stoßwirkungen prüfen jeweils eine begrenzte Anzahl linearer Durchläufe. Ein geraubter Gegner bleibt bis zu seinem Tod oder einem Neustart markiert.
+Knox lädt über den tatsächlich zurückgelegten Weg. Rammen und Durchbruch prüfen die Bewegungsstrecke. Bis zu vier Domino-Gegner nutzen für Folgetreffer dasselbe begrenzende Raster wie die Projektile, mit der Summe beider Gegnerradien. Nur Echo erzeugt eigene Geschosse.
 
-Die Trefferprüfung verwendet Strecken zwischen alter und neuer Projektilposition. Ein räumliches Raster aus 32-Pixel-Zellen begrenzt die Gegnerkandidaten. Eine Hüllbox verwirft weitere Kandidaten vor der exakten Prüfung. Die Darstellung bündelt Projektile pro Farbe und Form.
+Roxys Kettenzustand verwaltet Winkel, Drehgeschwindigkeit, Länge, Wurfphase und aktive Kontakte. Der feste Schritt simuliert höchstens zwei Kugeln. Beim Pendel wirkt die Beschleunigung der Figur entgegen der Bewegung auf die Kugel. Kettenänderungen verlaufen geglättet und zählen für sich nicht als Schwung. Die Arena prüft die Wegstrecke der Kugel relativ zur Gegnerbewegung im räumlichen Raster. Ein getroffener Gegner muss den Kugelkontakt verlassen, bevor derselbe Kontakt erneut Schaden auslösen kann. Ränder begrenzen Kugelposition und Wurfweite.
 
-## Reproduzierbare Prüfungen
+Das räumliche Raster aus 32-Pixel-Zellen begrenzt die Gegnerkandidaten bei schnellen Angriffen und Projektilen. Eine Hüllbox verwirft weitere Projektilkandidaten vor der exakten Prüfung. Die Darstellung bündelt Projektile pro Farbe und Form.
+
+## Historische Abnahme v0.2
 
 Die Befehle stehen im [README](../README.md). In v0.2 bestanden 56 Prüfungen für Arena, Echo und Eingabe, 24 für Knox und 29 für Jinx. Der grafische X11-Test prüfte die Arena mit WASD und Autoziel, Laborpause, Auswahl aller Echo- und Jinx-Varianten per Maus, Figurenwechsel per Maus und Funktionstaste, Fähigkeitsaktionen und unmittelbaren Neustart. Die Screenshots werden in das an den Test übergebene Verzeichnis geschrieben.
 
