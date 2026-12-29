@@ -29,6 +29,10 @@ Die erste überlebte Welle gibt fünf EP und öffnet die erste Levelwahl. Jede g
 
 Der reguläre Spawnabstand sinkt von 86 auf 74, 63, 53 und 39 Simulationsschritte. Derselbe Gegnertyp wird pro Welle schneller und erhält ab Welle 3 sowie ab Welle 5 je einen zusätzlichen LP. Der rote Rautenläufer zeigt seinen Anlauf an. Der orange Ringläufer bewegt sich seitlich um die Figur und schießt.
 
+### Elitegegner
+
+Zwei Eliten erscheinen ab Welle 2 an angekündigten Eingängen. Seed, Welle, Zeitpunkt und Eingang bestimmen die Begegnungen. **Bulldozer** markiert seine gerade Anlaufspur. **Sweeper** markiert den Fächer vor seiner Salve. Die erste mögliche Begegnung hat 9 LP für Echo und 6 LP für Knox und Roxy, dazu je 1 LP pro späterer Welle. Normale Angriffe, Lawinen und die eingezogene Kette können beide Eliten bezwingen. Der Sieg bringt 3 Credits und 2 EP. Eine noch lebende Elite verschwindet beim CUT.
+
 ### Preise in der Videothek
 
 Je vier Kills bringen einen Credit. Abgeschlossene Szenen bringen vor dem nächsten Shop zusätzlich `Welle + 5` Credits. Der Levelbonus **Box Office** erhöht den Erlös jeder Vierergruppe.
@@ -101,6 +105,7 @@ Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle
 ./run-local --headless --script res://tests/director-shop-test.gd
 ./run-local --headless --script res://tests/director-set-test.gd
 ./run-local --headless --script res://tests/director-playthrough-test.gd
+./run-local --headless --script res://tests/director-elite-test.gd
 capture_directory="$(mktemp -d)"
 ./run-local --script res://tests/arena-visual-test.gd -- "$capture_directory"
 ./run-local --headless --script res://tests/arena-benchmark.gd

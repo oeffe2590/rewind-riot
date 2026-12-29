@@ -4,6 +4,7 @@ const Run = preload("res://src/director-run.gd")
 const Catalog = Run.Catalog
 const Risk = preload("res://src/director-risk.gd")
 const Films = preload("res://src/film-effects.gd")
+const Elite = preload("res://src/elite-encounter.gd")
 const SPAWN_INTERVALS: Array[int] = [86, 74, 63, 53, 39]
 const WAVE_SPEED_BONUS: Array[float] = [0.0, 3.0, 6.0, 9.0, 13.0]
 const WAVE_HEALTH_BONUS: Array[int] = [0, 0, 1, 1, 2]
@@ -13,6 +14,7 @@ const DEFAULTS = preload("res://src/default-settings.tres")
 var run := Run.new()
 var risk := Risk.new()
 var films := Films.new()
+var elite := Elite.new()
 var sets := Run.LevelSet.new()
 var previous_player_position: Vector2
 var pending_kills: Array[Enemy] = []
@@ -28,6 +30,7 @@ func prepare(kind: Fighter.Kind, run_seed: int) -> void:
 	var core: int = [Tape.Mode.ORIGINAL, Knox.PILE_UP, Roxy.Mode.CLOTHESLINE][kind]
 	run.prepare(kind, run_seed)
 	films.reset_run(run_seed)
+	elite.prepare(run_seed)
 	pending_kills.clear()
 	sets.reset()
 	risk.reset()
@@ -39,6 +42,7 @@ func begin_scene(index: int) -> bool:
 	if not run.begin_scene(index):
 		return false
 	films.reset_scene()
+	elite.reset_scene()
 	pending_kills.clear()
 	sets.reset()
 	risk.reset()
@@ -106,6 +110,8 @@ func apply_card(card: Catalog.Card) -> void:
 		&"reach": roxy.anchor_limit += 16.0
 
 func _update_wave() -> void:
+	if spawns_enabled:
+		elite.update(self, run.wave_tick)
 	if not spawns_enabled or tick < next_spawn_tick:
 		return
 	var inset: Rect2 = FIELD.grow(-8.0)
@@ -182,10 +188,31 @@ func _update_projectiles() -> void:
 
 func _on_enemy_killed(enemy: Enemy) -> void:
 	pending_kills.append(enemy)
+	if enemy.pattern == EnemyPattern.ELITE:
+		run.credits += 3
+		experience += 2
+		_show_effect(52.0, enemy.position)
+
+func _echo_bonus_copies() -> int:
+	return 2 if risk.overcharge > 0 and risk.recovery == 0 else 0
+
+func _chain_reel_damage(enemy: Enemy) -> int:
+	if enemy.pattern == EnemyPattern.ELITE:
+		return 2 + floori(risk.surge * 2.0) + run.rank(&"damage")
+	return super._chain_reel_damage(enemy)
+
+func _capture(enemy: Enemy, captives: Array[Enemy]) -> void:
+	super._capture(enemy, captives)
+	if enemy.pattern == EnemyPattern.ELITE:
+		elite.capture(self)
 
 func _move_enemy(enemy: Enemy, direction: Vector2, distance_squared: float, speed: float) -> void:
 	speed = films.manipulate_enemy(self, run, enemy, speed + WAVE_SPEED_BONUS[wave - 1])
 	speed = sets.adjust_speed(enemy, speed)
+	if enemy.pattern == EnemyPattern.ELITE:
+		films.running_contact(self, run, previous_player_position, enemy)
+		elite.move(self, direction, distance_squared, speed)
+		return
 	if enemy.pattern == EnemyPattern.CHARGER:
 		if enemy.maneuver_tick == 0 and distance_squared < 95.0 * 95.0:
 			enemy.maneuver_tick = tick + 26

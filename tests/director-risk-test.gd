@@ -54,6 +54,8 @@ func _test_echo_hold() -> void:
 	var hp: int = state.health
 	for frame: int in range(100):
 		state.step(Vector2.ZERO, Vector2.ZERO, frame == 0, true)
+		if frame == 28:
+			_check(state.tape.copies.size() == 2, "Overload adds two early copies before original delay and first fracture")
 	_check(state.risk.fracture_warning > 0 and state.health == hp, "A long hold fractures with visible reaction time at a standstill")
 	while state.risk.fracture_warning > 0:
 		state.step(Vector2.UP, Vector2.ZERO)

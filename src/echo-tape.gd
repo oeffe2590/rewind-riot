@@ -4,6 +4,7 @@ enum Mode { SOLO, ORIGINAL, RETARGET, TRIGGER, MANUAL }
 
 const TICKS_PER_SECOND: int = 60
 const HISTORY_TICKS: int = 16 * TICKS_PER_SECOND
+const BONUS_SPACING: int = 12
 const CLIP_TICKS: int = 4 * TICKS_PER_SECOND
 
 class Clip:
@@ -72,7 +73,7 @@ func _schedule(first: int, length: int, tick: int, count: int, delay_ticks: int)
 		clip.start_tick = tick + index * delay_ticks
 		clips.append(clip)
 
-func step(tick: int, player_position: Vector2, shot: Vector2, count: int, delay_ticks: int) -> void:
+func step(tick: int, player_position: Vector2, shot: Vector2, count: int, delay_ticks: int, bonus_count: int = 0) -> void:
 	_clear_output()
 	_expire_clips(tick)
 	if mode == Mode.SOLO:
@@ -82,6 +83,11 @@ func step(tick: int, player_position: Vector2, shot: Vector2, count: int, delay_
 	if mode == Mode.ORIGINAL or mode == Mode.RETARGET:
 		for index: int in range(count):
 			var offset: int = (index + 1) * delay_ticks
+			if offset <= history_size:
+				var slot: int = (tick - offset) % HISTORY_TICKS
+				_emit(positions[slot], shots[slot])
+		for index: int in range(bonus_count):
+			var offset: int = (index + 1) * BONUS_SPACING
 			if offset <= history_size:
 				var slot: int = (tick - offset) % HISTORY_TICKS
 				_emit(positions[slot], shots[slot])

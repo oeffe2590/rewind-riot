@@ -76,7 +76,7 @@ func echo_input(arena: Arena, pressed: bool, held: bool, stabilizer: int) -> int
 			return 0
 	elif arena.tick - last_overload_tick > 65:
 		meter = maxf(0.0, meter - 0.0037)
-	return arena.settings.copy_count + (2 if overcharge > 0 else 0)
+	return arena.settings.copy_count
 
 func _open_fracture(arena: Arena) -> void:
 	var length: int = mini(180, arena.tape.history_size)
@@ -252,12 +252,14 @@ func _resolve_pile_collision(arena: Arena, helmet: int, impact_bonus: int, damag
 			return
 
 func _explode(arena: Arena, pile: Pile, radius: float, impact_bonus: int, damage_bonus: int) -> void:
-	for enemy: Arena.Enemy in pile.captives:
-		arena._knock_enemy(enemy, pile.direction, enemy.health, 0.0, 12)
+	var captives: Array[Arena.Enemy] = pile.captives.duplicate()
+	for enemy: Arena.Enemy in captives:
+		var captive_damage: int = 3 + damage_bonus if enemy.pattern == Arena.EnemyPattern.ELITE else enemy.health
+		arena._knock_enemy(enemy, pile.direction, captive_damage, 0.0, 12)
 	arena._release_captives(pile.captives)
 	var blast: float = radius + 22.0 + impact_bonus
 	for enemy: Arena.Enemy in arena.enemies:
-		if not enemy.is_captured and enemy.position.distance_squared_to(pile.position) <= blast * blast:
+		if not enemy.is_captured and not captives.has(enemy) and enemy.position.distance_squared_to(pile.position) <= blast * blast:
 			arena._knock_enemy(enemy, (enemy.position - pile.position).normalized(), 3 + damage_bonus)
 	arena._show_effect(blast + 8.0, pile.position)
 

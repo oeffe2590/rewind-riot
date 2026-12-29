@@ -1,0 +1,106 @@
+extends RefCounted
+
+const Arena = preload("res://src/arena-state.gd")
+const ANNOUNCEMENT_TICKS: int = 72
+
+enum Style { BULL, SWEEPER }
+
+class Arrival:
+	var wave: int
+	var tick: int
+	var style: Style
+	var gate: int
+
+var schedule: Array[Arrival] = []
+var current: Arrival
+var enemy: Arena.Enemy
+var maximum_health: int
+var strike_tick: int
+var winding_up: bool
+var strike_direction: Vector2
+var gate_position: Vector2
+
+func prepare(seed_value: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 4817
+	schedule.clear()
+	var early: int = rng.randi_range(2, 3)
+	var late: int = rng.randi_range(early + 1, 5)
+	var style: Style = rng.randi_range(0, 1) as Style
+	for wave: int in [early, late]:
+		var arrival := Arrival.new()
+		arrival.wave = wave
+		arrival.tick = rng.randi_range(430, 975)
+		arrival.style = style
+		arrival.gate = rng.randi_range(0, 3)
+		schedule.append(arrival)
+		style = Style.BULL if style == Style.SWEEPER else Style.SWEEPER
+	reset_scene()
+
+func reset_scene() -> void:
+	enemy = null
+	current = null
+	strike_tick = 0
+	winding_up = false
+
+func update(arena: Arena, wave_tick: int) -> void:
+	if current == null:
+		for arrival: Arrival in schedule:
+			if arrival.wave == arena.wave and wave_tick >= arrival.tick - ANNOUNCEMENT_TICKS:
+				current = arrival
+				gate_position = _gate(arena, arrival.gate)
+				break
+	if enemy != null:
+		if enemy.is_captured:
+			capture(arena)
+		return
+	if current == null or wave_tick < current.tick:
+		return
+	arena.add_enemy(gate_position, false)
+	enemy = arena.enemies.back()
+	enemy.pattern = Arena.EnemyPattern.ELITE
+	maximum_health = (9 if arena.fighter == Arena.Fighter.Kind.ECHO else 6) + (arena.wave - 2)
+	enemy.health = maximum_health
+	strike_tick = arena.tick + 105
+
+func move(arena: Arena, direction: Vector2, distance_squared: float, speed: float) -> void:
+	if enemy == null or enemy.health <= 0:
+		return
+	var tell: int = 37 if current.style == Style.BULL else 44
+	var until_strike: int = strike_tick - arena.tick
+	if not winding_up:
+		if until_strike > tell:
+			enemy.position += direction * speed * (0.83 if current.style == Style.BULL else 0.68) * Arena.STEP_SECONDS
+			return
+		winding_up = true
+		strike_tick = arena.tick + tell
+		strike_direction = direction if direction != Vector2.ZERO else Vector2.RIGHT
+		return
+	if until_strike > 0:
+		return
+	if current.style == Style.BULL:
+		if until_strike > -24:
+			var stride: float = 199.0 + 5.0 * (arena.wave - 2)
+			enemy.position += strike_direction * stride * Arena.STEP_SECONDS
+			return
+	else:
+		for lane: int in [-2, -1, 0, 1, 2]:
+			var velocity: Vector2 = strike_direction.rotated(lane * 0.24) * (146.0 + 7.0 * (arena.wave - 2))
+			arena.add_projectile(enemy.position, velocity, Arena.Faction.HOSTILE, 1)
+		arena._show_effect(30.0, enemy.position)
+	winding_up = false
+	strike_tick = arena.tick + (97 if distance_squared < 120.0 * 120.0 else 128) - 5 * (arena.wave - 2)
+
+func capture(arena: Arena) -> void:
+	winding_up = false
+	strike_tick = arena.tick + 105
+
+func title() -> String:
+	return "BULLDOZER" if current.style == Style.BULL else "SWEEPER"
+
+func _gate(arena: Arena, preferred: int) -> Vector2:
+	var gates: Array[Vector2] = [Vector2(70, 65), Vector2(570, 65), Vector2(570, 294), Vector2(70, 294)]
+	var gate: Vector2 = gates[preferred]
+	if arena.player_position.distance_to(gate) < 115.0:
+		gate = gates[(preferred + 2) % gates.size()]
+	return gate

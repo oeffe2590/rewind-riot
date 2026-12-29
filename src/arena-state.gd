@@ -15,7 +15,7 @@ const MAX_FLYING_ENEMIES: int = 4
 const KNOX_SHIELD_TICKS: int = 26
 
 enum Faction { PLAYER, ECHO, HOSTILE }
-enum EnemyPattern { STANDARD, CHARGER, STRAFER, REVENANT }
+enum EnemyPattern { STANDARD, CHARGER, STRAFER, REVENANT, ELITE }
 
 class Enemy:
 	var position: Vector2
@@ -233,7 +233,7 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false,
 				player_facing = direction
 				fired = direction
 				next_shot_tick = tick + maxi(1, roundi(Tape.TICKS_PER_SECOND / settings.shots_per_second))
-		tape.step(tick, player_position, fired, settings.copy_count, delay_ticks)
+		tape.step(tick, player_position, fired, settings.copy_count, delay_ticks, _echo_bonus_copies())
 		for index: int in range(tape.shot_directions.size()):
 			var origin: Vector2 = tape.shot_positions[index]
 			var direction: Vector2 = tape.shot_directions[index]
@@ -247,6 +247,9 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false,
 			or (fighter == Fighter.Kind.ROXY and variant == Roxy.Mode.CLOTHESLINE)):
 		_reset_ability()
 	tick += 1
+
+func _echo_bonus_copies() -> int:
+	return 0
 
 func _start_wave(number: int) -> void:
 	wave = number
@@ -549,7 +552,7 @@ func _update_clothesline(old_position: Vector2) -> void:
 	var ball: Roxy.Ball = roxy.balls[0]
 	if roxy.chain_caught_up:
 		for enemy: Enemy in chain_enemies:
-			_knock_enemy(enemy, (enemy.position - player_position).normalized(), enemy.health, 0.0, 16)
+			_knock_enemy(enemy, (enemy.position - player_position).normalized(), _chain_reel_damage(enemy), 0.0, 16)
 		if not chain_enemies.is_empty():
 			_show_effect(34.0)
 		_release_captives(chain_enemies)
@@ -562,6 +565,9 @@ func _update_clothesline(old_position: Vector2) -> void:
 			_position_chain_enemies(ball.position)
 		Roxy.ChainPhase.REELING:
 			_position_chain_enemies(ball.position)
+
+func _chain_reel_damage(enemy: Enemy) -> int:
+	return enemy.health
 
 func _position_chain_enemies(pivot: Vector2) -> void:
 	var arm: Vector2 = player_position - pivot

@@ -33,6 +33,7 @@ func _draw() -> void:
 	if director == null or director.run.phase == Run.Phase.START:
 		return
 	_draw_film_effects()
+	_draw_elite()
 	var risk: Director.Risk = director.risk
 	if risk.pushing != null:
 		_draw_roll(risk.pushing, false)
@@ -133,3 +134,38 @@ func _draw_field() -> void:
 		Run.LevelSet.Kind.SENTRY:
 			_diamond(p, 12.0, color)
 			draw_circle(p, 4.0, PANEL)
+
+func _draw_elite() -> void:
+	var elite: Director.Elite = director.elite
+	if elite.current == null:
+		return
+	var color := Color("#ffc887")
+	if elite.enemy == null:
+		var position: Vector2 = elite.gate_position
+		draw_arc(position, 16.0, 0, TAU, 22, color, 3.0)
+		_center("ELITE IM ANMARSCH  ·  " + elite.title(), 72.0, 12, color)
+		return
+	var enemy: State.Enemy = elite.enemy
+	if enemy.health <= 0:
+		return
+	var position: Vector2 = enemy.position
+	var until: int = elite.strike_tick - state.tick + 1
+	if elite.winding_up and until > 0 and not enemy.is_captured:
+		if elite.current.style == Director.Elite.Style.BULL:
+			draw_line(position, position + elite.strike_direction * 96.0, Color(RED, 0.83), 4.0)
+		else:
+			for lane: int in [-2, -1, 0, 1, 2]:
+				draw_dashed_line(position, position + elite.strike_direction.rotated(lane * 0.24) * 114.0, RED, 1.5, 6)
+	var body: Color = INK if enemy.hit_ticks > 0 else color
+	if enemy.is_captured:
+		body = Fighter.COLORS[director.fighter]
+	if elite.current.style == Director.Elite.Style.BULL:
+		draw_rect(Rect2(position - Vector2(12, 9), Vector2(24, 18)), body, false, 3.0)
+		_diamond(position, 6.0, body)
+	else:
+		draw_arc(position, 12.0, 0, TAU, 20, body, 3.0)
+		draw_arc(position, 7.0, 0, TAU, 18, body, 1.5)
+	var bar: Vector2 = position - Vector2(17, 18)
+	draw_rect(Rect2(bar, Vector2(34, 3)), PANEL)
+	draw_rect(Rect2(bar, Vector2(34.0 * enemy.health / elite.maximum_health, 3)), body)
+	_center(elite.title() + "   %d/%d LP" % [enemy.health, elite.maximum_health], 71.0, 11, color)
