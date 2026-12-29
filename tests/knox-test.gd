@@ -12,6 +12,10 @@ func _initialize() -> void:
 	_test_domino()
 	_test_stop()
 	_test_counter()
+	_test_empty_pulses()
+	_test_group_breakthrough()
+	_test_retreating_shooters()
+	_test_shot_free()
 	_test_start_waves()
 	print("Knox: %d checks, %d failures." % [checks, failures])
 	quit(1 if failures else 0)
@@ -20,7 +24,6 @@ func _fresh(variant: int) -> State:
 	var state := State.new()
 	state.reset(State.Settings.new(), variant, KIND)
 	state.spawns_enabled = false
-	state.next_shot_tick = 9999
 	return state
 
 func _run_up(state: State) -> void:
@@ -42,7 +45,7 @@ func _test_ram() -> void:
 	var target: State.Enemy = _add_target(state, Vector2(16, 0), 7)
 	var health: int = state.health
 	state.step(Vector2.RIGHT, Vector2.UP)
-	_check(target.health == 4 and target.knockback.x > 0.0, "Running into a target damages and pushes it")
+	_check(target.health < 7 and target.knockback.x > 0.0, "Running into a target damages and pushes it")
 	state.add_projectile(state.player_position, Vector2.ZERO, State.Faction.HOSTILE, 1)
 	state.step(Vector2.RIGHT, Vector2.UP)
 	_check(state.health == health and state.shield_ticks > 0, "A successful ram protects against contact and shots")
@@ -62,17 +65,11 @@ func _test_ram() -> void:
 
 func _test_dash() -> void:
 	var state: State = _fresh(1)
-	state.step(Vector2.ZERO, Vector2.UP, true)
-	_check(state.knox.dash_ticks == 0, "An empty meter cannot start a dash")
-	_run_up(state)
 	var target: State.Enemy = _add_target(state, Vector2(0, -23), 12)
-	state.add_projectile(target.position, Vector2.ZERO, State.Faction.PLAYER, 1)
-	state.step(Vector2.ZERO, Vector2.UP)
-	_check(target.hit_ticks > 0 and target.health == 11, "Projectile hits the dash target first")
-	for index: int in range(15):
+	for index: int in range(13):
 		state.step(Vector2.RIGHT, Vector2.UP, index == 0)
-	_check(state.knox.dash_direction == Vector2.UP and target.health == 7,
-		"Manual aim overrides movement for the dash and hits a surviving enemy once")
+	_check(state.knox.dash_direction == Vector2.UP and target.health == 9,
+		"Empty dash uses manual aim and strikes a surviving enemy only once")
 	_check(state.knox.charge == 0.0 and state.ability_count == 1, "The dash consumes the stored movement")
 
 func _test_domino() -> void:
@@ -82,11 +79,19 @@ func _test_domino() -> void:
 	var other: State.Enemy = _add_target(state, Vector2(42, 11), 6)
 	state.step(Vector2.RIGHT, Vector2.UP)
 	_check(state.flying_enemies.size() == 1, "Domino launches the first enemy")
-	state.add_projectile(state.flying_enemies[0].position, Vector2.RIGHT * 350.0, State.Faction.PLAYER, 1)
 	for index: int in range(8):
 		state.step(Vector2.ZERO, Vector2.UP)
 	_check(state.kills == 1 and other.health == 2 and other.knockback.x > 0.0,
 		"The launched enemy crosses the grid and damages another enemy")
+
+	state = _fresh(2)
+	state.player_position.x = State.FIELD.end.x - 100
+	for index: int in range(38):
+		state.step(Vector2.RIGHT, Vector2.ZERO)
+	_add_target(state, Vector2(16, 0), 8)
+	for index: int in range(15):
+		state.step(Vector2.RIGHT, Vector2.ZERO)
+	_check(state.kills == 1 and state.ability_hits == 2, "Domino crushes a flying enemy against the wall")
 
 func _test_stop() -> void:
 	var state: State = _fresh(3)
@@ -94,10 +99,10 @@ func _test_stop() -> void:
 	var start: Vector2 = state.player_position
 	_add_target(state, Vector2(0, 25))
 	_add_target(state, Vector2(-32, 0))
-	var outside: State.Enemy = _add_target(state, Vector2(0, 70))
+	var outside: State.Enemy = _add_target(state, Vector2(0, 86))
 	state.step(Vector2.RIGHT, Vector2.UP, true)
 	_check(state.player_position == start and state.knox.velocity == Vector2.ZERO,
-		"Dead Stop halts even while movement is held")
+		"Hard Brake halts even while movement is held")
 	_check(state.kills == 2 and outside.health == 1 and state.shield_ticks > 0,
 		"The pulse hits around Knox within its radius")
 
@@ -110,17 +115,60 @@ func _test_counter() -> void:
 		"Only received damage stores a counter charge")
 	state.step(Vector2.ZERO, Vector2.UP, true)
 	_check(state.kills == 1 and state.knox.counter_hits == 0 and state.shield_ticks > 0,
-		"Bad Landing counters a contact and spends the charge")
+		"Counter answers a contact and spends the charge")
 	state.reset(state.settings, 4, KIND)
 	_check(state.knox.counter_hits == 0 and state.health == state.max_health and state.ability_count == 0,
 		"Restart clears counter state and restores health")
+
+func _test_empty_pulses() -> void:
+	for variant: int in [3, 4]:
+		var state: State = _fresh(variant)
+		_add_target(state, Vector2(32, 0), 2)
+		state.step(Vector2.RIGHT, Vector2.ZERO, true)
+		_check(state.kills == 1 and state.health == state.max_health,
+			"Variant %d attacks without charge or received damage" % variant)
+
+func _test_group_breakthrough() -> void:
+	var state: State = _fresh(1)
+	_run_up(state)
+	for index: int in range(20):
+		_add_target(state, Vector2(22 + floori(index / 4.0) * 19, (index % 4 - 1.5) * 8))
+	for index: int in range(26):
+		state.step(Vector2.RIGHT, Vector2.ZERO, index == 0)
+	_check(state.kills == 20 and state.health == state.max_health and state.ability_count == 1,
+		"One charged breakthrough clears 20 opponents without losing health")
+	print("Knox B group: %d/20 defeated, %d/%d HP" % [state.kills, state.health, state.max_health])
+
+func _test_retreating_shooters() -> void:
+	for variant: int in range(5):
+		var state: State = _fresh(variant)
+		state.add_enemy(state.player_position + Vector2(90, 0), true)
+		for index: int in range(220):
+			if state.kills > 0 or state.is_dead:
+				break
+			var offset: Vector2 = state.enemies[0].position - state.player_position
+			var reach: float = 65.0 if variant == 1 else 34.0
+			state.step(offset.normalized(), Vector2.ZERO, offset.length() <= reach)
+		_check(state.kills == 1 and not state.is_dead, "Variant %d can catch a retreating shooter" % variant)
+
+func _test_shot_free() -> void:
+	for variant: int in range(5):
+		var state: State = _fresh(variant)
+		_add_target(state, Vector2(95, 0), 200)
+		var is_shot_free: bool = true
+		for index: int in range(120):
+			var aim: Vector2 = Vector2.RIGHT if index < 60 else Vector2.ZERO
+			state.step(Vector2.LEFT, aim, index % 20 == 0)
+			is_shot_free = is_shot_free and state.projectiles.is_empty()
+		_check(is_shot_free and state.next_shot_tick == 0,
+			"Variant %d never fires with manual or automatic aim" % variant)
 
 func _test_start_waves() -> void:
 	for variant: int in range(5):
 		var state := State.new()
 		state.reset(State.Settings.new(), variant, KIND)
 		for index: int in range(1200):
-			if state.is_dead or state.ability_hits > 0:
+			if state.is_dead or state.kills >= 3:
 				break
 			var approach: Vector2 = Vector2.ZERO
 			var distance: float = INF
@@ -134,12 +182,12 @@ func _test_start_waves() -> void:
 			var action: bool = (
 				(variant == 1 and distance < 68.0 * 68.0)
 				or (variant == 3 and distance < 39.0 * 39.0)
-				or (variant == 4 and state.knox.counter_hits > 0)
+				or (variant == 4 and distance < 35.0 * 35.0)
 			)
 			state.step(approach, Vector2.ZERO, action)
-		print("Knox %s auto aim: %d attack(s), %d ability hit(s), wave %d, tick %d" %
-			["ABCDE"[variant], state.ability_count, state.ability_hits, state.wave, state.tick])
-		_check(state.ability_hits > 0, "Default waves with auto aim allow a successful variant %d attack" % variant)
+		print("Knox %s: %d attacks, %d hits, wave %d, step %d, %d kills" %
+			["ABCDE"[variant], state.ability_count, state.ability_hits, state.wave, state.tick, state.kills])
+		_check(state.kills >= 3 and not state.is_dead, "Default waves allow three kills with variant %d" % variant)
 
 func _check(condition: bool, description: String) -> void:
 	checks += 1

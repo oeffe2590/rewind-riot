@@ -1,9 +1,8 @@
 extends RefCounted
 
-const SPEED_FACTOR: float = 0.80
-const RAM_CHARGE: float = 0.45
-const DOMINO_CHARGE: float = 0.35
-const ACTION_CHARGE: float = 0.30
+const SPEED_FACTOR: float = 0.90
+const RAM_CHARGE: float = 0.32
+const DOMINO_CHARGE: float = 0.29
 
 var velocity: Vector2
 var charge: float
@@ -11,6 +10,7 @@ var counter_hits: int
 var dash_ticks: int
 var dash_start_tick: int
 var dash_direction: Vector2
+var attack_force: int
 var recovery_ticks: int
 
 func reset() -> void:
@@ -18,6 +18,8 @@ func reset() -> void:
 	charge = 0.0
 	counter_hits = 0
 	dash_ticks = 0
+	dash_start_tick = -1
+	attack_force = 0
 	dash_direction = Vector2.ZERO
 	recovery_ticks = 0
 
@@ -32,7 +34,7 @@ func move(input: Vector2, speed: float, delta: float) -> Vector2:
 
 func charge_travel(distance: float, speed: float, delta: float) -> void:
 	var ratio: float = minf(1.0, distance / (speed * delta))
-	charge = clampf(charge + (ratio * 0.85 if ratio >= 0.35 else -0.22) * delta, 0.0, 1.0)
+	charge = clampf(charge + (ratio * 1.20 if ratio >= 0.29 else -0.22) * delta, 0.0, 1.0)
 
 func can_ram(threshold: float, travel: Vector2, full_step: float) -> bool:
 	return charge >= threshold and recovery_ticks == 0 and travel.length() >= full_step * 0.49

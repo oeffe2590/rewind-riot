@@ -6,7 +6,7 @@ const NAMES: Array[String] = ["Echo", "Knox", "Jinx"]
 const COLORS: Array[Color] = [Color("#66e5d6"), Color("#ffcf72"), Color("#ed9af8")]
 const LABELS: Array[Array] = [
 	["A · Solo", "B · Originalspur", "C · Neue Ziele", "D · Rückblick", "E · Handaufnahme"],
-	["A · Anlauf", "B · Kanonenkugel", "C · Domino", "D · Vollbremsung", "E · Konter"],
+	["A · Ram", "B · Breakthrough", "C · Domino", "D · Hard Brake", "E · Counter"],
 	["A · Taschendieb", "B · Doppelbeute", "C · Tarnform", "D · Tausch", "E · Gruppenraub"]
 ]
 const HINTS: Array[Array] = [
@@ -18,11 +18,11 @@ const HINTS: Array[Array] = [
 		"Leertaste / X startet und beendet die Aufnahme."
 	],
 	[
-		"Anlaufen und Gegner bei 45 % Ladung automatisch rammen.",
-		"Ab 30 %: Leertaste / X bricht in Ziel- oder Laufrichtung durch.",
-		"Ab 35 %: Gegner rammen und in weitere Gegner schleudern.",
-		"Ab 30 %: Leertaste / X bremst und löst eine Schockwelle aus.",
-		"Treffer speichern. Leertaste / X kontert im Nahbereich."
+		"Anlaufen und ab 32 % Ladung durch die Gegner rammen.",
+		"Leertaste / X bricht durch die Gruppe. Anlauf erhöht die Wucht.",
+		"Ab 29 %: Gegner in andere Gegner oder gegen Wände rammen.",
+		"Leertaste / X bremst. Mehr Anlauf ergibt eine größere Schockwelle.",
+		"Leertaste / X kontert. Anlauf und eingesteckte Treffer geben mehr Wucht."
 	],
 	[
 		"Knapp vorbeilaufen und die Beute mit Leertaste / X einsetzen.",

@@ -39,15 +39,15 @@ Ein Variantenwechsel löscht den Echo-Verlauf und bestehende türkisfarbene Sch�
 
 ### Knox
 
-Knox beschleunigt und bremst träge. Er erreicht 80 % des eingestellten Lauftempos und hat zwei LP zusätzlich. Schau im HUD auf die Ladung. Autoziel lässt Gegner in deiner Laufrichtung in Reichweite der Spezialangriffe kommen. Erfolgreiche Angriffe geben kurz Schutz. Weiße Treffer, goldene Ringe und weggeschleuderte Gegner zeigen die Wirkung.
+Knox beschleunigt und bremst träge. Er erreicht 90 % des eingestellten Lauftempos und hat zwei LP zusätzlich. Tatsächlich zurückgelegte Strecke lädt die Angriffe auf. Knox kämpft in allen Varianten schussfrei. Erfolgreiche Angriffe geben kurz Schutz. Weiße Treffer, goldene Ringe und weggeschleuderte Gegner zeigen die Wirkung.
 
 | Variante | Verhalten |
 | --- | --- |
-| A · Anlauf | Mit mindestens 45 % Ladung und ausreichend Tempo einen Gegner frontal rammen. |
-| B · Kanonenkugel | Ab 30 % Ladung mit Leertaste/X durch Gegner stoßen. Manuelles Ziel hat Vorrang, dann folgen Bewegung und Blickrichtung. |
-| C · Domino | Ab 35 % Ladung einen Gegner im Lauf in einen weiteren Gegner schleudern. |
-| D · Vollbremsung | Ab 30 % Ladung mit Leertaste/X stehen bleiben und eine Schockwelle auslösen. Mehr Ladung erhöht Reichweite und Schaden. |
-| E · Konter | Bis zu drei erlittene Treffer speichern. Leertaste/X löst einen Nahbereichskonter aus. |
+| A · Ram | Ab 32 % Ladung mit Tempo frontal in Gegner laufen. Mit genug Anlauf trifft ein Lauf mehrere Gegner. |
+| B · Breakthrough | Leertaste/X stößt durch die Gruppe. Mehr Ladung erhöht Länge und Schaden. Manuelles Ziel hat Vorrang, dann folgen Bewegung und Blickrichtung. |
+| C · Domino | Ab 29 % Ladung im Lauf Gegner in weitere Gegner oder gegen eine Wand schleudern. |
+| D · Hard Brake | Leertaste/X bremst sofort und löst eine Schockwelle aus. Mehr Anlauf erhöht Reichweite und Schaden. |
+| E · Counter | Leertaste/X löst einen Nahbereichskonter aus. Anlauf und bis zu drei erlittene Treffer verstärken ihn. |
 
 ### Jinx
 

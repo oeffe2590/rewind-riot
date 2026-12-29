@@ -106,7 +106,7 @@ func _test_live_ability(is_jinx: bool) -> void:
 				distance = travel.length_squared()
 				offset = travel
 		_steer(offset.normalized())
-		var ready: bool = is_jinx or arena.state.knox.charge >= State.Knox.ACTION_CHARGE
+		var ready: bool = is_jinx or arena.state.knox.charge >= 0.3
 		var range_px: float = 49.0 if is_jinx else 38.0
 		if ready and distance < range_px * range_px:
 			_press(KEY_SPACE)
