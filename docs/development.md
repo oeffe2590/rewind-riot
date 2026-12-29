@@ -18,6 +18,54 @@ Clothesline verankert die aktuelle Kugelposition und begrenzt Roxys Laufweg rela
 
 Das räumliche Raster aus 32-Pixel-Zellen begrenzt die Gegnerkandidaten bei schnellen Angriffen und Projektilen. Eine Hüllbox verwirft weitere Projektilkandidaten vor der exakten Prüfung. Die Darstellung bündelt Projektile pro Farbe und Form.
 
+## Abnahme v0.6.1
+
+Spielstand `b15eda5` auf `v0.6.x`, geprüft mit Godot 4.8 Standard. Die [Kampfbalance](combat-design.md#kampfbalance-im-directors-cut) beschreibt Echos Trefferbruchteile und Knox’ Schwung. Knox erhält durch Hard Cut oder Reckless Cut bis Rang drei je einen wirksamen LP Aufprallschaden. Danach werden beide Angebote für Knox ausgefiltert. Roxys Kettenmechanik und die Varianten des Labors bleiben wie in v0.6.
+
+### Videothek und Ausrüstung
+
+Auslagen, Stufen und Rerolls nutzen einen eigenen Spieler-Seed. Filmkarten bleiben im eigenen Auswahlfluss, einschließlich Beyond Gravity. Die Grundgewichte für Stufen I bis IV sind beim ersten CUT 70/23/6/1 % und beim neunten CUT 38/31/25/6 %. Sie gelten für Stunt Vest, Running Shoes, Stunt Double und First Aid. Bei erreichter Ausweichgrenze verschwinden weitere Ausweichkarten aus dem Vorrat. Kurz vor dem Deckel steht der tatsächlich nutzbare Wert auf der Karte. First Aid erscheint bei voller Gesundheit nicht in einer neuen Auslage. Second Wind fehlt im letzten CUT, wenn keine weitere CUT-Heilung mehr folgt.
+
+Unter 160 untersuchten Seeds enthielten 50 erste Auslagen kein Spezialitem. Beyond Gravity lag in 45 ersten Filmangeboten. Stufe IV erschien im ersten CUT zweimal unter 141 Karten mit Stufen. Im neunten CUT war sie in 13 von 160 Auslagen vertreten. Nach einem Ausweichen beginnt eine 28-Schritte-Sperre für reguläre Treffer. Während Treffer- oder Schildschutz wird kein weiterer Wurf verbraucht. Eigene Gefahren nutzen ihre bestehenden Kontaktregeln.
+
+### Spieltests
+
+1.530 gezielte Prüfungen in zehn Headless-Suiten bestanden. Die Playthrough-Suite prüfte zusätzlich je drei vollständige Runs mit und ohne Käufe. Für die Kaufreferenzen prüft sie die nötigen Teile und die tatsächlich ausgelöste Kombination. Die Entscheidungen werden pro Schritt gesteuert und nutzen reguläre Preise, Gegner, Filmangebote, Schaden und Erholung.
+
+| Figur | Seed | Kombination im vollständigen Kauf-Run | LP am Ziel |
+| --- | ---: | --- | ---: |
+| Echo | 2590 | 3 Déjà-Vu-Nachbilder beim Zeitbruch mit Butterfly Effect zerstört, 27 detonierte Kopien insgesamt | 16 |
+| Knox | 17 | 10 Lawinen mit Critical Mass, davon 3 Teilungen mit dem Sog von Beyond Gravity | 9 |
+| Roxy | 310 | 74 Gegner aus Spiderweb als Puppen rekrutiert, 239 Treffer durch Puppen | 25 |
+
+Roxy erreichte mit Seed 7205 auch ohne Käufe das Ende. Mit Seed 2590 scheiterte die einfache Kaufroute in Welle 4. Weitere Niederlagen und Siege stehen in `build/roxy-v0.6.1-*-shop.log` und `build/knox-v0.6.1-*-shop.log`. Kauf- und Filmfolgen der Referenzen stehen in `build/director-playthrough-test-v0.6.1.log`.
+
+### Vergleich der Nutzerseeds
+
+Für beide Builds lief dieselbe Bewegungs-, Film- und Kaufstrategie aus `f78660d:tests/director-playthrough-test.gd`. Sie trifft Entscheidungen anhand der jeweils vorhandenen Auslagen und der aktuellen Position. Durch den Shop-Umbau fallen die Film- und Kaufreihen anders aus. Die Aufnahmen der Nutzer-Runs enthalten keine Eingabefolge. Die Tabelle vergleicht deshalb Testläufe mit derselben Strategie auf den Nutzerseeds.
+
+| Figur und Seed | v0.6 | v0.6.1 | Headless-p95 Welle 10 |
+| --- | --- | --- | ---: |
+| Echo 374455671 | 10/10, 647 Kills, 20 LP | 10/10, 676 Kills, 13 LP | 0,439 → 0,700 ms |
+| Knox 177245612 | 10/10, 583 Kills, 18 LP | 10/10, 546 Kills, 8 LP | 0,590 → 0,473 ms |
+
+Echo bestritt die erste Szene in beiden Fällen auf Strobe City und erreichte dort identisch 21 Kills und 10 LP. Knox startete nach dem Shop-Umbau auf Strobe City anstelle von Beyond Gravity. In der zusätzlichen Zwischenmessung vor dem Shop-Umbau auf demselben Beyond-Gravity-Auftakt und mit derselben Route kam Knox mit 11 Kills und 11 LP durch die erste Welle, gegenüber 13 Kills und 12 LP in v0.6. Die Trefferaufzeichnung der ersten Balancefassung zeigte wiederholten regulären Gegnerkontakt. Das Anlauffenster und der Rückstoß beim Kontaktschaden beheben die enge frühe Trefferfolge. Später erreichte der final geprüfte Nutzerseed mit der neuen Kaufstrategie 10/10 bei 17 LP, ohne Critical Mass zu kaufen.
+
+Echo hatte im finalen Vergleich weniger LP am Ziel, erledigte aber mehr Gegner. Der grafische Run erreichte ebenfalls Welle 10 mit starker Heilung durch Level-Up-Picks und mehreren gleichzeitig aktiven Filmketten. Schwächere Einzelschüsse verhindern daher weiterhin keine starken Gesamtbuilds. Rohdaten liegen in `build/v0.6-original/*-user-seed.log`, `build/*-balance-user-seed.log` und `build/*-v0.6.1-same-policy.log`.
+
+### Grafik, Last und Pakete
+
+Director’s Cut und Labor bestanden die grafischen X11-Tests. Die neuen Aufnahmen unter `build/screenshots-v0.6.1/` zeigen gestufte Auslagen, eine echte Stunt-Double-Ausrüstung und die Werteansicht in der Pause von Welle 10. Das letzte gerenderte 360-Schritte-Fenster lag bei 3,780 ms p95 und maximal 23 Gegnern und 59 Projektilen, gegenüber 3,498 ms und 16/40 in v0.6. Die getrennte Labor-Referenzlast mit Seed 2590 hatte je 180 Schritte Vorlauf und 360 Messschritte. Angaben in Millisekunden p95 pro Schritt oder Bild.
+
+| Gegner / Projektile | Echo B headless / X11 | Knox F headless / X11 | Roxy F headless / X11 |
+| --- | ---: | ---: | ---: |
+| 50 / 100 | 0,581 → 0,586 / 2,898 → 3,271 | 0,549 → 0,496 / 3,326 → 3,753 | 0,578 → 0,512 / 3,341 → 3,344 |
+| 150 / 500 | 2,134 → 2,142 / 7,353 → 6,630 | 2,181 → 2,021 / 7,418 → 7,717 | 2,372 → 2,670 / 7,182 → 7,357 |
+
+Die exportierten x86_64-Pakete liefen je 120 Frames, Linux headless und unter X11, Windows mit Fenster unter Wine 10.0. Wine meldete wie in v0.6 die WinRT- und SDR-Einschränkungen. Natives Windows und ein physisches Gamepad wurden nicht geprüft.
+
+Die Dateien `build/linux/rewind-riot.x86_64` und `build/windows/Rewind Riot.exe` stimmen mit `build/sha256sums-v0.6.1.txt` und `build/sha256sums.txt` überein. Aus dem Checkout prüft `(cd build && sha256sum -c sha256sums-v0.6.1.txt)` beide Dateien. Die v0.6-Kandidaten liegen in `build/v0.6-original/`. Die ursprünglichen v0.6-Logs wurden erhalten.
+
 ## Abnahme v0.6
 
 Spielstand `525c007` auf `v0.6.x`, geprüft mit Godot 4.8 Standard. Der Director’s Cut umfasst zehn Szenen à 1.800 Schritte und neun CUTs. Die Videothek reserviert in der normalen Auslage einen Platz für ein noch verfügbares Spezialitem. Zwölf Filme erlauben bis einschließlich Welle 10 drei neue Angebote. Die drei Elitefenster liegen in den Wellen 2–3, 5–6 und 8–10. Aufstellung und Angriff werden angezeigt.
@@ -53,7 +101,7 @@ Als neue Spiellast lag Welle 10 mit Käufen headless bei 0,366 ms für Echo, 0,7
 
 Die eingebetteten x86_64-Exporte aus den vorhandenen Godot-4.8-Vorlagen liefen je 120 Frames. Linux startete headless und unter X11. Windows startete mit Fenster über Wine 10.0 und meldete wie v0.5 die fehlende WinRT-Funktion `CreateDispatcherQueueController` sowie den nicht abfragbaren SDR-Weißwert. Alle drei Starts endeten regulär. Natives Windows und ein physisches Gamepad wurden nicht geprüft.
 
-Die geprüften Dateien befinden sich in `build/linux/rewind-riot.x86_64` und `build/windows/Rewind Riot.exe`. Beide stimmen mit den identischen Listen `build/sha256sums-v0.6.txt` und `build/sha256sums.txt` überein. Aus dem Checkout prüft `(cd build && sha256sum -c sha256sums-v0.6.txt)` beide Dateien. Die v0.5-Kandidaten liegen mit eigener Prüfsummenliste in `build/v0.5/`.
+Die seinerzeit geprüften Dateien liegen ab v0.6.1 archiviert in `build/v0.6-original/`. Die Liste `build/sha256sums-v0.6.txt` verweist auf diese archivierten Dateien. Aus dem Checkout prüft `(cd build && sha256sum -c sha256sums-v0.6.txt)` beide Dateien. Die v0.5-Kandidaten liegen mit eigener Prüfsummenliste in `build/v0.5/`.
 
 ## Abnahme v0.5
 
