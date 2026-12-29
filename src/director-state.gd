@@ -7,13 +7,14 @@ const Films = preload("res://src/film-effects.gd")
 const Props = preload("res://src/director-props.gd")
 const Enemies = preload("res://src/director-enemies.gd")
 const Elite = preload("res://src/elite-encounter.gd")
-const SPAWN_INTERVALS: Array[int] = [86, 74, 63, 53, 43, 38, 34, 30, 27, 24]
+const Profile = preload("res://src/arena-profile.gd")
 const WAVE_SPEED_BONUS: Array[float] = [0.0, 3.0, 6.0, 9.0, 13.0, 15.0, 17.0, 19.0, 21.0, 23.0]
 const WAVE_HEALTH_BONUS: Array[int] = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3]
 const OPENING_XP: int = 5
 const DAMAGE_UNITS_PER_HP: int = 10000
 const DEFAULTS = preload("res://src/default-settings.tres")
 
+var profile: Profile.Kind = Profile.Kind.CLASSIC
 var run := Run.new()
 var risk := Risk.new()
 var props := Props.new()
@@ -28,7 +29,9 @@ var dodge_rng := RandomNumberGenerator.new()
 var dodge_count: int
 var dodge_flash_until: int
 
-func prepare(kind: Fighter.Kind, run_seed: int) -> void:
+func prepare(kind: Fighter.Kind, run_seed: int, arena_profile: Profile.Kind = Profile.Kind.CLASSIC) -> void:
+	profile = arena_profile
+	_set_field(Profile.field(profile))
 	var rules: Settings = DEFAULTS.duplicate()
 	rules.seed_value = run_seed
 	rules.max_health = 12 if kind == Fighter.Kind.ROXY else 10
@@ -67,7 +70,7 @@ func begin_scene(index: int) -> bool:
 	projectiles.clear()
 	crystals.clear()
 	_clear_grid()
-	player_position = FIELD.get_center()
+	player_position = field.get_center()
 	_reset_ability()
 	_start_wave(run.wave)
 	risk.bowling_alley = run.rank(&"bowling_alley") > 0
@@ -148,17 +151,17 @@ func _update_wave() -> void:
 	if spawns_enabled:
 		elite.update(self, run.wave_tick)
 	if spawns_enabled and wave >= 4:
-		if run.wave_tick == enemy_roles.next_pack - 52 and enemies.size() < 24:
+		if run.wave_tick == enemy_roles.next_pack - 52 and enemies.size() < Profile.PACK_LIMITS[profile]:
 			_warn_pack()
 		if run.wave_tick >= enemy_roles.next_pack:
-			enemy_roles.next_pack += 580
+			enemy_roles.next_pack += Profile.PACK_INTERVALS[profile]
 			if not enemy_roles.pack_positions.is_empty():
 				for position: Vector2 in enemy_roles.pack_positions:
 					add_enemy(position, false)
 				enemy_roles.pack_positions.clear()
-	if not spawns_enabled or tick < next_spawn_tick or enemies.size() >= 38:
+	if not spawns_enabled or tick < next_spawn_tick or enemies.size() >= Profile.SPAWN_LIMITS[profile]:
 		return
-	var inset: Rect2 = FIELD.grow(-8.0)
+	var inset: Rect2 = field.grow(-8.0)
 	var side: int = rng.randi_range(0, 3)
 	var fraction: float = rng.randf()
 	var spawn: Vector2
@@ -168,7 +171,7 @@ func _update_wave() -> void:
 		2: spawn = Vector2(lerpf(inset.position.x, inset.end.x, fraction), inset.end.y)
 		_: spawn = Vector2(inset.position.x, lerpf(inset.position.y, inset.end.y, fraction))
 	if spawn.distance_to(player_position) < 70.0:
-		spawn = FIELD.get_center() * 2.0 - spawn
+		spawn = field.get_center() * 2.0 - spawn
 	var roll: float = rng.randf()
 	var pattern: EnemyPattern = enemy_roles.select_pattern(wave, run.wave_tick, roll)
 	var ranged: bool = pattern == EnemyPattern.STANDARD and wave > 1 and roll < minf(0.21, 0.12 + wave * 0.04)
@@ -181,16 +184,25 @@ func _update_wave() -> void:
 	elif wave >= 2 and roll >= (0.73 if wave < 5 else 0.59):
 		enemy.pattern = EnemyPattern.CHARGER
 		enemy.health += 1
-	next_spawn_tick = tick + SPAWN_INTERVALS[wave - 1]
+	next_spawn_tick = tick + Profile.spawn_interval(profile, wave)
 
 func _warn_pack() -> void:
-	var bounds: Rect2 = FIELD.grow(-10.0)
-	var along: Vector2 = (FIELD.get_center() - player_position).normalized()
-	if player_position.distance_squared_to(FIELD.get_center()) < 112.0 * 112.0:
-		along = Vector2.LEFT if player_position.x > FIELD.get_center().x else Vector2.RIGHT
-	var center: Vector2 = (player_position + along * 126.0).clamp(bounds.position, bounds.end)
+	var bounds: Rect2 = field.grow(-10.0)
+	var along: Vector2 = (field.get_center() - player_position).normalized()
+	if player_position.distance_squared_to(field.get_center()) < 112.0 * 112.0:
+		along = Vector2.LEFT if player_position.x > field.get_center().x else Vector2.RIGHT
+		if profile != Profile.Kind.CLASSIC:
+			var turn: int = roundi(enemy_roles.next_pack / float(Profile.PACK_INTERVALS[profile]))
+			along = along.rotated(turn * PI * 0.5).snapped(Vector2.ONE)
+	var half_width: int = Profile.PACK_HALF_WIDTHS[profile]
+	var center: Vector2 = player_position + along * 126.0
+	if profile != Profile.Kind.CLASSIC:
+		var margin: Vector2 = along.abs() * 28.0 + along.orthogonal().abs() * half_width * 12.0
+		center = center.clamp(bounds.position + margin, bounds.end - margin)
+	else:
+		center = center.clamp(bounds.position, bounds.end)
 	var flank: Vector2 = along.orthogonal()
-	for slot: int in range(-2, 3):
+	for slot: int in range(-half_width, half_width + 1):
 		for depth: int in range(3 if wave >= 7 else 2):
 			var position: Vector2 = center + flank * slot * 12.0 + along * depth * 14.0
 			enemy_roles.pack_positions.append(position.clamp(bounds.position, bounds.end))
@@ -339,8 +351,8 @@ func _release_captives(captives: Array[Enemy]) -> void:
 		if enemy.pattern == EnemyPattern.ELITE and enemy.health > 0:
 			enemy.capture_protected_until = tick + 72
 			var direction: Vector2 = (enemy.position - player_position).normalized()
-			if direction == Vector2.ZERO or not FIELD.grow(-14.0).has_point(enemy.position + direction * 34.0):
-				direction = (FIELD.get_center() - enemy.position).normalized()
+			if direction == Vector2.ZERO or not field.grow(-14.0).has_point(enemy.position + direction * 34.0):
+				direction = (field.get_center() - enemy.position).normalized()
 			enemy.knockback = direction * 240.0
 			elite.capture(self)
 	super._release_captives(captives)

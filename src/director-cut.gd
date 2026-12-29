@@ -3,6 +3,7 @@ extends Node2D
 const State = preload("res://src/director-state.gd")
 const Run = State.Run
 const Fighter = State.Fighter
+const Profile = State.Profile
 const Controls = preload("res://src/arena-input.gd")
 const View = preload("res://src/director-view.gd")
 const Menu = preload("res://src/director-menu.gd")
@@ -36,8 +37,8 @@ func _physics_process(_delta: float) -> void:
 	var held: bool = Input.is_action_pressed(&"ability")
 	if not held and not ability_pending:
 		requires_release = false
-	var cursor: Vector2 = get_global_mouse_position()
-	state.step(controls.movement(), controls.aim(cursor - state.player_position, State.FIELD.has_point(cursor)),
+	var cursor: Vector2 = view.world_transform().affine_inverse() * view.get_local_mouse_position()
+	state.step(controls.movement(), controls.aim(cursor - state.player_position, state.field.has_point(cursor)),
 		ability_pending, not requires_release and (held or ability_pending))
 	ability_pending = false
 	if state.run.phase != Run.Phase.PLAY:
@@ -90,7 +91,8 @@ func _select(index: int) -> void:
 			var run_seed: int = menu.get_run_seed()
 			if run_seed < 0:
 				return
-			state.prepare(index as Fighter.Kind, run_seed)
+			menu.seed_text = str(run_seed)
+			state.prepare(index as Fighter.Kind, run_seed, menu.selected_profile)
 		Run.Phase.FILM:
 			if state.begin_scene(index):
 				menu.hide()
@@ -106,7 +108,7 @@ func _select(index: int) -> void:
 				_: state.apply_card(state.run.buy(index, state.health < state.max_health))
 		Run.Phase.WON, Run.Phase.LOST:
 			if index == 0:
-				state.prepare(state.fighter, state.run.seed_value)
+				state.prepare(state.fighter, state.run.seed_value, state.profile)
 			else:
 				state.run.phase = Run.Phase.START
 	_show_menu()
@@ -116,6 +118,7 @@ func _show_menu() -> void:
 	menu.show_phase(state)
 
 func _open_lab() -> void:
+	menu.seed_text = menu.seed_field.text
 	menu.hide()
 	view.hide()
 	lab = LAB_SCENE.instantiate()

@@ -18,6 +18,67 @@ Clothesline verankert die aktuelle Kugelposition und begrenzt Roxys Laufweg rela
 
 Das räumliche Raster aus 32-Pixel-Zellen begrenzt die Gegnerkandidaten bei schnellen Angriffen und Projektilen. Eine Hüllbox verwirft weitere Projektilkandidaten vor der exakten Prüfung. Die Darstellung bündelt Projektile pro Farbe und Form.
 
+### Kartenprofile im Director’s Cut
+
+`ArenaProfile` legt Feldgröße, Nachschublimit sowie Abstände und Breite angekündigter Gruppen fest. `DirectorState.prepare()` übernimmt das Profil für den gesamten Run. `ArenaState` führt die Feldgrenzen und leitet daraus die Maße des 32-Pixel-Rasters ab. Bewegung, Kollisionen, Projektile, Abpraller und Spezialangriffe arbeiten weiter in Weltkoordinaten. Das Labor verwendet die bestehenden Grenzen von Classic.
+
+Filmgefahren beziehen Randpositionen und Zielbereiche aus dem aktiven Feld. Elite-Eingänge haben weiterhin ihren Abstand zur zugehörigen Ecke. Schauplätze setzen ihre Mittelpunkte relativ zur Feldgröße, ihre Wirkradien bleiben konstant. Das Profil ändert keine Film-, Shop- oder Elite-Seeds. Andere Spielverläufe können die Anzahl der gezogenen Upgrades und Folgeangebote verändern.
+
+`DirectorView` passt das Spielfeld mit einem einheitlichen Maßstab in das feste Kampffenster. Der HUD-Aufbau läuft in logischen Bildschirmkoordinaten. Die Eingabe wendet die inverse Projektion auf die Mausposition an und prüft das Ergebnis gegen dasselbe Feld wie die Simulation.
+
+## Abnahme v0.7
+
+### Nachschub und Feldgröße
+
+Die isolierte Spawnprobe lässt den regulären Nachschub und die angekündigten Gruppen für je 1.800 Schritte laufen. Sie leert den Gegnerbestand nach jedem Schritt, damit das Limit die Messung der Spawnrate nicht verdeckt. Das Limit wird zusätzlich mit belegtem Feld geprüft. Eliten und Filmgegner sind aus den folgenden Zahlen herausgerechnet.
+
+| Arena | Feld | Einzelnachschublimit | Auftritte W1 | Auftritte W10 | Fläche je Auftritt W10 (Welteinheiten²) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Classic | 608 × 258 | 38 | 21 | 120 | 1.307 |
+| Wide | 704 × 352 | 50 | 23 | 153 | 1.620 |
+| Grand | 864 × 432 | 64 | 24 | 187 | 1.996 |
+
+In der letzten Welle liegen zwischen den angekündigten Gruppen 580, 530 beziehungsweise 475 Schritte. Eine späte Gruppe umfasst 15, 21 beziehungsweise 27 Plätze. Die Probe belegt mehr Nachschub absolut und mehr Fläche je Auftritt. Die Zahl der gleichzeitig aktiven Gegner hängt vom Spielverlauf ab.
+
+### Reguläre Läufe
+
+Alle 1.618 gezielten Headless-Prüfungen, die sechs bisherigen vollständigen Playthroughs und die folgende Vergleichsmatrix wurden mit Godot 4.8 Standard ausgeführt. Die Route steuert Bewegung, Fähigkeiten, Filmwahl, Level-Ups und Käufe über die normalen Zustandsübergänge. Auf größeren Karten liegen die Wegpunkte anteilig an denselben Stellen. Preise, Schaden und Heilung folgen in jedem Lauf den Spielregeln. Niederlagen sind gültige Ergebnisse der Vergleichsmatrix.
+
+| Figur / Seed | Arena | Ergebnis | LP | Kills | p95 W10 (ms) | Max. Gegner / Projektile W10 |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Echo 2590 | Classic | Sieg, W10 | 16 | 658 | 0,753 | 33 / 32 |
+| Echo 2590 | Wide | Sieg, W10 | 15 | 818 | 0,937 | 39 / 40 |
+| Echo 2590 | Grand | Sieg, W10 | 17 | 961 | 1,033 | 48 / 65 |
+| Knox 17 | Classic | Sieg, W10 | 9 | 478 | 0,407 | 37 / 25 |
+| Knox 17 | Wide | Sieg, W10 | 20 | 695 | 0,591 | 50 / 38 |
+| Knox 17 | Grand | Niederlage, W6 | 0 | 169 | – | – |
+| Roxy 310 | Classic | Sieg, W10 | 25 | 641 | 0,641 | 30 / 12 |
+| Roxy 310 | Wide | Sieg, W10 | 25 | 761 | 1,028 | 38 / 31 |
+| Roxy 310 | Grand | Sieg, W10 | 27 | 882 | 1,382 | 50 / 45 |
+
+Classic reproduzierte in allen drei Kaufreferenzen aus v0.6.1 die Kills, EP, LP, Filmfolge, Einkäufe und aktivierten Kombinationen. Die archivierten Classic-Referenzen lagen in W10 bei 0,791 ms für Echo, 0,399 ms für Knox und 0,630 ms für Roxy. Jedes erfolgreiche Headless-Ergebnis umfasst 1.800 Messschritte in W10. Die Rohdaten der Vergleichsmatrix stehen in `build/director-v0.7-profile-*.log`, die v0.6.1-Referenz in `build/director-playthrough-test-v0.6.1.log`.
+
+Die Profilnummern 0, 1 und 2 stehen im Vergleichslauf für Classic, Wide und Grand. Die erste Zahl wählt Echo (0), Knox (1) oder Roxy (2).
+
+```bash
+./run-local --headless --script res://tests/director-playthrough-test.gd -- 0 shop 2590 2
+```
+
+### X11 und Bildzeit
+
+Der grafische Profilvergleich lief im 1.280 × 720 großen X11-Fenster. Er prüfte tatsächliche Button-Rechtecke, Markierung der aktiven Karte, Mausziel am gegenüberliegenden Rand, Kartenauswahl mit Pfeiltasten und Enter sowie mit simuliertem Steuerkreuz und A. Die Tests wechselten mit dem letzten Seed zurück in die Besetzung und starteten denselben Grand-Run erneut. Der Variantenlabor-Lauf bestand separat. Die drei Vergleichsbilder zeigen Echo mit Seed 2590 und Action Overload in Welle 1 nach 518 Schritten mit aktiven Gegnern.
+
+Für die Bildzeitmessung lief Echo mit demselben Seed auf jeder Karte über alle zehn Wellen. Diese X11-Route nutzte reguläre Eingabeereignisse und kaufte Ausrüstung nach der ersten passenden Auslage. Sie unterscheidet sich deshalb von der Headless-Kaufstrategie der vorigen Tabelle. Die Bildzeit umfasst einen Simulationsschritt bis zum Ende des Bildaufbaus mit deaktiviertem VSync. Der p95 und die Spitzenbestände beziehen sich auf die letzten 360 Schritte der zehnten Welle.
+
+| Arena | Ergebnis | LP | Kills | p95 Bildzeit (ms) | Max. Gegner / Projektile |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Classic (v0.6.1-Referenz) | Sieg, W10 | – | – | 3,780 | 23 / 59 |
+| Classic | Sieg, W10 | 10 | 719 | 3,879 | 23 / 59 |
+| Wide | Sieg, W10 | 11 | 877 | 4,644 | 32 / 70 |
+| Grand | Sieg, W10 | 10 | 937 | 5,341 | 43 / 49 |
+
+Auswahl, Vergleichsszenen, Pause und Ergebnisse liegen in `build/screenshots-v0.7/`. Rohdaten stehen in `build/director-visual-*-v0.7.log`.
+
 ## Abnahme v0.6.1
 
 Spielstand `b15eda5` auf `v0.6.x`, geprüft mit Godot 4.8 Standard. Die [Kampfbalance](combat-design.md#kampfbalance-im-directors-cut) beschreibt Echos Trefferbruchteile und Knox’ Schwung. Knox erhält durch Hard Cut oder Reckless Cut bis Rang drei je einen wirksamen LP Aufprallschaden. Danach werden beide Angebote für Knox ausgefiltert. Roxys Kettenmechanik und die Varianten des Labors bleiben wie in v0.6.

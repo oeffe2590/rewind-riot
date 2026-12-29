@@ -21,6 +21,8 @@ var menu_visible: bool
 func _draw() -> void:
 	if state == null:
 		return
+	var camera: Transform2D = world_transform()
+	draw_set_transform_matrix(camera)
 	_draw_field()
 
 	for crystal: Vector2 in state.crystals:
@@ -76,6 +78,7 @@ func _draw() -> void:
 		draw_circle(state.player_position, 8, player_color)
 		draw_line(state.player_position, state.player_position + state.player_facing * 12, player_color, 2)
 	_draw_combat_overlays()
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 	_draw_hud()
 	if state.is_dead and not menu_visible:
 		draw_rect(Rect2(16, 52, 608, 258), Color(0.02, 0.04, 0.06, 0.72))
@@ -85,13 +88,16 @@ func _draw() -> void:
 		_center("Welle %d  ·  %d Gegner erledigt  ·  %d EP" % [state.wave, state.kills, state.experience], 184, 12, INK)
 		_center("R / Start  ·  Sofort neu beginnen", 211, 13, GREEN)
 
+func world_transform() -> Transform2D:
+	return Transform2D.IDENTITY
+
 func _draw_field() -> void:
-	var field: Rect2 = State.FIELD
+	var field: Rect2 = state.field
 	draw_rect(field, Color("#0d1923"))
-	for x: int in range(32, 624, 24):
-		draw_line(Vector2(x, 53), Vector2(x, 309), Color("#152632"))
-	for y: int in range(68, 308, 24):
-		draw_line(Vector2(17, y), Vector2(623, y), Color("#152632"))
+	for x: int in range(int(field.position.x) + 16, int(field.end.x), 24):
+		draw_line(Vector2(x, field.position.y + 1), Vector2(x, field.end.y - 1), Color("#152632"))
+	for y: int in range(int(field.position.y) + 16, int(field.end.y), 24):
+		draw_line(Vector2(field.position.x + 1, y), Vector2(field.end.x - 1, y), Color("#152632"))
 	draw_rect(field, Color("#36515f"), false)
 	for corner: Vector2 in [field.position, Vector2(field.end.x, field.position.y), field.end, Vector2(field.position.x, field.end.y)]:
 		var inward: Vector2 = (field.get_center() - corner).sign()

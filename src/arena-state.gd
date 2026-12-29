@@ -8,8 +8,6 @@ const Roxy = preload("res://src/roxy.gd")
 const FIELD := Rect2(16, 52, 608, 258)
 const STEP_SECONDS: float = 1.0 / 60.0
 const GRID_SIZE: int = 32
-const GRID_COLUMNS: int = 20
-const GRID_ROWS: int = 11
 const ENEMY_RADIUS: float = 7.0
 const MAX_FLYING_ENEMIES: int = 4
 const KNOX_SHIELD_TICKS: int = 26
@@ -67,6 +65,9 @@ var rng := RandomNumberGenerator.new()
 var enemies: Array[Enemy] = []
 var projectiles: Array[Projectile] = []
 var crystals := PackedVector2Array()
+var field: Rect2 = FIELD
+var grid_columns: int
+var grid_rows: int
 var grid: Array[Array] = []
 var occupied_cells: PackedInt32Array
 var player_position: Vector2
@@ -85,7 +86,19 @@ var is_dead: bool
 var spawns_enabled: bool = true
 
 func _init() -> void:
-	for index: int in range(GRID_COLUMNS * GRID_ROWS):
+	_resize_grid()
+
+func _set_field(bounds: Rect2) -> void:
+	if field != bounds:
+		field = bounds
+		_resize_grid()
+
+func _resize_grid() -> void:
+	grid_columns = ceili(field.end.x / GRID_SIZE)
+	grid_rows = ceili(field.end.y / GRID_SIZE)
+	occupied_cells.clear()
+	grid.clear()
+	for index: int in range(grid_columns * grid_rows):
 		grid.append([])
 
 func reset(next_settings: Settings, mode: int, next_fighter: Fighter.Kind = Fighter.Kind.ECHO) -> void:
@@ -100,7 +113,7 @@ func reset(next_settings: Settings, mode: int, next_fighter: Fighter.Kind = Figh
 	projectiles.clear()
 	crystals.clear()
 	_clear_grid()
-	player_position = FIELD.get_center()
+	player_position = field.get_center()
 	_reset_ability()
 	ability_count = 0
 	ability_hits = 0
@@ -141,7 +154,7 @@ func _reset_ability() -> void:
 	tape.reset(variant as Tape.Mode if fighter == Fighter.Kind.ECHO else Tape.Mode.SOLO)
 	knox.reset()
 	if fighter == Fighter.Kind.ROXY:
-		roxy.reset(player_position, variant, FIELD)
+		roxy.reset(player_position, variant, field)
 		for enemy: Enemy in enemies:
 			enemy.next_ball_hit_tick = 0
 			enemy.knockback = Vector2.ZERO
@@ -203,7 +216,7 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false,
 			player_position += knox.move(move, settings.player_speed * Knox.SPEED_FACTOR, STEP_SECONDS, variant == Knox.PILE_UP)
 	else:
 		player_position += move.limit_length() * settings.player_speed * STEP_SECONDS
-	var bounded: Vector2 = player_position.clamp(FIELD.position + Vector2.ONE * 9, FIELD.end - Vector2.ONE * 9)
+	var bounded: Vector2 = player_position.clamp(field.position + Vector2.ONE * 9, field.end - Vector2.ONE * 9)
 	if fighter == Fighter.Kind.ROXY and variant == Roxy.Mode.CLOTHESLINE:
 		if roxy.set_chain_hold(ability_held):
 			ability_count += 1
@@ -267,7 +280,7 @@ func _update_wave() -> void:
 	if not spawns_enabled:
 		return
 	if wave_remaining > 0 and tick >= next_spawn_tick:
-		var inset := FIELD.grow(-8.0)
+		var inset := field.grow(-8.0)
 		var side: int = rng.randi_range(0, 3)
 		var fraction: float = rng.randf()
 		var spawn: Vector2
@@ -319,7 +332,7 @@ func _update_enemies(check_contacts: bool = true) -> void:
 			_move_enemy(enemy, direction, distance_squared, speed)
 		if enemy.health <= 0:
 			continue
-		var bounded: Vector2 = enemy.position.clamp(FIELD.position + Vector2.ONE * 7, FIELD.end - Vector2.ONE * 7)
+		var bounded: Vector2 = enemy.position.clamp(field.position + Vector2.ONE * 7, field.end - Vector2.ONE * 7)
 		enemy.hit_wall = enemy.flight_ticks > 0 and bounded != enemy.position
 		enemy.position = bounded
 		if enemy.is_ranged and enemy.flight_ticks == 0 and tick >= enemy.shot_tick and distance_squared < 200.0 * 200.0:
@@ -329,7 +342,7 @@ func _update_enemies(check_contacts: bool = true) -> void:
 			enemy.hit_ticks -= 1
 		if check_contacts and enemy.position.distance_squared_to(player_position) <= 14.0 * 14.0:
 			_hurt_player(1)
-		var cell: int = int(enemy.position.x / GRID_SIZE) + GRID_COLUMNS * int(enemy.position.y / GRID_SIZE)
+		var cell: int = int(enemy.position.x / GRID_SIZE) + grid_columns * int(enemy.position.y / GRID_SIZE)
 		if grid[cell].is_empty():
 			occupied_cells.append(cell)
 		grid[cell].append(enemy)
@@ -445,7 +458,7 @@ func _update_pile(old_position: Vector2, move: Vector2) -> void:
 		destination = previous + knox.pile_direction * settings.player_speed * Knox.SPEED_FACTOR * speed_ratio * STEP_SECONDS
 		knox.pile_roll_age = mini(knox.pile_roll_age + 1, Knox.PILE_COAST_TICKS)
 
-	var border: Rect2 = FIELD.grow(-radius)
+	var border: Rect2 = field.grow(-radius)
 	knox.pile_position = destination.clamp(border.position, border.end)
 	_gather_pile(previous, knox.pile_position, radius, Vector2.ZERO)
 	_position_pile()
@@ -458,7 +471,7 @@ func _gather_pile(start: Vector2, end: Vector2, radius: float, frontal: Vector2)
 	var last: Vector2i = _grid_cell(start.max(end) + Vector2.ONE * radius)
 	for row: int in range(first.y, last.y + 1):
 		for column: int in range(first.x, last.x + 1):
-			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
+			for enemy: Enemy in grid[row * grid_columns + column]:
 				if pile_enemies.size() >= Knox.MAX_PILE_ENEMIES:
 					return
 				if enemy.health <= 0 or enemy.is_captured:
@@ -469,7 +482,7 @@ func _gather_pile(start: Vector2, end: Vector2, radius: float, frontal: Vector2)
 					_capture(enemy, pile_enemies)
 
 func _position_pile() -> void:
-	var bounds: Rect2 = FIELD.grow(-ENEMY_RADIUS)
+	var bounds: Rect2 = field.grow(-ENEMY_RADIUS)
 	for index: int in range(pile_enemies.size()):
 		var enemy: Enemy = pile_enemies[index]
 		var offset: Vector2 = Vector2.from_angle(index * 2.4) * sqrt(float(index)) * 6.5
@@ -486,7 +499,7 @@ func _impact_pile(radius: float) -> void:
 	var last: Vector2i = _grid_cell(center + Vector2.ONE * impact_radius)
 	for row: int in range(first.y, last.y + 1):
 		for column: int in range(first.x, last.x + 1):
-			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
+			for enemy: Enemy in grid[row * grid_columns + column]:
 				if enemy.position.distance_squared_to(center) <= impact_radius * impact_radius:
 					_knock_enemy(enemy, (enemy.position - center).normalized(), 4)
 	_show_effect(impact_radius + 12.0, center)
@@ -546,7 +559,7 @@ func _show_effect(radius: float, origin: Vector2 = Vector2.INF) -> void:
 func _roxy_attacks(old_position: Vector2, move: Vector2, aim: Vector2, ability_pressed: bool) -> void:
 	if variant == Roxy.Mode.SLINGSHOT and ability_pressed and roxy.action(_ability_direction(move, aim)):
 		ability_count += 1
-	roxy.step(player_position, player_position - old_position, settings.player_speed, STEP_SECONDS, tick, variant, FIELD)
+	roxy.step(player_position, player_position - old_position, settings.player_speed, STEP_SECONDS, tick, variant, field)
 	if variant == Roxy.Mode.CLOTHESLINE:
 		_update_clothesline(old_position)
 	else:
@@ -578,7 +591,7 @@ func _chain_reel_damage(enemy: Enemy) -> int:
 func _position_chain_enemies(pivot: Vector2) -> void:
 	var arm: Vector2 = player_position - pivot
 	var flank: Vector2 = arm.normalized().orthogonal()
-	var bounds: Rect2 = FIELD.grow(-ENEMY_RADIUS)
+	var bounds: Rect2 = field.grow(-ENEMY_RADIUS)
 	for index: int in range(chain_enemies.size()):
 		var fraction: float = (index + 1.0) / (chain_enemies.size() + 1.0)
 		var offset: Vector2 = flank * (-4.0 if index % 2 == 0 else 4.0)
@@ -593,7 +606,7 @@ func _sweep_chain(old_position: Vector2, pivot: Vector2) -> void:
 	var last: Vector2i = _grid_cell(old_position.max(player_position).max(pivot) + margin)
 	for row: int in range(first.y, last.y + 1):
 		for column: int in range(first.x, last.x + 1):
-			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
+			for enemy: Enemy in grid[row * grid_columns + column]:
 				if chain_enemies.size() >= Roxy.MAX_CHAIN_ENEMIES:
 					return
 				if enemy.health <= 0 or enemy.is_captured or tick < enemy.capture_protected_until:
@@ -638,7 +651,7 @@ func _sweep_ball(ball: Roxy.Ball) -> void:
 	var damage: int = _ball_damage(ball)
 	for row: int in range(first_cell.y, last_cell.y + 1):
 		for column: int in range(first_cell.x, last_cell.x + 1):
-			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
+			for enemy: Enemy in grid[row * grid_columns + column]:
 				if enemy.health <= 0 or enemy.is_captured:
 					continue
 				var relative_end: Vector2 = end - enemy.position
@@ -668,8 +681,8 @@ func _ball_damage(ball: Roxy.Ball) -> int:
 	return 2 + floori(ball.swing_speed / 210.0) + floori(roxy.combo / 2.0)
 
 func _grid_cell(position: Vector2) -> Vector2i:
-	return Vector2i(clampi(int(position.x / GRID_SIZE), 0, GRID_COLUMNS - 1),
-		clampi(int(position.y / GRID_SIZE), 0, GRID_ROWS - 1))
+	return Vector2i(clampi(int(position.x / GRID_SIZE), 0, grid_columns - 1),
+		clampi(int(position.y / GRID_SIZE), 0, grid_rows - 1))
 
 func _aim_at_enemy(origin: Vector2) -> Vector2:
 	var closest: float = INF
@@ -706,7 +719,7 @@ func add_projectile(position: Vector2, velocity: Vector2, faction: Faction, dama
 
 func _update_projectiles() -> void:
 	var survivors: int = 0
-	var boundary: Rect2 = FIELD.grow(2.0)
+	var boundary: Rect2 = field.grow(2.0)
 	for projectile: Projectile in projectiles:
 		var origin: Vector2 = projectile.position
 		var end: Vector2 = origin + projectile.velocity * STEP_SECONDS
@@ -752,14 +765,14 @@ func _find_hit(origin: Vector2, end: Vector2, ignored: Enemy = null) -> Enemy:
 	var floor_bound := origin.min(end) - Vector2.ONE * radius
 	var ceiling_bound := origin.max(end) + Vector2.ONE * radius
 	var first_column: int = maxi(0, int(floor_bound.x / GRID_SIZE))
-	var last_column: int = mini(GRID_COLUMNS - 1, int(ceiling_bound.x / GRID_SIZE))
+	var last_column: int = mini(grid_columns - 1, int(ceiling_bound.x / GRID_SIZE))
 	var first_row: int = maxi(0, int(floor_bound.y / GRID_SIZE))
-	var last_row: int = mini(GRID_ROWS - 1, int(ceiling_bound.y / GRID_SIZE))
+	var last_row: int = mini(grid_rows - 1, int(ceiling_bound.y / GRID_SIZE))
 	var result: Enemy
 	var best: float = 2.0
 	for row: int in range(first_row, last_row + 1):
 		for column: int in range(first_column, last_column + 1):
-			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
+			for enemy: Enemy in grid[row * grid_columns + column]:
 				if enemy.health <= 0 or enemy.is_captured or enemy == ignored or enemy.flight_ticks > 0:
 					continue
 				var position: Vector2 = enemy.position

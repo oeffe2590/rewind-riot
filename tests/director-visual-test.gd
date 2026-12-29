@@ -3,12 +3,15 @@ extends SceneTree
 const Director = preload("res://src/director-cut.gd")
 const State = Director.State
 const Run = Director.Run
+const Profile = Director.Profile
 const SCENE = preload("res://director-cut.tscn")
 const ROUTE: Array[Vector2] = [Vector2(535, 185), Vector2(535, 245), Vector2(105, 245),
 	Vector2(105, 115), Vector2(535, 115)]
 
 var game: Director
 var capture_directory: String
+var play_profile: Profile.Kind
+var comparison_only: bool
 var failures: int
 var held: Dictionary[Key, bool] = {}
 var captured_elite: bool
@@ -19,18 +22,28 @@ var final_wave_peak: Vector2i
 
 func _initialize() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
-	if DisplayServer.get_name() == "headless" or arguments.size() != 1:
-		printerr("Usage: graphical Godot --script res://tests/director-visual-test.gd -- OUTPUT_DIR")
+	if DisplayServer.get_name() == "headless" or arguments.size() not in [1, 2]:
+		printerr("Usage: graphical Godot --script res://tests/director-visual-test.gd -- OUTPUT_DIR [PROFILE]")
 		quit(2)
 		return
 	capture_directory = arguments[0]
+	if arguments.size() == 2:
+		comparison_only = arguments[1] == "compare"
+		play_profile = arguments[1].to_int() as Profile.Kind
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	call_deferred("_run")
 
 func _run() -> void:
 	game = SCENE.instantiate()
 	root.add_child(game)
+	await _focus_game()
+	if comparison_only:
+		await _compare_profiles()
+		print("Director graphical profile comparison: %d failures." % failures)
+		quit(1 if failures else 0)
+		return
 	await _capture("01-besetzung.png")
+	await _click(game.menu.buttons[3 + play_profile])
 	_press(KEY_F1)
 	await process_frame
 	_check(game.lab != null, "F1 opens the separate arena from the cast menu")
@@ -46,15 +59,18 @@ func _run() -> void:
 	await _capture("02-filmwahl.png")
 	await _click(game.menu.buttons[_film()])
 	_check(game.state.run.phase == Run.Phase.PLAY, "Mouse confirms a film")
+	await _focus_game()
 	_press(KEY_F3)
 	_press(KEY_F1)
 	_check(game.state.fighter == State.Fighter.Kind.ECHO and game.lab == null, "Variants and lab cannot change the run")
+	game.set_physics_process(false)
 	var position: Vector2 = game.state.player_position
 	_key(KEY_D, true)
 	for frame: int in range(24):
-		await physics_frame
+		game._physics_process(State.STEP_SECONDS)
 	_key(KEY_D, false)
-	_check(game.state.player_position.x > position.x + 30.0, "Real WASD movement reaches the running scene")
+	_check(game.state.player_position.x > position.x + 30.0, "WASD movement reaches the running scene")
+	game.set_physics_process(true)
 	_press(KEY_ESCAPE)
 	var frozen_tick: int = game.state.tick
 	for frame: int in range(6):
@@ -65,13 +81,14 @@ func _run() -> void:
 	game.set_physics_process(false)
 	var bought: bool
 	var late_pause: bool
-	for wave: int in range(1, Run.WAVE_COUNT + 1):
+	while game.state.run.phase == Run.Phase.PLAY:
+		var wave: int = game.state.wave
 		var waypoint: int
 		while game.state.run.phase == Run.Phase.PLAY:
-			var offset: Vector2 = ROUTE[waypoint] - game.state.player_position
+			var offset: Vector2 = _route_point(waypoint) - game.state.player_position
 			if offset.length() < 23.0:
 				waypoint = (waypoint + 1) % ROUTE.size()
-				offset = ROUTE[waypoint] - game.state.player_position
+				offset = _route_point(waypoint) - game.state.player_position
 			_key(KEY_A, offset.x < -15.0)
 			_key(KEY_D, offset.x > 15.0)
 			_key(KEY_W, offset.y < -15.0)
@@ -80,6 +97,14 @@ func _run() -> void:
 			_key(KEY_SPACE, (wave == 1 and frame in range(45, 154)) or (wave > 1 and frame % 390 == 80))
 			var step_start: int = Time.get_ticks_usec()
 			game._physics_process(State.STEP_SECONDS)
+			if game.state.run.wave_tick == frame and game.state.run.phase == Run.Phase.PLAY:
+				if not game.has_focus:
+					await _focus_game()
+					if game.has_focus:
+						continue
+				_check(false, "Graphical step stalled; focus %s · pause %s" % [game.has_focus, game.paused])
+				quit(1)
+				return
 			if wave == Run.WAVE_COUNT and frame == 550:
 				await _capture("10-welle-zehn.png")
 				_press(KEY_ESCAPE)
@@ -112,7 +137,9 @@ func _run() -> void:
 			if wave == 1:
 				await _capture("05-level-schauplaetze.png")
 			await _click(game.menu.buttons[0])
-		_check(game.state.run.phase == Run.Phase.SHOP, "CUT transitions into the shop")
+		_check(game.state.run.phase == Run.Phase.SHOP, "CUT transitions into the shop after W%d" % wave)
+		if game.state.run.phase != Run.Phase.SHOP:
+			break
 		if wave == 1:
 			await _capture("06-videothek.png")
 		if not captured_tiers and game.state.run.offers.any(func(card: Run.Catalog.Card) -> bool: return card.tier > 0):
@@ -143,13 +170,20 @@ func _run() -> void:
 			await _capture("17-werte-ausruestung.png")
 			await _click(game.menu.buttons[0])
 		await _click(game.menu.buttons.back())
+		_check(game.state.run.phase == Run.Phase.FILM, "Next film opens after W%d" % wave)
+		if game.state.run.phase != Run.Phase.FILM:
+			break
 		await _click(game.menu.buttons[_film()])
+		_check(game.state.run.phase == Run.Phase.PLAY, "New film starts W%d" % (wave + 1))
 	_check(captured_tiers and captured_stats, "Shop tier and gear screens were captured")
 	_check(late_pause and not game.paused, "Final wave pauses and resumes with ten active stunts")
+	print("Rendered %s · wave %d · %d LP · %d kills · %s" % [Profile.NAMES[play_profile], game.state.wave,
+		game.state.health, game.state.kills, Run.Phase.keys()[game.state.run.phase]])
 	_check(bought and captured_elite and game.state.run.phase == Run.Phase.WON, "Rendered campaign reaches victory with a real purchase and elite encounter")
 	await _capture("09-abspann.png")
-	await _capture_melee()
-	await _capture_enemy_roles()
+	if play_profile == Profile.Kind.CLASSIC:
+		await _capture_melee()
+		await _capture_enemy_roles()
 	final_wave_frame_ms.sort()
 	if not final_wave_frame_ms.is_empty():
 		var p95: float = final_wave_frame_ms[ceili(final_wave_frame_ms.size() * 0.95) - 1]
@@ -157,6 +191,146 @@ func _run() -> void:
 			[final_wave_frame_ms.size(), final_wave_peak, p95])
 	print("Director graphical acceptance: %d failures." % failures)
 	quit(1 if failures else 0)
+
+func _compare_profiles() -> void:
+	var state: State = game.state
+	_check(game.menu.selected_profile == Profile.Kind.WIDE and game.menu.buttons[4].button_pressed, "Wide is the visible default")
+	_check(root.size == Vector2i(1280, 720), "Comparison uses the unchanged 2× window")
+	await _capture("vergleich-auswahl.png")
+	for index: int in range(Profile.SIZES.size()):
+		var choice: Button = game.menu.buttons[3 + index]
+		_check(choice.get_global_rect() == Rect2(22 + index * 203, 111, 190, 70),
+			"Profile button retains its actual bounds after layout")
+		_check(choice.text.begins_with("✓") == (index == Profile.Kind.WIDE),
+			"Wide alone carries the default selection mark")
+	_press(KEY_UP)
+	await process_frame
+	_check(game.menu.buttons[3].has_focus(), "Keyboard reaches the map row from the cast row")
+	_press(KEY_ENTER)
+	await process_frame
+	_check(game.menu.selected_profile == Profile.Kind.CLASSIC, "Keyboard selects Classic")
+	await _joy(JOY_BUTTON_DPAD_RIGHT)
+	_check(game.menu.buttons[4].has_focus(), "Gamepad D-pad reaches Wide")
+	await _joy(JOY_BUTTON_A)
+	_check(game.menu.selected_profile == Profile.Kind.WIDE, "Gamepad A selects Wide (profile %s, ui_accept %s)" %
+		[game.menu.selected_profile, InputMap.action_get_events(&"ui_accept")])
+	var opening_film: StringName
+	var route: int
+	game.set_physics_process(false)
+	for index: int in range(Profile.SIZES.size()):
+		await _click(game.menu.buttons[3 + index])
+		if index == 0:
+			game.menu.seed_field.text = "2590"
+		_check(game.menu.seed_field.text == "2590",
+			"Selecting another map leaves the seed available")
+		await _click(game.menu.buttons[0])
+		_check(state.profile == index and state.run.seed_value == 2590, "Cast selection starts the chosen map with the retained seed")
+		await _click(game.menu.buttons[_film()])
+		_check(state.run.phase == Run.Phase.PLAY, "Comparison starts through film choice")
+		if index == 0:
+			opening_film = state.run.film.id
+		_check(state.run.film.id == opening_film, "The same opening film is used on every stage")
+		var camera: Transform2D = game.view.world_transform()
+		var screen: Rect2 = camera * state.field
+		_check(is_equal_approx(camera.get_scale().x, camera.get_scale().y)
+			and Rect2(0, 45, 640, 269).encloses(screen), "Fixed camera fits the whole stage uniformly")
+		var target: Vector2 = state.field.end - Vector2(24, 48)
+		var cursor: Vector2 = camera * target
+		root.warp_mouse(cursor)
+		await create_timer(0.05).timeout
+		var actual_cursor: Vector2 = game.view.get_local_mouse_position()
+		_check(actual_cursor.distance_to(cursor) < 2.0, "X11 pointer reached the requested viewport position")
+		var mouse := InputEventMouseButton.new()
+		mouse.position = cursor
+		mouse.global_position = cursor
+		mouse.button_index = MOUSE_BUTTON_LEFT
+		mouse.pressed = true
+		Input.parse_input_event(mouse)
+		Input.flush_buffered_events()
+		game._physics_process(State.STEP_SECONDS)
+		_check(game.controls.uses_mouse and state.player_facing.dot((target - state.player_position).normalized()) > 0.999,
+			"%s mouse aim at %s from %s (cursor %s, facing %s, focus %s, mouse aim %s)" %
+			[Profile.NAMES[index], target, state.player_position, game.view.get_local_mouse_position(),
+				state.player_facing, game.has_focus, game.controls.uses_mouse])
+		mouse = mouse.duplicate()
+		mouse.pressed = false
+		Input.parse_input_event(mouse)
+		Input.flush_buffered_events()
+		route = 0
+		while state.run.phase == Run.Phase.PLAY and state.run.wave_tick < 518:
+			var before: int = state.run.wave_tick
+			var relative: Vector2 = (ROUTE[route] - State.FIELD.position) / State.FIELD.size
+			var offset: Vector2 = state.field.position + relative * state.field.size - state.player_position
+			if offset.length() < 23.0:
+				route = (route + 1) % ROUTE.size()
+			_key(KEY_A, offset.x < -15.0)
+			_key(KEY_D, offset.x > 15.0)
+			_key(KEY_W, offset.y < -15.0)
+			_key(KEY_S, offset.y > 15.0)
+			game._physics_process(State.STEP_SECONDS)
+			if state.run.wave_tick == before:
+				_check(false, "Comparison step stalled; check window focus")
+				break
+		_clear_keys()
+		_check(state.run.wave_tick == 518 and not state.enemies.is_empty(), "Matching capture shows live opponents on " + Profile.NAMES[index])
+		await _capture("vergleich-" + Profile.NAMES[index].to_lower() + "-w1.png")
+		_press(KEY_ESCAPE)
+		await _click(game.menu.buttons[2])
+		_check(game.menu.buttons[0].has_focus() and game.menu.seed_field.text == "2590",
+			"Back to cast restores focus to the same figure and keeps the seed")
+	game.set_physics_process(true)
+	await _click(game.menu.buttons[6])
+	_check(game.menu.seed_field.text.is_empty(), "Clear seed opens a fresh random run")
+	await _click(game.menu.buttons[0])
+	var random_seed: int = state.run.seed_value
+	_check(random_seed > 0 and random_seed <= 999999999 and game.menu.seed_text == str(random_seed),
+		"Blank seed starts a fresh random run and remembers its value")
+	var offers: Array[Run.Catalog.Card] = state.run.offers.duplicate()
+	await _click(game.menu.buttons[0])
+	# Use a dedicated loss fixture to exercise the result and restart controls.
+	for hit: int in range(state.max_health):
+		state.hit_ticks = 0
+		state.shield_ticks = 0
+		state._hurt_player(1)
+	await physics_frame
+	await physics_frame
+	_check(state.run.phase == Run.Phase.LOST, "Result screen follows the defeated run")
+	await _capture("vergleich-grand-ergebnis.png")
+	await _click(game.menu.buttons[0])
+	_check(state.run.phase == Run.Phase.FILM and state.run.seed_value == random_seed
+		and state.profile == Profile.Kind.GRAND, "Restart preserves figure, seed and Grand")
+	for index: int in range(offers.size()):
+		_check(state.run.offers[index].id == offers[index].id, "Restart reproduces film offers")
+	await _click(game.menu.buttons[0])
+	_press(KEY_ESCAPE)
+	await _click(game.menu.buttons[2])
+
+func _focus_game() -> void:
+	root.grab_focus()
+	for attempt: int in range(20):
+		if root.has_focus() and game.has_focus:
+			return
+		await create_timer(0.05).timeout
+	_check(false, "X11 window could not get focus")
+
+func _route_point(index: int) -> Vector2:
+	if play_profile == Profile.Kind.CLASSIC:
+		return ROUTE[index]
+	var relative: Vector2 = (ROUTE[index] - State.FIELD.position) / State.FIELD.size
+	return game.state.field.position + relative * game.state.field.size
+
+func _joy(index: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = index
+	event.pressed = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await process_frame
+	event = event.duplicate()
+	event.pressed = false
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await process_frame
 
 func _capture_melee() -> void:
 	var state: State = game.state
@@ -226,6 +400,9 @@ func _capture(filename: String) -> void:
 
 func _click(button: Button) -> void:
 	var point: Vector2 = button.get_global_rect().get_center()
+	root.warp_mouse(point)
+	await create_timer(0.03).timeout
+	_check(button.get_global_rect().has_point(root.get_mouse_position()), "X11 pointer reached button " + button.text)
 	var mouse := InputEventMouseButton.new()
 	mouse.position = point
 	mouse.global_position = point

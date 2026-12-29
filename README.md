@@ -1,12 +1,24 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.6.1 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.7 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
 
 ## Director’s Cut starten
 
 Unter Linux im Projektordner `./run-local` ausführen. Alternativ den passenden x86_64-Export öffnen. Der Starter verwendet Godot 4.8 Standard. In einem frischen Checkout kann `REWIND_GODOT` auf die [offizielle portable Godot-4.8-Binärdatei](https://godotengine.org/download/archive/4.8-stable/) zeigen. Im Godot-Editor startet F5 den Director’s Cut.
 
-Wähle die Figur und einen der drei Startfilme. Ohne Seed startet ein neuer Zufallslauf. Eine Zahl aus bis zu neun Ziffern wiederholt den Ausgangszufall für dieselbe Figur und dieselben Entscheidungen. Jede Filmkarte nennt die Gefahr für die nächste Szene und den Stunt, der bis zum Run-Ende bleibt.
+Wähle unter **Arena und Besetzung** zuerst die Karte, dann die Figur und einen der drei Startfilme. **Wide** ist beim Programmstart ausgewählt. Die ganze Arena bleibt in einer festen Ansicht sichtbar. Tempo, Reichweiten und Trefferboxen verwenden auf allen Karten dieselben Weltmaße.
+
+| Arena | Feld | Nachschublimit¹ | Abstand Welle 1 → 10 |
+| --- | ---: | ---: | ---: |
+| Classic (v0.6.1-Referenz) | 608 × 258 | 38 | 86 → 24 Schritte |
+| Wide | 704 × 352 | 50 | 81 → 20 Schritte |
+| Grand | 864 × 432 | 64 | 76 → 17 Schritte |
+
+¹ Dieses Limit stoppt den regulären Einzelnachschub anhand der gleichzeitig anwesenden Gegner. Angekündigte Gruppen, Filmgegner und Eliten haben eigene Auftrittsregeln.
+
+Für einen direkten Vergleich kehrst du über die Pause oder den Abspann zur Besetzung zurück. Die zuletzt benutzte Figur hat wieder den Fokus, der Seed bleibt im Feld. Wähle eine andere Karte und bestätige dieselbe Figur. **Neustart · gleicher Seed** im Abspann startet erneut mit derselben Figur und Kartengröße. **Seed leeren** lässt die nächste Figurenauswahl einen neuen Zufallsseed ziehen. Eine Eingabe mit bis zu neun Ziffern setzt den Ausgangszufall für dieselbe Figur und Karte. Dieselbe Eingabe über mehrere Kartengrößen startet mit denselben Filmangeboten. Die erzielten EP, Filme und Einkäufe können im Verlauf auseinanderlaufen.
+
+Jede Filmkarte nennt die Gefahr für die nächste Szene und den Stunt, der bis zum Run-Ende bleibt. Karte und Maße stehen im Kampf, in der Pause und im Abspann.
 
 | Aktion | Tastatur / Maus | Gamepad |
 | --- | --- | --- |
@@ -27,7 +39,7 @@ Kills zahlen Credits aus. Blaue Kristalle liefern EP, wenn die Figur nah genug v
 
 Die erste überlebte Welle gibt fünf EP und öffnet die erste Levelwahl. Jede gewählte Levelkarte kombiniert ein dauerhaftes Upgrade mit einem Schauplatz für die nächste Welle. Mehrere gewählte Schauplätze teilen deren 30 Sekunden untereinander auf. Name und Vorteil stehen beim jeweiligen Aufbau unten in der Arena. Die Filmkarte bestimmt weiterhin die Gefahr für die gesamte Welle plus einen dauerhaften Stunt.
 
-Der Spawnabstand sinkt von 86 auf 24 Simulationsschritte. Reguläre Gegner werden pro Welle schneller und erhalten ab Welle 3, 5 und 8 je einen zusätzlichen LP. Ab Welle 4 zeigen orange Kreise zusätzliche Gruppen an. Die Pause zeigt die aktuelle Gefahr und alle aktiven Stunts. Zwölf Filme liefern bis zur letzten Szene jeweils drei noch ungewählte Angebote.
+Der Spawnabstand sinkt mit jeder Welle. Auf Wide und Grand kommt mehr Einzelnachschub. Ab Welle 4 zeigen orange Kreise zusätzliche Gruppen an, die auf größeren Karten häufiger und breiter aufgestellt sind. Reguläre Gegner werden pro Welle schneller und erhalten ab Welle 3, 5 und 8 je einen zusätzlichen LP. Die Pause zeigt die aktuelle Gefahr und alle aktiven Stunts. Zwölf Filme liefern bis zur letzten Szene jeweils drei noch ungewählte Angebote.
 
 | Neu ab | Gegner | Hinweis und Konter |
 | --- | --- | --- |
@@ -63,7 +75,7 @@ Die Videothek zieht drei Karten pro Auslage passend zur Figur und zum Seed. Spez
 - **Überleben:** Stunt Vest gibt 1/2/3/4 maximale und aktuelle LP, First Aid heilt bis zu 3/4/5/7 LP. Second Wind gewinnt bei jedem späteren CUT 2 LP mehr zurück und kostet 6 Lauftempo.
 - **Offensive:** Reckless Cut stärkt die Hauptwaffe wie Hard Cut und kostet 2 maximale LP. Echos Basisschuss beginnt bei 0,78 LP. Jeder weitere Kopienplatz übernimmt 66 % des vorherigen. Knox hält Schwung durch Anlauf, Umlenken und Anschieben von hinten. Entkommene Gegner brauchen Abstand, bevor du sie wieder fangen kannst.
 
-Geprüfte Startpunkte sind **Echo 2590**, **Knox 17** und **Roxy 310**. Bei Knox bot Seed 17 Beyond Gravity im Startmenü, dann Critical Mass und Bowling Alley in den ersten zwei CUTs. Die Film- und Einkaufsfolgen der geprüften Runs stehen in `build/director-playthrough-test-v0.6.1.log`.
+Vergleichsseeds sind **Echo 2590**, **Knox 17** und **Roxy 310**. Auf Classic bot Knox mit Seed 17 im Startmenü Beyond Gravity und im ersten bzw. zweiten CUT Critical Mass und Bowling Alley. Die [Abnahme v0.7](docs/development.md#abnahme-v07) enthält die Ergebnisse für alle drei Karten.
 
 ## Figuren und Varianten im Labor vergleichen
 
@@ -124,6 +136,7 @@ Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle
 ./run-local --headless --script res://tests/knox-test.gd
 ./run-local --headless --script res://tests/roxy-test.gd
 ./run-local --headless --script res://tests/director-run-test.gd
+./run-local --headless --script res://tests/director-profile-test.gd
 ./run-local --headless --script res://tests/director-risk-test.gd
 ./run-local --headless --script res://tests/director-film-test.gd
 ./run-local --headless --script res://tests/director-shop-test.gd
@@ -132,6 +145,7 @@ Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle
 ./run-local --headless --script res://tests/director-elite-test.gd
 ./run-local --headless --script res://tests/director-expansion-test.gd
 capture_directory="$(mktemp -d)"
+./run-local --display-driver x11 --script res://tests/director-visual-test.gd -- "$capture_directory" compare
 ./run-local --script res://tests/arena-visual-test.gd -- "$capture_directory"
 ./run-local --script res://tests/director-visual-test.gd -- "$capture_directory"
 ./run-local --headless --script res://tests/arena-benchmark.gd

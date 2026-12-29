@@ -168,7 +168,7 @@ func swing_small_ball(arena: Arena, travel: Vector2) -> void:
 	var main: Arena.Roxy.Ball = arena.roxy.balls[0]
 	var arm: Vector2 = arena.player_position - main.position
 	var direction: Vector2 = arm.normalized() if arm.length_squared() > 25.0 else arena.player_facing.orthogonal()
-	var bounds: Rect2 = Arena.FIELD.grow(-6.0)
+	var bounds: Rect2 = arena.field.grow(-6.0)
 	var target: Vector2 = (arena.player_position + direction.rotated(0.52) * 29.0).clamp(bounds.position, bounds.end)
 	if small_ball == null:
 		small_ball = Arena.Roxy.Ball.new()

@@ -72,7 +72,7 @@ func move(arena: Arena, enemy: Arena.Enemy, direction: Vector2, distance_squared
 	match enemy.pattern:
 		Pattern.INTERCEPTOR:
 			if arena.tick >= enemy.special_tick and distance_squared < 178.0 * 178.0:
-				var bounds: Rect2 = Arena.FIELD.grow(-10.0)
+				var bounds: Rect2 = arena.field.grow(-10.0)
 				enemy.special_target = (arena.player_position + (travel * 34.0).limit_length(94.0)).clamp(bounds.position, bounds.end)
 				enemy.special_tick = arena.tick + 138
 			var remaining: int = enemy.special_tick - arena.tick
@@ -110,7 +110,7 @@ func move(arena: Arena, enemy: Arena.Enemy, direction: Vector2, distance_squared
 	return true
 
 func split(arena: Arena, defeated: Arena.Enemy) -> void:
-	var bounds: Rect2 = Arena.FIELD.grow(-10.0)
+	var bounds: Rect2 = arena.field.grow(-10.0)
 	var flank: Vector2 = (arena.player_position - defeated.position).normalized().orthogonal()
 	if flank == Vector2.ZERO:
 		flank = Vector2.RIGHT

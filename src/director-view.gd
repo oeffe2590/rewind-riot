@@ -2,9 +2,25 @@ extends "res://src/arena-view.gd"
 
 const Director = preload("res://src/director-state.gd")
 const Run = Director.Run
+const STAGE_VIEW := Rect2(16, 46, 608, 266)
 var director: Director
 
+func world_transform() -> Transform2D:
+	if director.profile == Director.Profile.Kind.CLASSIC:
+		return Transform2D.IDENTITY
+	var field: Rect2 = state.field
+	var zoom: float = minf(STAGE_VIEW.size.x / field.size.x, STAGE_VIEW.size.y / field.size.y)
+	return Transform2D(0.0, Vector2.ONE * zoom, 0.0, STAGE_VIEW.get_center() - field.get_center() * zoom)
+
 func _draw_hud() -> void:
+	var visible_field: Rect2 = (world_transform() * state.field).grow(1.0)
+	var background := Color("#0a0f14")
+	draw_rect(Rect2(0, 0, 640, visible_field.position.y), background)
+	draw_rect(Rect2(0, visible_field.end.y, 640, 360 - visible_field.end.y), background)
+	draw_rect(Rect2(0, visible_field.position.y, visible_field.position.x, visible_field.size.y), background)
+	draw_rect(Rect2(visible_field.end.x, visible_field.position.y, 640 - visible_field.end.x, visible_field.size.y), background)
+	_draw_risk_hud()
+	_draw_elite_hud()
 	var run: Run = director.run
 	var accent: Color = Fighter.COLORS[state.fighter]
 	_label(Fighter.NAMES[state.fighter].to_upper(), Vector2(16, 20), 17, accent)
@@ -13,6 +29,7 @@ func _draw_hud() -> void:
 	_label("%02d s   ·   %d Cr   ·   %d EP" % [ceili((Run.WAVE_TICKS - run.wave_tick) / 60.0),
 		run.credits, state.experience], Vector2(151, 39), 11, BLUE)
 	_label("Ausw. %d%%" % director.dodge_percent(), Vector2(86, 20), 10, MUTED)
+	_label(Director.Profile.summary(director.profile), Vector2(512, 20), 11, INK)
 	if run.film != null:
 		_label(run.film.title, Vector2(346, 21), 15, accent)
 		_label("Stunts %d/%d · Details in Pause" % [run.stunts.size(), Run.WAVE_COUNT], Vector2(346, 40), 10, INK)
@@ -38,7 +55,7 @@ func _draw_combat_overlays() -> void:
 	if state.tick < director.dodge_flash_until:
 		draw_arc(state.player_position, 16.0, 0.0, TAU, 22, TEAL, 2.0)
 		var dodge_label: Vector2 = state.player_position + Vector2(14, -15)
-		dodge_label = dodge_label.clamp(Vector2(22, 66), Vector2(546, 298))
+		dodge_label = dodge_label.clamp(state.field.position + Vector2(6, 14), state.field.end - Vector2(78, 12))
 		_label("AUSGEWICHEN", dodge_label, 9, TEAL)
 	for p: Vector2 in director.enemy_roles.pack_positions:
 		draw_arc(p, 7.0, 0.0, TAU, 12, Color(ORANGE, 0.72), 1.2)
@@ -62,9 +79,9 @@ func _draw_combat_overlays() -> void:
 		var end: Vector2 = risk.snap_position + risk.snap_direction * risk.snap_travel
 		draw_dashed_line(risk.snap_position, end, RED, 2.0, 6.0)
 		draw_circle(risk.snap_position, 10.0, RED)
-	var hud_background := Color("#0a0f14")
-	draw_rect(Rect2(0, 0, 640, State.FIELD.position.y - 1), hud_background)
-	draw_rect(Rect2(0, State.FIELD.end.y + 1, 640, 360 - State.FIELD.end.y), hud_background)
+
+func _draw_risk_hud() -> void:
+	var risk: Director.Risk = director.risk
 	var risk_label: String
 	match director.fighter:
 		Fighter.Kind.ECHO: risk_label = "Instabilität"
@@ -160,10 +177,11 @@ func _draw_film_effects() -> void:
 	var films: Director.Films = director.films
 	if films.field_id == &"crosswind":
 		var wind: float = films.field_center.y
-		var field: Rect2 = State.FIELD
+		var field: Rect2 = state.field
 		var x: float = field.position.x if wind > 0 else field.get_center().x
 		draw_rect(Rect2(x, field.position.y, field.size.x * 0.5, field.size.y), Color(BLUE, 0.09))
-		for y: int in [100, 180, 260]:
+		for offset: float in [48.0, 128.0, 208.0]:
+			var y: float = field.position.y + field.size.y * (offset / State.FIELD.size.y)
 			var p := Vector2(x + field.size.x * 0.25, y)
 			draw_polyline(PackedVector2Array([p + Vector2(-14 * wind, -7), p, p + Vector2(-14 * wind, 7)]),
 				Color(BLUE, 0.56), 2.0)
@@ -181,7 +199,7 @@ func _draw_film_effects() -> void:
 			draw_arc(cue.position, cue.radius, 0.0, TAU, 28, color, 2.0)
 			draw_rect(Rect2(cue.position - Vector2.ONE * 5.0, Vector2.ONE * 10.0), color)
 		else:
-			var length: float = State.FIELD.size.x if cue.direction.x != 0.0 else State.FIELD.size.y
+			var length: float = state.field.size.x if cue.direction.x != 0.0 else state.field.size.y
 			draw_dashed_line(cue.position, cue.position + cue.direction * (length - 4.0), RED, 1.5, 6.0)
 	for ball: Director.Films.Ball in films.balls:
 		var color: Color = TEAL if ball.friendly else RED
@@ -196,8 +214,8 @@ func _draw_field() -> void:
 		return
 	var location: Run.LevelSet.Set = director.sets.active
 	var color: Color = location.color
-	var p: Vector2 = location.position
-	draw_rect(State.FIELD.grow(-1.0), Color(color, 0.065))
+	var p: Vector2 = director.sets.active_position
+	draw_rect(state.field.grow(-1.0), Color(color, 0.065))
 	draw_circle(p, location.radius, Color(color, 0.137))
 	draw_arc(p, location.radius, 0, TAU, 28, Color(color, 0.56), 1.5)
 	match location.kind:
@@ -230,7 +248,6 @@ func _draw_elite() -> void:
 	if elite.enemy == null:
 		var position: Vector2 = elite.gate_position
 		draw_arc(position, 16.0, 0, TAU, 22, color, 3.0)
-		_center("ELITE IM ANMARSCH  ·  " + elite.title(), 72.0, 12, color)
 		return
 	var enemy: State.Enemy = elite.enemy
 	if enemy.health <= 0:
@@ -255,5 +272,16 @@ func _draw_elite() -> void:
 	var bar: Vector2 = position - Vector2(17, 18)
 	draw_rect(Rect2(bar, Vector2(34, 3)), PANEL)
 	draw_rect(Rect2(bar, Vector2(34.0 * enemy.health / elite.maximum_health, 3)), body)
+func _draw_elite_hud() -> void:
+	var elite: Director.Elite = director.elite
+	if elite.current == null:
+		return
+	var color := Color("#ffc887")
+	if elite.enemy == null:
+		_center("ELITE IM ANMARSCH  ·  " + elite.title(), 67.0, 12, color)
+		return
+	var enemy: State.Enemy = elite.enemy
+	if enemy.health <= 0:
+		return
 	var status: String = "  ·  Fangsicher" if state.tick < enemy.capture_protected_until else ""
-	_center(elite.title() + "   %d/%d LP" % [enemy.health, elite.maximum_health] + status, 71.0, 11, color)
+	_center(elite.title() + "   %d/%d LP" % [enemy.health, elite.maximum_health] + status, 67.0, 11, color)

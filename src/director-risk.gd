@@ -217,7 +217,7 @@ func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, 
 		var radius: float = arena.knox.pile_radius(pile.captives.size())
 		_contact_pile(arena, pile, old_position, direction, radius, travel.length() >= full_step * 0.42, helmet)
 	if pushback != Vector2.ZERO:
-		var bounds: Rect2 = Arena.FIELD.grow(-9.0)
+		var bounds: Rect2 = arena.field.grow(-9.0)
 		arena.player_position = (arena.player_position + pushback * Arena.STEP_SECONDS).clamp(bounds.position, bounds.end)
 		pushback = pushback.move_toward(Vector2.ZERO, 25.0)
 	meter = 0.0
@@ -255,7 +255,7 @@ func _contact_pile(arena: Arena, pile: Pile, old_position: Vector2, direction: V
 
 func _advance(arena: Arena, pile: Pile, destination: Vector2, radius: float) -> bool:
 	var previous: Vector2 = pile.position
-	var bounds: Rect2 = Arena.FIELD.grow(-radius)
+	var bounds: Rect2 = arena.field.grow(-radius)
 	pile.position = destination.clamp(bounds.position, bounds.end)
 	if pile.momentum >= 0.36:
 		_gather(arena, pile, previous, pile.position, radius, Vector2.ZERO)
@@ -269,7 +269,7 @@ func _advance(arena: Arena, pile: Pile, destination: Vector2, radius: float) -> 
 		for enemy: Arena.Enemy in arena.enemies:
 			if not enemy.is_captured and enemy.health > 0 and enemy.position.distance_squared_to(pile.position) < suction_radius * suction_radius:
 				enemy.position = enemy.position.move_toward(pile.position, 1.65 if gravity_assist else 1.15)
-	var enemy_bounds: Rect2 = Arena.FIELD.grow(-Arena.ENEMY_RADIUS)
+	var enemy_bounds: Rect2 = arena.field.grow(-Arena.ENEMY_RADIUS)
 	for index: int in range(pile.captives.size()):
 		var enemy: Arena.Enemy = pile.captives[index]
 		var slot: Vector2 = pile.position + Vector2.from_angle(index * 2.4) * sqrt(float(index)) * 6.5
@@ -335,7 +335,7 @@ func _gather(arena: Arena, pile: Pile, start: Vector2, end: Vector2, radius: flo
 	var last: Vector2i = arena._grid_cell(start.max(end) + Vector2.ONE * radius)
 	for row: int in range(first.y, last.y + 1):
 		for column: int in range(first.x, last.x + 1):
-			for enemy: Arena.Enemy in arena.grid[row * Arena.GRID_COLUMNS + column]:
+			for enemy: Arena.Enemy in arena.grid[row * arena.grid_columns + column]:
 				if pile.captives.size() >= (12 if pile.is_split else Knox.MAX_PILE_ENEMIES):
 					return
 				if enemy.health > 0 and not enemy.is_captured and arena.tick >= enemy.capture_protected_until \
@@ -372,7 +372,7 @@ func _explode(arena: Arena, pile: Pile, radius: float, impact_bonus: int, damage
 	var impact: int = 1 + roundi(2.0 * pile.momentum) + (1 if pile.momentum >= 0.76 and captives.size() >= 8 else 0)
 	var captive_damage: int = maxi(1, impact + damage_bonus - (1 if pile.is_split else 0))
 	for enemy: Arena.Enemy in captives:
-		var inward: Vector2 = (Arena.FIELD.get_center() - enemy.position).normalized()
+		var inward: Vector2 = (arena.field.get_center() - enemy.position).normalized()
 		var away: Vector2 = (enemy.position - arena.player_position).normalized()
 		var escape: Vector2 = (inward + away * 0.45).normalized()
 		arena._knock_enemy(enemy, escape, captive_damage, 218.0, 0)
@@ -457,10 +457,10 @@ func step_snap(arena: Arena) -> void:
 	snap_position = next
 	ball.position = next
 	snap_travel -= distance
-	if snap_travel <= 0.0 or not Arena.FIELD.has_point(next):
+	if snap_travel <= 0.0 or not arena.field.has_point(next):
 		snap_direction = Vector2.ZERO
 		snap_hits.clear()
-		arena.roxy.reset(arena.player_position, arena.variant, Arena.FIELD)
+		arena.roxy.reset(arena.player_position, arena.variant, arena.field)
 
 func _risk_damage(arena: Arena, damage: int) -> void:
 	# Character hazards have their own contact gates. Attack protection is for ordinary enemy hits.

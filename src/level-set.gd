@@ -21,6 +21,7 @@ class Set:
 		radius = reach
 
 var active: Set
+var active_position: Vector2
 var segment: int = -1
 var next_use: int
 var spent: bool
@@ -37,6 +38,7 @@ static func catalog() -> Array[Set]:
 
 func reset() -> void:
 	active = null
+	active_position = Vector2.ZERO
 	segment = -1
 	next_use = 0
 	spent = false
@@ -47,16 +49,20 @@ func step(arena: Arena, sets: Array[Set], wave_tick: int, wave_ticks: int, move:
 	var index: int = mini(sets.size() - 1, floori(float(wave_tick * sets.size()) / wave_ticks))
 	if index != segment:
 		active = sets[index]
+		active_position = active.position
+		if arena.field != Arena.FIELD:
+			var relative: Vector2 = (active.position - Arena.FIELD.position) / Arena.FIELD.size
+			active_position = arena.field.position + arena.field.size * relative
 		segment = index
 		next_use = wave_tick
 		spent = false
-	var is_inside: bool = active.position.distance_squared_to(arena.player_position) <= active.radius * active.radius
+	var is_inside: bool = active_position.distance_squared_to(arena.player_position) <= active.radius * active.radius
 	match active.kind:
 		Kind.MEDIC:
 			if is_inside and not spent and arena.health < arena.max_health:
 				arena.health = mini(arena.max_health, arena.health + 2)
 				spent = true
-				arena._show_effect(38.0, active.position)
+				arena._show_effect(38.0, active_position)
 		Kind.TURBINE:
 			if is_inside:
 				return move * 1.22
@@ -69,16 +75,16 @@ func step(arena: Arena, sets: Array[Set], wave_tick: int, wave_ticks: int, move:
 				var did_hit: bool
 				for enemy: Arena.Enemy in arena.enemies:
 					if _contains(enemy) and not enemy.is_captured and enemy.health > 0:
-						arena._knock_enemy(enemy, (enemy.position - active.position).normalized(), 3, 125.0, 0)
+						arena._knock_enemy(enemy, (enemy.position - active_position).normalized(), 3, 125.0, 0)
 						did_hit = true
 				if did_hit:
-					arena._show_effect(active.radius, active.position)
+					arena._show_effect(active.radius, active_position)
 					next_use = wave_tick + 80
 		Kind.SENTRY:
 			if wave_tick >= next_use:
 				for enemy: Arena.Enemy in arena.enemies:
 					if _contains(enemy) and not enemy.is_captured and enemy.health > 0:
-						arena.add_projectile(active.position, (enemy.position - active.position).normalized() * 260.0,
+						arena.add_projectile(active_position, (enemy.position - active_position).normalized() * 260.0,
 							Arena.Faction.ECHO, 2)
 						next_use = wave_tick + 38
 						break
@@ -88,4 +94,4 @@ func adjust_speed(enemy: Arena.Enemy, speed: float) -> float:
 	return speed * 0.53 if active != null and active.kind == Kind.TRUSS and _contains(enemy) else speed
 
 func _contains(enemy: Arena.Enemy) -> bool:
-	return active.position.distance_squared_to(enemy.position) <= active.radius * active.radius
+	return active_position.distance_squared_to(enemy.position) <= active.radius * active.radius

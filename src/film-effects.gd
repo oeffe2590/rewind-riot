@@ -57,7 +57,7 @@ func move_player(arena: Arena, run: Run, move: Vector2) -> Vector2:
 	if run.film.id == &"crosswind":
 		var wind: float = -1.0 if run.wave_tick % 480 < 240 else 1.0
 		field_id = &"crosswind"
-		field_center = Vector2(Arena.FIELD.get_center().x, wind)
+		field_center = Vector2(arena.field.get_center().x, wind)
 		if (arena.player_position.x - field_center.x) * wind < 0 and move.x * wind < 0:
 			move.x *= 0.58
 	crosswind_boost = maxi(0, crosswind_boost - 1)
@@ -73,7 +73,8 @@ func move_player(arena: Arena, run: Run, move: Vector2) -> Vector2:
 		field_id = run.film.id
 		field_radius = 66.0 if field_id == &"gravity" else 53.0
 		if previous != field_id or run.wave_tick % 240 == 0:
-			field_center = Vector2(rng.randf_range(105.0, 535.0), rng.randf_range(116.0, 246.0))
+			field_center = Vector2(rng.randf_range(arena.field.position.x + 89.0, arena.field.end.x - 89.0),
+				rng.randf_range(arena.field.position.y + 64.0, arena.field.end.y - 64.0))
 		var offset: Vector2 = field_center - arena.player_position
 		if offset.length_squared() <= field_radius * field_radius:
 			if field_id == &"gravity":
@@ -100,10 +101,10 @@ func step(arena: Arena, run: Run) -> void:
 	match run.film.id:
 		&"canyon":
 			if frame % 225 == 90:
-				var lane_y: float = clampf(arena.player_position.y, 94.0, 267.0)
+				var lane_y: float = clampf(arena.player_position.y, arena.field.position.y + 42.0, arena.field.end.y - 43.0)
 				var from_left: bool = rng.randf() > 0.5
 				for lane: int in [-1, 0, 1]:
-					_cue(CueKind.SALVO, Vector2(18.0 if from_left else 622.0, lane_y + 29.0 * lane),
+					_cue(CueKind.SALVO, Vector2(arena.field.position.x + 2.0 if from_left else arena.field.end.x - 2.0, lane_y + 29.0 * lane),
 						Vector2.RIGHT if from_left else Vector2.LEFT, frame + 50, 0.0)
 		&"action":
 			if frame % 210 == 85:
@@ -113,14 +114,26 @@ func step(arena: Arena, run: Run) -> void:
 				_cue(CueKind.BLACKOUT, _target(arena), Vector2.ZERO, frame + 49, 55.0)
 		&"stampede":
 			if frame % 230 == 75:
-				var x: float = clampf(arena.player_position.x, 70.0, 570.0)
+				var x: float = clampf(arena.player_position.x, arena.field.position.x + 54.0, arena.field.end.x - 54.0)
 				var direction: Vector2 = Vector2.DOWN if rng.randf() < 0.5 else Vector2.UP
 				for lane: int in [-1, 0, 1]:
-					_cue(CueKind.STAMPEDE, Vector2(x + lane * 27.0, 54.0 if direction.y > 0 else 308.0),
+					_cue(CueKind.STAMPEDE, Vector2(x + lane * 27.0, arena.field.position.y + 2.0 if direction.y > 0 else arena.field.end.y - 2.0),
 						direction, frame + 47, 0.0)
 		&"pinball":
 			if frame % 219 == 65:
-				_bounce(Vector2(28, 72), Vector2(2.0, rng.randf_range(0.7, 1.4)).normalized() * 205.0, false)
+				var spawn: Vector2 = arena.field.position + Vector2(12, 20)
+				var direction := Vector2(2.0, rng.randf_range(0.7, 1.4))
+				# Alternate entry corners on larger stages without consuming extra randomness.
+				if arena.field != Arena.FIELD:
+					@warning_ignore("integer_division")
+					var corner: int = (run.wave + frame / 219) % 4
+					if corner & 1:
+						spawn.x = arena.field.end.x - 12.0
+						direction.x *= -1.0
+					if corner & 2:
+						spawn.y = arena.field.end.y - 20.0
+						direction.y *= -1.0
+				_bounce(spawn, direction.normalized() * 205.0, false)
 		&"hot_set":
 			if frame % 275 == 105:
 				for offset: Vector2 in [Vector2(-39, 0), Vector2(39, 0)]:
@@ -130,7 +143,7 @@ func step(arena: Arena, run: Run) -> void:
 				_cue(CueKind.BLACKOUT, _target(arena) + arena.player_facing * 21.0, Vector2.ZERO, frame + 48, 39.0)
 		&"backlot":
 			if frame % 310 == 110:
-				var entry: Vector2 = arena.player_position.lerp(Arena.FIELD.get_center(), 0.35)
+				var entry: Vector2 = arena.player_position.lerp(arena.field.get_center(), 0.35)
 				for offset: Vector2 in [Vector2(-57, -22), Vector2(57, 22)]:
 					_cue(CueKind.EXTRA, entry + offset, Vector2.ZERO, frame + 53, 17.0)
 		&"midnight":
@@ -162,8 +175,8 @@ func on_kill(arena: Arena, run: Run, enemy: Arena.Enemy, kill_number: int) -> vo
 		if fallen.size() < 4:
 			fallen.append(origin)
 	if run.has_stunt(&"canyon") and kill_number % 3 == 0:
-		var x: float = Arena.FIELD.position.x + 3.0 if origin.x < Arena.FIELD.get_center().x else Arena.FIELD.end.x - 3.0
-		var rim := Vector2(x, clampf(origin.y + 11.0, 60.0, 300.0))
+		var x: float = arena.field.position.x + 3.0 if origin.x < arena.field.get_center().x else arena.field.end.x - 3.0
+		var rim := Vector2(x, clampf(origin.y + 11.0, arena.field.position.y + 8.0, arena.field.end.y - 10.0))
 		arena.add_projectile(rim, (origin - rim).normalized() * 260.0, Arena.Faction.ECHO, 3)
 		_register(&"canyon")
 	if run.has_stunt(&"midnight") and kill_number % 4 == 0:
@@ -190,7 +203,7 @@ func running_contact(arena: Arena, run: Run, old_position: Vector2, enemy: Arena
 		_register(&"stampede")
 
 func _target(arena: Arena) -> Vector2:
-	var bounds: Rect2 = Arena.FIELD.grow(-28.0)
+	var bounds: Rect2 = arena.field.grow(-28.0)
 	var offset: Vector2 = Vector2.from_angle(rng.randf_range(0.0, TAU)) * 27.0
 	return (arena.player_position + offset).clamp(bounds.position, bounds.end)
 
@@ -232,7 +245,7 @@ func _bounce(position: Vector2, velocity: Vector2, friendly: bool) -> void:
 	balls.append(ball)
 
 func _step_balls(arena: Arena) -> void:
-	var bounds: Rect2 = Arena.FIELD.grow(-8.0)
+	var bounds: Rect2 = arena.field.grow(-8.0)
 	for ball: Ball in balls.duplicate():
 		var next: Vector2 = ball.position + ball.velocity * Arena.STEP_SECONDS
 		var bounded: Vector2 = next.clamp(bounds.position, bounds.end)

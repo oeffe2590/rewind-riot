@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Rewind Riot"
-config/version="0.6.1"
+config/version="0.7.0"
 run/main_scene="res://director-cut.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
@@ -23,6 +23,11 @@ renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.038, 0.057, 0.077, 1)
 
 [input]
+
+ui_accept={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":4194309), Object(InputEventKey,"keycode":4194310), Object(InputEventKey,"keycode":32), Object(InputEventJoypadButton,"device":-1,"button_index":0)]
+}
 
 move_left={
 "deadzone": 0.22,

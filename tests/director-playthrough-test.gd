@@ -7,12 +7,17 @@ const ROUTE: Array[Vector2] = [Vector2(535, 185), Vector2(535, 245), Vector2(105
 const SEED: int = 2590
 var failures: int
 var verbose: bool
+var comparison: bool
+var profile: State.Profile.Kind
 
 
 func _initialize() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
 	if not arguments.is_empty():
 		verbose = true
+		comparison = arguments.size() > 3
+		if comparison:
+			profile = arguments[3].to_int() as State.Profile.Kind
 		var seed_value: int = arguments[2].to_int() if arguments.size() > 2 else SEED
 		_play(arguments[0].to_int() as State.Fighter.Kind, arguments.size() == 1 or arguments[1] == "shop", seed_value)
 	else:
@@ -26,7 +31,7 @@ func _initialize() -> void:
 
 func _play(kind: State.Fighter.Kind, shop: bool, seed_value: int, verify_combo: bool = false) -> void:
 	var state := State.new()
-	state.prepare(kind, seed_value)
+	state.prepare(kind, seed_value, profile)
 	var waypoint: int
 	var cuts: int
 	var levels: int
@@ -39,7 +44,10 @@ func _play(kind: State.Fighter.Kind, shop: bool, seed_value: int, verify_combo: 
 	var hit_pack_at: int = -300
 	var bought: PackedStringArray = []
 	var picked_films: PackedStringArray = []
-	var route: Array[Vector2] = ROUTE
+	var route: Array[Vector2] = []
+	for point: Vector2 in ROUTE:
+		var relative: Vector2 = (point - State.FIELD.position) / State.FIELD.size
+		route.append(state.field.position + relative * state.field.size if profile != State.Profile.Kind.CLASSIC else point)
 	while samples < Run.WAVE_TICKS * Run.WAVE_COUNT + 1:
 		match state.run.phase:
 			Run.Phase.FILM:
@@ -111,10 +119,15 @@ func _play(kind: State.Fighter.Kind, shop: bool, seed_value: int, verify_combo: 
 				state.run.open_films()
 			_:
 				break
-	_check(state.run.phase == Run.Phase.WON and state.wave == Run.WAVE_COUNT
-		and samples == 18000 and cuts == 9 and levels > 0 and state.run.stunts.size() == 10,
-		"%s reaches victory through every regular transition" % State.Fighter.NAMES[kind])
-	_check(state.run.purchases >= 2 if shop else state.run.purchases == 0, "Expected number of purchases")
+	if not comparison:
+		_check(state.run.phase == Run.Phase.WON and state.wave == Run.WAVE_COUNT
+			and samples == 18000 and cuts == 9 and levels > 0 and state.run.stunts.size() == 10,
+			"%s reaches victory through every regular transition" % State.Fighter.NAMES[kind])
+		_check(state.run.purchases >= 2 if shop else state.run.purchases == 0, "Expected number of purchases")
+	else:
+		_check(state.run.phase in [Run.Phase.WON, Run.Phase.LOST], "The comparison run reaches a regular result")
+		print("%s · %s · %d final-wave samples" % [
+			State.Profile.NAMES[profile], "WON" if state.run.phase == Run.Phase.WON else "LOST", step_times.size()])
 	if shop:
 		print("Seed %d · films %s · buys %s · combo %d · other effects %d · dodged %d" %
 			[seed_value, " / ".join(picked_films), " / ".join(bought), combo_hits, side_effects, state.dodge_count])

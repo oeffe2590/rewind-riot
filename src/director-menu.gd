@@ -3,6 +3,7 @@ extends CanvasLayer
 const Director = preload("res://src/director-state.gd")
 const Run = Director.Run
 const Fighter = Director.Fighter
+const Profile = Director.Profile
 const INK := Color("#e6f0f3")
 const MUTED := Color("#a5bac7")
 const ACCENT := Color("#66e5d6")
@@ -13,6 +14,7 @@ var surface := Control.new()
 var seed_field: LineEdit
 var seed_error: Label
 var seed_text: String
+var selected_profile: Profile.Kind = Profile.Kind.WIDE
 var buttons: Array[Button] = []
 
 func _ready() -> void:
@@ -48,7 +50,7 @@ func _reset() -> void:
 
 func show_pause(state: Director) -> void:
 	_reset()
-	_heading("Pause", "%s   ·   Welle %d / %d" % [Fighter.NAMES[state.fighter], state.wave, Run.WAVE_COUNT])
+	_heading("Pause", "%s   ·   %s   ·   Welle %d / %d" % [Fighter.NAMES[state.fighter], Profile.summary(state.profile), state.wave, Run.WAVE_COUNT])
 	var film: Run.Catalog.Card = state.run.film
 	_caption("Gefahr   " + film.title + " · " + film.description, Rect2(22, 111, 596, 22), 12, INK)
 	for index: int in range(state.run.stunts.size()):
@@ -66,21 +68,41 @@ func show_phase(state: Director) -> void:
 	var run: Run = state.run
 	match run.phase:
 		Run.Phase.START:
-			_heading("Besetzung wählen", "Zehn Szenen · 30 Sekunden pro Welle")
-			_button("Echo\nTime Fracture\n\nKopien überladen.\nDer Bruch folgt dir.", 0, Rect2(22, 120, 190, 125))
-			_button("Knox\nControlled Chaos\n\nLawinen schieben.\nMeide ihre Front.", 1, Rect2(225, 120, 190, 125))
-			_button("Roxy\nBreaking Point\n\nLeine unter Zug halten.\nRechtzeitig loslassen.", 2, Rect2(428, 120, 190, 125))
+			_heading("Arena und Besetzung", "Karte einstellen und Figur wählen · Zehn Wellen à 30 Sekunden")
+			_button("Echo · Time Fracture\nKopien überladen", 0, Rect2(22, 197, 190, 64))
+			_button("Knox · Controlled Chaos\nLawinen schieben", 1, Rect2(225, 197, 190, 64))
+			_button("Roxy · Breaking Point\nLeine unter Zug halten", 2, Rect2(428, 197, 190, 64))
+			var group := ButtonGroup.new()
+			for index: int in range(Profile.SIZES.size()):
+				var kind: Profile.Kind = index as Profile.Kind
+				var caption: String = "%s\n%s · Limit %d" % [
+					Profile.summary(kind), Profile.PRESSURE[kind], Profile.SPAWN_LIMITS[kind]]
+				var choice: Button = _button(caption, -1, Rect2(22 + index * 203, 111, 190, 70))
+				choice.toggle_mode = true
+				choice.button_group = group
+				choice.set_pressed_no_signal(kind == selected_profile)
+				_mark_profile(choice, caption, choice.button_pressed)
+				choice.toggled.connect(func(active: bool) -> void:
+					_mark_profile(choice, caption, active)
+					if active:
+						selected_profile = kind)
 			seed_field = LineEdit.new()
-			seed_field.position = Vector2(22, 273)
-			seed_field.size = Vector2(280, 36)
+			seed_field.position = Vector2(22, 282)
+			seed_field.size = Vector2(219, 36)
 			seed_field.placeholder_text = "Seed (leer = zufällig)"
 			seed_field.text = seed_text
 			seed_field.max_length = 9
 			surface.add_child(seed_field)
-			seed_error = _caption("Seed muss aus Ziffern bestehen.", Rect2(22, 312, 300, 24), 12, Color("#f07079"))
+			seed_error = _caption("Seed muss aus Ziffern bestehen.", Rect2(22, 321, 300, 24), 12, Color("#f07079"))
 			seed_error.hide()
 			seed_field.text_changed.connect(func(_value: String) -> void: seed_error.hide())
-			_button("F1 · Variantenlabor", 3, Rect2(429, 273, 189, 36))
+			var random_seed: Button = _button("Seed leeren", -1, Rect2(252, 282, 163, 36))
+			random_seed.pressed.connect(func() -> void:
+				seed_field.clear()
+				buttons[state.fighter].grab_focus())
+			_button("F1 · Variantenlabor", 3, Rect2(429, 282, 189, 36))
+			buttons[state.fighter].grab_focus()
+			return
 		Run.Phase.FILM:
 			_heading("Film wählen", "Welle %d / %d   ·   Gefahr nur in dieser Szene   ·   Stunt bis zum Ende" %
 				[run.wave + 1, Run.WAVE_COUNT])
@@ -109,7 +131,7 @@ func show_phase(state: Director) -> void:
 			_button("Weiter zur Filmwahl", 4, Rect2(425, 299, 193, 39))
 		Run.Phase.WON, Run.Phase.LOST:
 			_heading("Im Kasten!" if run.phase == Run.Phase.WON else "Dreh abgebrochen",
-				"%s   ·   Welle %d / %d   ·   Seed %d" % [Fighter.NAMES[state.fighter], run.wave, Run.WAVE_COUNT, run.seed_value])
+				"%s   ·   %s   ·   Welle %d / %d   ·   Seed %d" % [Fighter.NAMES[state.fighter], Profile.summary(state.profile), run.wave, Run.WAVE_COUNT, run.seed_value])
 			_caption("%d Kills   ·   %d EP   ·   Level %d   ·   %d Credits" %
 				[state.kills, state.experience, run.level, run.credits], Rect2(22, 125, 596, 29), 17, INK)
 			var titles: PackedStringArray = []
@@ -189,6 +211,11 @@ func _offer_rows(run: Run, state: Director, shop: bool) -> void:
 		_button(text, index, Rect2(22, y, 218, 45), disabled)
 		_caption(card.description, Rect2(254, y, 364, 44), 13, INK)
 
+func _mark_profile(button: Button, caption: String, active: bool) -> void:
+	button.text = "✓ " + caption if active else caption
+	for property: StringName in [&"font_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color"]:
+		button.add_theme_color_override(property, ACCENT if active else INK)
+
 func _heading(title: String, detail: String) -> void:
 	_caption(title, Rect2(22, 40, 596, 40), 28, INK)
 	_caption(detail, Rect2(22, 82, 596, 24), 13, MUTED)
@@ -205,13 +232,15 @@ func _caption(value: String, rect: Rect2, font_size: int, color: Color) -> Label
 	surface.add_child(label)
 	return label
 
-func _button(value: String, index: int, rect: Rect2, disabled: bool = false) -> void:
+func _button(value: String, index: int, rect: Rect2, disabled: bool = false) -> Button:
 	var button := Button.new()
 	button.text = value
 	button.position = rect.position
 	button.size = rect.size
 	button.disabled = disabled
 	button.add_theme_font_size_override(&"font_size", 13)
-	button.pressed.connect(func() -> void: selected.emit(index))
+	if index >= 0:
+		button.pressed.connect(func() -> void: selected.emit(index))
 	surface.add_child(button)
 	buttons.append(button)
+	return button

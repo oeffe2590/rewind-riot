@@ -100,7 +100,9 @@ func title() -> String:
 	return "BULLDOZER" if current.style == Style.BULL else "SWEEPER"
 
 func _gate(arena: Arena, preferred: int) -> Vector2:
-	var gates: Array[Vector2] = [Vector2(70, 65), Vector2(570, 65), Vector2(570, 294), Vector2(70, 294)]
+	var first: Vector2 = arena.field.position + Vector2(54, 13)
+	var last: Vector2 = arena.field.end - Vector2(54, 16)
+	var gates: Array[Vector2] = [first, Vector2(last.x, first.y), last, Vector2(first.x, last.y)]
 	var gate: Vector2 = gates[preferred]
 	if arena.player_position.distance_to(gate) < 115.0:
 		gate = gates[(preferred + 2) % gates.size()]
