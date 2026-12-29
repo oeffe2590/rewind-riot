@@ -15,9 +15,12 @@ const MAX_FLYING_ENEMIES: int = 4
 const KNOX_SHIELD_TICKS: int = 26
 
 enum Faction { PLAYER, ECHO, HOSTILE }
-enum EnemyPattern { STANDARD, CHARGER, STRAFER, REVENANT, ELITE }
+enum EnemyPattern { STANDARD, CHARGER, STRAFER, REVENANT, ELITE, INTERCEPTOR, MAGNET, SPLITTER, SHIELD_BEARER, TRAPPER, SHARD }
 
 class Enemy:
+	var has_been_puppet: bool
+	var special_tick: int
+	var special_target: Vector2
 	var position: Vector2
 	var is_ranged: bool
 	var pattern: EnemyPattern
@@ -619,7 +622,7 @@ func _inside_chain_triangle(a: Vector2, b: Vector2, c: Vector2) -> bool:
 	return (ab >= 0.0 and bc >= 0.0 and ca >= 0.0) or (ab <= 0.0 and bc <= 0.0 and ca <= 0.0)
 
 func _sweep_ball(ball: Roxy.Ball) -> void:
-	var hit_radius: float = Roxy.BALL_RADIUS + ENEMY_RADIUS
+	var hit_radius: float = _ball_radius(ball) + ENEMY_RADIUS
 	var overlap_squared: float = hit_radius * hit_radius
 	var origin: Vector2 = ball.previous_position
 	var end: Vector2 = ball.position
@@ -634,7 +637,7 @@ func _sweep_ball(ball: Roxy.Ball) -> void:
 	for row: int in range(first_cell.y, last_cell.y + 1):
 		for column: int in range(first_cell.x, last_cell.x + 1):
 			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
-				if enemy.health <= 0:
+				if enemy.health <= 0 or enemy.is_captured:
 					continue
 				var relative_end: Vector2 = end - enemy.position
 				var overlaps: bool = relative_end.length_squared() <= overlap_squared
@@ -655,6 +658,9 @@ func _sweep_ball(ball: Roxy.Ball) -> void:
 				roxy.register_hit(variant, tick)
 				_show_effect(24.0, enemy.position)
 	ball.contacts = next_contacts
+
+func _ball_radius(_ball: Roxy.Ball) -> float:
+	return Roxy.BALL_RADIUS
 
 func _ball_damage(ball: Roxy.Ball) -> int:
 	return 2 + floori(ball.swing_speed / 210.0) + floori(roxy.combo / 2.0)
@@ -706,8 +712,7 @@ func _update_projectiles() -> void:
 		else:
 			var enemy: Enemy = _find_hit(origin, end)
 			if enemy != null:
-				enemy.health -= projectile.damage
-				enemy.hit_ticks = 5
+				_hit_enemy_with_projectile(enemy, projectile)
 				did_hit = true
 		if not did_hit and boundary.has_point(end):
 			projectile.position = end
@@ -716,12 +721,20 @@ func _update_projectiles() -> void:
 	projectiles.resize(survivors)
 	_remove_defeated_enemies()
 
+func _hit_enemy_with_projectile(enemy: Enemy, projectile: Projectile) -> void:
+	enemy.health -= projectile.damage
+	enemy.hit_ticks = 5
+
+func _grants_kill_reward(_enemy: Enemy) -> bool:
+	return true
+
 func _remove_defeated_enemies() -> void:
 	var survivors: int = 0
 	for enemy: Enemy in enemies:
 		if enemy.health <= 0:
-			crystals.append(enemy.position)
-			kills += 1
+			if _grants_kill_reward(enemy):
+				crystals.append(enemy.position)
+				kills += 1
 			_on_enemy_killed(enemy)
 		else:
 			enemies[survivors] = enemy

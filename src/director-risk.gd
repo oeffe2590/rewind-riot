@@ -19,6 +19,8 @@ class Pile:
 	var bounces_left: int
 	var is_player_inside: bool
 	var previous_position: Vector2
+	var is_split: bool
+	var has_suction: bool
 
 var meter: float
 var recovery: int
@@ -42,6 +44,15 @@ var snap_hit_player: bool
 var pushback: Vector2
 var surge: float
 var last_knox_danger_tick: int = -100
+var fracture_chase_ticks: int
+var bowling_alley: bool
+var critical_mass: bool
+var gravity_assist: bool
+var cannonball_ready_at: int
+var split_count: int
+var critical_count: int
+var critical_splits: int
+var cannonball_count: int
 
 func reset() -> void:
 	meter = 0.0
@@ -58,6 +69,12 @@ func reset() -> void:
 	pushback = Vector2.ZERO
 	surge = 0.0
 	last_knox_danger_tick = -100
+	fracture_chase_ticks = 0
+	cannonball_ready_at = 0
+	split_count = 0
+	critical_count = 0
+	critical_splits = 0
+	cannonball_count = 0
 
 func echo_input(arena: Arena, pressed: bool, held: bool, stabilizer: int) -> int:
 	overcharge = maxi(0, overcharge - 1)
@@ -93,29 +110,41 @@ func _open_fracture(arena: Arena) -> void:
 	overcharge = 0
 	arena.change_mode(Arena.Tape.Mode.ORIGINAL)
 
-func step_fracture(arena: Arena, damage_bonus: int) -> void:
+func step_fracture(arena: Arena, damage_bonus: int, chase: bool = false) -> void:
 	if fracture.is_empty():
 		return
 	if fracture_warning > 0:
 		fracture_warning -= 1
 		return
+	if chase and fracture_index == fracture.size() - 1:
+		var next: Vector2 = fracture_position.move_toward(arena.player_position, 2.85)
+		_fracture_strike(arena, fracture_position, next, damage_bonus)
+		fracture_position = next
+		fracture_chase_ticks += 1
+		if fracture_chase_ticks < 48:
+			return
 	var end: int = mini(fracture.size() - 1, fracture_index + FRACTURE_STEPS)
 	for index: int in range(fracture_index, end):
 		var origin: Vector2 = fracture[index]
 		var destination: Vector2 = fracture[index + 1]
-		for enemy: Arena.Enemy in arena.enemies:
-			if not fracture_hits.has(enemy) and arena._hit_fraction(origin, destination, enemy.position, 16.0) <= 1.0:
-				fracture_hits[enemy] = true
-				arena._knock_enemy(enemy, Vector2.ZERO, 4 + damage_bonus, 0.0, 0)
-		if not fracture_hit_player and arena._hit_fraction(origin, destination, arena.player_position, 13.0) <= 1.0:
-			fracture_hit_player = true
-			_risk_damage(arena, 2)
+		_fracture_strike(arena, origin, destination, damage_bonus)
 	fracture_index = end
-	fracture_position = fracture[end]
-	if end == fracture.size() - 1:
+	if fracture_chase_ticks == 0:
+		fracture_position = fracture[end]
+	if end == fracture.size() - 1 and (not chase or fracture_chase_ticks >= 48):
 		arena._show_effect(27.0, fracture_position)
 		fracture.clear()
 		fracture_hits.clear()
+		fracture_chase_ticks = 0
+
+func _fracture_strike(arena: Arena, origin: Vector2, destination: Vector2, damage_bonus: int) -> void:
+	for enemy: Arena.Enemy in arena.enemies:
+		if not fracture_hits.has(enemy) and arena._hit_fraction(origin, destination, enemy.position, 16.0) <= 1.0:
+			fracture_hits[enemy] = true
+			arena._knock_enemy(enemy, Vector2.ZERO, 4 + damage_bonus, 0.0, 0)
+	if not fracture_hit_player and arena._hit_fraction(origin, destination, arena.player_position, 13.0) <= 1.0:
+		fracture_hit_player = true
+		_risk_damage(arena, 2)
 
 func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, metal: int,
 		impact_bonus: int, damage_bonus: int) -> void:
@@ -142,7 +171,9 @@ func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, 
 		var destination: Vector2 = arena.player_position + pushing.direction * Knox.PILE_OFFSET
 		arena.shield_ticks = maxi(arena.shield_ticks, 2)
 		if _advance(arena, pushing, destination, radius):
-			_explode(arena, pushing, radius, impact_bonus, damage_bonus)
+			var wall: Vector2 = (destination - pushing.position).sign()
+			if not _split(arena, pushing, wall):
+				_explode(arena, pushing, radius, impact_bonus, damage_bonus)
 			pushing = null
 
 	for pile: Pile in piles.duplicate():
@@ -156,7 +187,9 @@ func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, 
 		var destination: Vector2 = pile.position + pile.direction * full_step * speed_factor * boost
 		pile.age += 1
 		var hit_wall: bool = _advance(arena, pile, destination, radius)
-		if pile.age >= 960 or (hit_wall and pile.bounces_left == 0):
+		if hit_wall and _split(arena, pile, (destination - pile.position).sign()):
+			continue
+		if pile.age >= (240 if pile.is_split else 960) or (hit_wall and pile.bounces_left == 0):
 			_explode(arena, pile, radius, impact_bonus, damage_bonus)
 			piles.erase(pile)
 		elif hit_wall:
@@ -210,12 +243,68 @@ func _advance(arena: Arena, pile: Pile, destination: Vector2, radius: float) -> 
 	var bounds: Rect2 = Arena.FIELD.grow(-radius)
 	pile.position = destination.clamp(bounds.position, bounds.end)
 	_gather(arena, pile, previous, pile.position, radius, Vector2.ZERO)
+	if critical_mass and pile.captives.size() >= 15 and not pile.has_suction:
+		pile.has_suction = true
+		critical_count += 1
+	if pile.has_suction:
+		var suction_radius: float = 102.0 if gravity_assist else 68.0
+		for enemy: Arena.Enemy in arena.enemies:
+			if not enemy.is_captured and enemy.health > 0 and enemy.position.distance_squared_to(pile.position) < suction_radius * suction_radius:
+				enemy.position = enemy.position.move_toward(pile.position, 2.8 if gravity_assist else 1.75)
 	var enemy_bounds: Rect2 = Arena.FIELD.grow(-Arena.ENEMY_RADIUS)
 	for index: int in range(pile.captives.size()):
 		var enemy: Arena.Enemy = pile.captives[index]
 		var slot: Vector2 = pile.position + Vector2.from_angle(index * 2.4) * sqrt(float(index)) * 6.5
 		enemy.position = enemy.position.move_toward(slot.clamp(enemy_bounds.position, enemy_bounds.end), 9.0)
 	return (destination - pile.position).dot(pile.direction) > 0.01
+
+func launch_knox(arena: Arena) -> void:
+	if arena.tick < cannonball_ready_at:
+		return
+	for pile: Pile in piles:
+		var offset: Vector2 = arena.player_position - pile.position
+		if offset.length() > arena.knox.pile_radius(pile.captives.size()) + 26.0 or offset == Vector2.ZERO:
+			continue
+		var away: Vector2 = offset.normalized()
+		if away.dot(pile.direction) > PILE_FRONT_DOT:
+			continue
+		pushback = away * 435.0
+		arena.knox.charge = maxf(arena.knox.charge, 0.51)
+		arena._show_effect(33.0)
+		cannonball_ready_at = arena.tick + 98
+		cannonball_count += 1
+		arena.ability_count += 1
+		return
+
+func _split(arena: Arena, parent: Pile, wall: Vector2) -> bool:
+	if not bowling_alley or parent.is_split or parent.captives.size() < 2:
+		return false
+	var is_rolling: bool = piles.has(parent)
+	if piles.size() + (1 if is_rolling else 2) > MAX_ROLLING_PILES:
+		return false
+	piles.erase(parent)
+	var inward := Vector2(-wall.x, -wall.y).normalized()
+	var children: Array[Pile] = []
+	for side: int in [-1, 1]:
+		var child := Pile.new()
+		child.is_split = true
+		child.has_suction = parent.has_suction
+		child.position = parent.position
+		child.previous_position = child.position
+		child.direction = inward.rotated(side * 0.93)
+		child.bounces_left = 1 if child.has_suction and gravity_assist else 0
+		child.protected_until = arena.tick + 22
+		child.boost_until = arena.tick + 54
+		children.append(child)
+		piles.append(child)
+	for index: int in range(parent.captives.size()):
+		children[index % 2].captives.append(parent.captives[index])
+	parent.captives.clear()
+	split_count += 1
+	if parent.has_suction and gravity_assist:
+		critical_splits += 1
+	arena._show_effect(44.0, parent.position)
+	return true
 
 func _gather(arena: Arena, pile: Pile, start: Vector2, end: Vector2, radius: float, frontal: Vector2) -> void:
 	var first: Vector2i = arena._grid_cell(start.min(end) - Vector2.ONE * radius)
@@ -237,6 +326,8 @@ func _resolve_pile_collision(arena: Arena, helmet: int, impact_bonus: int, damag
 		for right_index: int in range(left_index + 1, piles.size()):
 			var right: Pile = piles[right_index]
 			var right_radius: float = arena.knox.pile_radius(right.captives.size())
+			if left.is_split and right.is_split and (left.age < 55 or right.age < 55):
+				continue
 			if left.position.distance_to(right.position) > left_radius + right_radius:
 				continue
 			var center: Vector2 = (left.position + right.position) * 0.5

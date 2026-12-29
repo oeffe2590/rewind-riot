@@ -67,10 +67,13 @@ func _test_pressure() -> void:
 		state.run.wave = wave - 1
 		state.run.offers = [State.Catalog.films()[1]]
 		state.begin_scene(0)
+		var current: int = 0
 		for frame: int in range(Run.WAVE_TICKS):
 			state.tick = frame
+			state.run.wave_tick = frame
 			state._update_wave()
-		var current: int = state.enemies.size()
+			current += state.enemies.size()
+			state.enemies.clear()
 		_check(current > count, "Later wave spawns more regular enemies (%d → %d)" % [count, current])
 		count = current
 		state.enemies.clear()
@@ -80,7 +83,7 @@ func _test_pressure() -> void:
 		var travel: float = enemy.position.x - 140.0
 		_check(travel > previous_travel, "Same melee type is quicker in later waves")
 		previous_travel = travel
-		_check(enemy.health == [1, 1, 2, 2, 3][wave - 1], "Documented health curve")
+		_check(enemy.health == [1, 1, 2, 2, 3, 3, 3, 4, 4, 4][wave - 1], "Documented health curve")
 
 func _check(condition: bool, message: String) -> void:
 	checks += 1

@@ -34,8 +34,8 @@ func _test_run(kind: State.Fighter.Kind) -> void:
 		state.step(Vector2.RIGHT, Vector2.ZERO)
 		_check(state.tick == tick, "The world stays frozen between scenes and at the ending")
 		if wave == Run.WAVE_COUNT:
-			_check(state.run.phase == Run.Phase.WON and state.run.stunts.size() == 5,
-				"Fifth wave ends with five permanent stunts and victory")
+			_check(state.run.phase == Run.Phase.WON and state.run.stunts.size() == Run.WAVE_COUNT,
+				"Final wave ends with ten permanent stunts and victory")
 			break
 		while state.run.phase == Run.Phase.LEVEL:
 			var previous_level: int = state.run.level

@@ -1,6 +1,6 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.5 führt Echo, Knox oder Roxy durch fünf Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.6 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
 
 ## Director’s Cut starten
 
@@ -12,7 +12,7 @@ Wähle die Figur und einen der drei Startfilme. Ohne Seed startet ein neuer Zufa
 | --- | --- | --- |
 | Bewegen | WASD | Linker Stick |
 | Echo vorübergehend manuell zielen | Linke Maustaste im Spielfeld halten | Rechter Stick |
-| Echo überladen / Roxys Kette verankern | Leertaste | X |
+| Echo überladen / Roxys Kette verankern / Knox mit Human Cannonball katapultieren | Leertaste | X |
 | Menü bedienen | Maus oder Pfeiltasten und Enter | Steuerkreuz und A |
 | Labor von der Besetzung aus öffnen | F1 | Back |
 | Pause / Fortsetzen | Esc oder R | Start |
@@ -21,17 +21,25 @@ Wähle die Figur und einen der drei Startfilme. Ohne Seed startet ein neuer Zufa
 - **Knox – Controlled Chaos.** Mit Anlauf sammeln und scharf abbiegen. An die Flanke zum Umlenken, von hinten zum Beschleunigen. Die rote Front stößt Knox zurück. Zusammenstoßende Lawinen explodieren.
 - **Roxy – Breaking Point.** Die Fähigkeit halten, um die Kugel zu verankern. Unter hohem Zug loslassen, um den Angriff zu verstärken. Bei voller Spannung schießt die Kugel über Roxy hinaus.
 
-Kills zahlen Credits aus. Blaue Kristalle liefern EP, wenn die Figur nah genug vorbeiläuft. Der CUT stoppt den Kampf. Ab dem ersten CUT zeigt der Shop den Kontostand, die aktuellen Preise und den Preis des nächsten Neuwürfelns. Du kannst direkt zur Filmwahl weitergehen. Nach Welle 5 zeigt der Abspann den Run und seinen Seed.
+Kills zahlen Credits aus. Blaue Kristalle liefern EP, wenn die Figur nah genug vorbeiläuft. Der CUT stoppt den Kampf. Ab dem ersten CUT zeigt der Shop den Kontostand, die aktuellen Preise und den Preis des nächsten Neuwürfelns. Du kannst direkt zur Filmwahl weitergehen. Nach Welle 10 zeigt der Abspann den Run und seinen Seed.
 
 ### Schauplätze und Gegnerdruck
 
 Die erste überlebte Welle gibt fünf EP und öffnet die erste Levelwahl. Jede gewählte Levelkarte kombiniert ein dauerhaftes Upgrade mit einem Schauplatz für die nächste Welle. Mehrere gewählte Schauplätze teilen deren 30 Sekunden untereinander auf. Name und Vorteil stehen beim jeweiligen Aufbau unten in der Arena. Die Filmkarte bestimmt weiterhin die Gefahr für die gesamte Welle plus einen dauerhaften Stunt.
 
-Der reguläre Spawnabstand sinkt von 86 auf 74, 63, 53 und 39 Simulationsschritte. Derselbe Gegnertyp wird pro Welle schneller und erhält ab Welle 3 sowie ab Welle 5 je einen zusätzlichen LP. Der rote Rautenläufer zeigt seinen Anlauf an. Der orange Ringläufer bewegt sich seitlich um die Figur und schießt.
+Der Spawnabstand sinkt von 86 auf 24 Simulationsschritte. Reguläre Gegner werden pro Welle schneller und erhalten ab Welle 3, 5 und 8 je einen zusätzlichen LP. Ab Welle 4 zeigen orange Kreise zusätzliche Gruppen an. Die Pause zeigt die aktuelle Gefahr und alle aktiven Stunts. Zwölf Filme liefern bis zur letzten Szene jeweils drei noch ungewählte Angebote.
+
+| Neu ab | Gegner | Hinweis und Konter |
+| --- | --- | --- |
+| 2 | Interceptor | Die gestrichelte Linie endet dort, wo er deinen Laufweg schneiden will. Wechsle nach der Warnung die Richtung. |
+| 3 | Splitter | Die Doppelraute zerfällt beim Tod in zwei schnelle Splitter mit je 1 LP. Die Splitter liefern keine weiteren Credits oder EP. |
+| 4 | Magnet | Der violette Ring pulsiert, bevor er andere Gegner heranzieht. Nutze das Gedränge für Lawine, Kette oder Flächenschaden. |
+| 5 | Shield Bearer | Der blaue Schild deckt die Front und benachbarte Gegner dahinter gegen Schüsse. Laufe um den Schild oder fange die Gruppe mit Lawine oder Kette. |
+| 6 | Trapper | Orange Kreise laufen heiß und werden kurz rot. Verlass den Kreis vor der Aktivierung. Jede Falle kann nur einmal auslösen. |
 
 ### Elitegegner
 
-Zwei Eliten erscheinen ab Welle 2 an angekündigten Eingängen. Seed, Welle, Zeitpunkt und Eingang bestimmen die Begegnungen. **Bulldozer** markiert seine gerade Anlaufspur. **Sweeper** markiert den Fächer vor seiner Salve. Die erste mögliche Begegnung hat 9 LP für Echo und 6 LP für Knox und Roxy, dazu je 1 LP pro späterer Welle. Normale Angriffe, Lawinen und die eingezogene Kette können beide Eliten bezwingen. Nach dem Lösen bleibt eine überlebende Elite kurz fangsicher und bekommt Abstand. Der Sieg bringt 3 Credits und 2 EP. Eine noch lebende Elite verschwindet beim CUT.
+Drei Eliten erscheinen in je einer Szene der Bereiche 2–3, 5–6 und 8–10 an angekündigten Eingängen. Seed, Welle, Zeitpunkt und Eingang bestimmen die Begegnungen. **Bulldozer** markiert seine gerade Anlaufspur. **Sweeper** markiert den Fächer vor seiner Salve. Die erste mögliche Begegnung hat 9 LP für Echo und 6 LP für Knox und Roxy, dazu je 1 LP pro späterer Welle bis Welle 8. Normale Angriffe, Lawinen und die eingezogene Kette können beide Eliten bezwingen. Nach dem Lösen bleibt eine überlebende Elite kurz fangsicher und bekommt Abstand. Der Sieg bringt 3 Credits und 2 EP. Eine noch lebende Elite verschwindet beim CUT.
 
 ### Preise in der Videothek
 
@@ -40,6 +48,18 @@ Je vier Kills bringen einen Credit. Abgeschlossene Szenen bringen vor dem nächs
 - Waren kosten `ceil(Basispreis × (1 + 0,25 × (Welle − 1))) + Käufe + Neuwürfe`.
 - Neuwürfeln kostet `4 + 2 × (Welle − 1) + Käufe + 2 × Neuwürfe` und wird nur angeboten, wenn eine neue nutzbare Karte im Pool liegt.
 - Die Zähler gelten für erfolgreiche Aktionen im gesamten Run. First Aid und steigerbare Waren können nach einem CUT wieder in der Auslage erscheinen. Gekaufte Karten lassen sich in derselben Auslage nicht erneut abrechnen. Levelwahl und Filmwahl kosten keine Credits.
+
+### Kombinationen mit Seed 2590 ausprobieren
+
+Die unterste Karte im normalen CUT-Shop ist für ein noch verfügbares Spezialitem deiner Figur reserviert. Die ersten drei Käufe sind mit diesem Seed wenn du unterwegs Gegner erledigst bezahlbar. Die Reihenfolge unten lässt sich im HUD und in der Pause kontrollieren.
+
+| Figur | CUT 1 → 2 → 3 | So löst du die Kombination aus |
+| --- | --- | --- |
+| Echo | Butterfly Effect → Déjà Vu → Broken Timeline | Lass Kopien im Lauf schießen. Halte ab Welle 3 Space oder X, bis der Zeitbruch startet. Auch die kurzlebigen Nachbilder explodieren. Laufe quer zur roten Spur weiter, weil der Bruch nach dem Ende der Aufnahme kurz aufschließt. |
+| Knox | Critical Mass → Bowling Alley → Human Cannonball | Wähle **Beyond Gravity** als Startfilm. Ab Welle 4 warnen orange Kreise vor kompakten Gruppen. Richte deinen Anlauf auf die Mitte einer Gruppe und schiebe durch mehrere Reihen. Ab 15 Gefangenen zeigt der zusätzliche Ring den Sog. Halte die Lawine Richtung Wand, beide Teilgruppen übernehmen dort den verstärkten Sog. Space oder X katapultiert dich von der Flanke oder vom Heck weg. |
+| Roxy | Spiderweb → Puppeteer → Double Trouble | Schwenke eine verankerte Leine durch die Gruppe und lass sie rechtzeitig los. Im Netz haftende Gegner werden zu kurzlebigen Helfern und schlagen auf nahe Verfolger ein. Die kleinere Kugel schwingt auch bei verankerter Hauptkugel. |
+
+Für den ersten Durchlauf helfen kurze Runden mit Platz zum Wenden. Bei Roxy lohnt es sich, in CUT 4 oder 5 bei Bedarf First Aid einzukaufen. Die genauen Filmfolgen der drei geprüften Runs stehen in `build/director-playthrough-test-v0.6.log`.
 
 ## Figuren und Varianten im Labor vergleichen
 
@@ -106,6 +126,7 @@ Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle
 ./run-local --headless --script res://tests/director-set-test.gd
 ./run-local --headless --script res://tests/director-playthrough-test.gd
 ./run-local --headless --script res://tests/director-elite-test.gd
+./run-local --headless --script res://tests/director-expansion-test.gd
 capture_directory="$(mktemp -d)"
 ./run-local --script res://tests/arena-visual-test.gd -- "$capture_directory"
 ./run-local --script res://tests/director-visual-test.gd -- "$capture_directory"

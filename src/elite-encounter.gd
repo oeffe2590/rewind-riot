@@ -25,9 +25,10 @@ func prepare(seed_value: int) -> void:
 	rng.seed = seed_value + 4817
 	schedule.clear()
 	var early: int = rng.randi_range(2, 3)
-	var late: int = rng.randi_range(early + 1, 5)
+	var middle: int = rng.randi_range(5, 6)
+	var late: int = rng.randi_range(8, 10)
 	var style: Style = rng.randi_range(0, 1) as Style
-	for wave: int in [early, late]:
+	for wave: int in [early, middle, late]:
 		var arrival := Arrival.new()
 		arrival.wave = wave
 		arrival.tick = rng.randi_range(430, 975)
@@ -59,7 +60,7 @@ func update(arena: Arena, wave_tick: int) -> void:
 	arena.add_enemy(gate_position, false)
 	enemy = arena.enemies.back()
 	enemy.pattern = Arena.EnemyPattern.ELITE
-	maximum_health = (9 if arena.fighter == Arena.Fighter.Kind.ECHO else 6) + (arena.wave - 2)
+	maximum_health = (9 if arena.fighter == Arena.Fighter.Kind.ECHO else 6) + mini(arena.wave - 2, 6)
 	enemy.health = maximum_health
 	strike_tick = arena.tick + 105
 
@@ -85,11 +86,11 @@ func move(arena: Arena, direction: Vector2, distance_squared: float, speed: floa
 			return
 	else:
 		for lane: int in [-2, -1, 0, 1, 2]:
-			var velocity: Vector2 = strike_direction.rotated(lane * 0.24) * (146.0 + 7.0 * (arena.wave - 2))
+			var velocity: Vector2 = strike_direction.rotated(lane * 0.24) * (146.0 + 7.0 * mini(arena.wave - 2, 5))
 			arena.add_projectile(enemy.position, velocity, Arena.Faction.HOSTILE, 1)
 		arena._show_effect(30.0, enemy.position)
 	winding_up = false
-	strike_tick = arena.tick + (97 if distance_squared < 120.0 * 120.0 else 128) - 5 * (arena.wave - 2)
+	strike_tick = arena.tick + (97 if distance_squared < 120.0 * 120.0 else 128) - 5 * mini(arena.wave - 2, 5)
 
 func capture(arena: Arena) -> void:
 	winding_up = false

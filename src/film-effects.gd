@@ -3,7 +3,7 @@ extends RefCounted
 const Arena = preload("res://src/arena-state.gd")
 const Run = preload("res://src/director-run.gd")
 
-enum CueKind { SALVO, BARREL, BLACKOUT, STAMPEDE }
+enum CueKind { SALVO, BARREL, BLACKOUT, STAMPEDE, EXTRA }
 
 class Cue:
 	var kind: CueKind
@@ -32,6 +32,9 @@ var activated: Dictionary[StringName, int] = {}
 var field_center: Vector2
 var field_radius: float
 var field_id: StringName
+var previous_move: Vector2
+var crosswind_boost: int
+var crosswind_ready_at: int
 var rng := RandomNumberGenerator.new()
 
 func reset_run(run_seed: int) -> void:
@@ -46,8 +49,25 @@ func reset_scene() -> void:
 	fallen.clear()
 	wake.clear()
 	field_id = &""
+	previous_move = Vector2.ZERO
+	crosswind_boost = 0
+	crosswind_ready_at = 0
 
 func move_player(arena: Arena, run: Run, move: Vector2) -> Vector2:
+	if run.film.id == &"crosswind":
+		var wind: float = -1.0 if run.wave_tick % 480 < 240 else 1.0
+		field_id = &"crosswind"
+		field_center = Vector2(Arena.FIELD.get_center().x, wind)
+		if (arena.player_position.x - field_center.x) * wind < 0 and move.x * wind < 0:
+			move.x *= 0.58
+	crosswind_boost = maxi(0, crosswind_boost - 1)
+	if run.has_stunt(&"crosswind") and move.length_squared() > 0.25:
+		var direction: Vector2 = move.normalized()
+		if previous_move != Vector2.ZERO and direction.dot(previous_move) < 0.35 and arena.tick >= crosswind_ready_at:
+			crosswind_boost = 20
+			crosswind_ready_at = arena.tick + 110
+			_register(&"crosswind")
+		previous_move = direction
 	if run.film.id == &"gravity" or run.film.id == &"frozen":
 		var previous: StringName = field_id
 		field_id = run.film.id
@@ -101,6 +121,18 @@ func step(arena: Arena, run: Run) -> void:
 		&"pinball":
 			if frame % 219 == 65:
 				_bounce(Vector2(28, 72), Vector2(2.0, rng.randf_range(0.7, 1.4)).normalized() * 205.0, false)
+		&"hot_set":
+			if frame % 275 == 105:
+				for offset: Vector2 in [Vector2(-39, 0), Vector2(39, 0)]:
+					_cue(CueKind.BARREL, _target(arena) + offset, Vector2.ZERO, frame + 55, 27.0)
+		&"strobe":
+			if frame % 255 == 78:
+				_cue(CueKind.BLACKOUT, _target(arena) + arena.player_facing * 21.0, Vector2.ZERO, frame + 48, 39.0)
+		&"backlot":
+			if frame % 310 == 110:
+				var entry: Vector2 = arena.player_position.lerp(Arena.FIELD.get_center(), 0.35)
+				for offset: Vector2 in [Vector2(-57, -22), Vector2(57, 22)]:
+					_cue(CueKind.EXTRA, entry + offset, Vector2.ZERO, frame + 53, 17.0)
 		&"midnight":
 			if not fallen.is_empty() and frame % 148 == 110:
 				arena.add_enemy(fallen[0], false)
@@ -139,6 +171,9 @@ func on_kill(arena: Arena, run: Run, enemy: Arena.Enemy, kill_number: int) -> vo
 		ally.position = origin
 		allies.append(ally)
 		_register(&"midnight")
+	if run.has_stunt(&"hot_set") and kill_number % 8 == 0:
+		_blast(arena, origin, 57.0, 1, false)
+		_register(&"hot_set")
 	if run.has_stunt(&"action") and kill_number % 5 == 0:
 		_blast(arena, origin, 47.0, 3, false)
 		_register(&"action")
@@ -175,6 +210,8 @@ func _fire_cue(arena: Arena, cue: Cue) -> void:
 				Arena.Faction.HOSTILE, 1)
 		CueKind.BARREL:
 			_blast(arena, cue.position, cue.radius, 4, true)
+		CueKind.EXTRA:
+			arena.add_enemy(cue.position, false)
 		CueKind.BLACKOUT:
 			_blast(arena, cue.position, cue.radius, 1, true)
 

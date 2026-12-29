@@ -3,7 +3,7 @@ extends RefCounted
 const Catalog = preload("res://src/run-catalog.gd")
 const LevelSet = preload("res://src/level-set.gd")
 const WAVE_TICKS: int = 30 * 60
-const WAVE_COUNT: int = 5
+const WAVE_COUNT: int = 10
 const REROLL_PRICE: int = 4
 const LEVEL_XP: int = 5
 const KILLS_PER_PAY: int = 4
@@ -63,6 +63,11 @@ func open_films() -> void:
 		if not has_stunt(card.id):
 			pool.append(card)
 	offers = _draw(pool)
+	if fighter == 1 and wave == 0 and not offers.any(func(card: Catalog.Card) -> bool: return card.id == &"gravity"):
+		for card: Catalog.Card in pool:
+			if card.id == &"gravity":
+				offers[2] = card
+				break
 
 func begin_scene(index: int) -> bool:
 	if phase != Phase.FILM or not _has_offer(index) or wave >= WAVE_COUNT:
@@ -115,7 +120,16 @@ func choose_upgrade(index: int) -> Catalog.Card:
 func open_shop() -> void:
 	phase = Phase.SHOP
 	purchased.clear()
-	offers = _draw(_shop_pool(true))
+	var pool: Array[Catalog.Card] = _shop_pool(true)
+	var specials: Array[Catalog.Card] = _for_fighter(Catalog.specials())
+	for offset: int in range(specials.size()):
+		var featured: Catalog.Card = specials[(wave - 1 + offset) % specials.size()]
+		if not bought_unique.has(featured.id):
+			pool = pool.filter(func(card: Catalog.Card) -> bool: return card.id != featured.id)
+			offers = _draw(pool)
+			offers[2] = featured
+			return
+	offers = _draw(pool)
 
 func buy(index: int, can_heal: bool) -> Catalog.Card:
 	if phase != Phase.SHOP or not _has_offer(index):
@@ -163,6 +177,13 @@ func reroll(can_heal: bool) -> bool:
 
 func rank(id: StringName) -> int:
 	return upgrades.get(id, 0)
+
+func active_specials() -> PackedStringArray:
+	var names: PackedStringArray = []
+	for card: Catalog.Card in Catalog.specials():
+		if bought_unique.has(card.id):
+			names.append(card.title)
+	return names
 
 func has_stunt(id: StringName) -> bool:
 	for card: Catalog.Card in stunts:

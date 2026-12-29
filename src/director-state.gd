@@ -4,16 +4,20 @@ const Run = preload("res://src/director-run.gd")
 const Catalog = Run.Catalog
 const Risk = preload("res://src/director-risk.gd")
 const Films = preload("res://src/film-effects.gd")
+const Props = preload("res://src/director-props.gd")
+const Enemies = preload("res://src/director-enemies.gd")
 const Elite = preload("res://src/elite-encounter.gd")
-const SPAWN_INTERVALS: Array[int] = [86, 74, 63, 53, 39]
-const WAVE_SPEED_BONUS: Array[float] = [0.0, 3.0, 6.0, 9.0, 13.0]
-const WAVE_HEALTH_BONUS: Array[int] = [0, 0, 1, 1, 2]
+const SPAWN_INTERVALS: Array[int] = [86, 74, 63, 53, 43, 38, 34, 30, 27, 24]
+const WAVE_SPEED_BONUS: Array[float] = [0.0, 3.0, 6.0, 9.0, 13.0, 15.0, 17.0, 19.0, 21.0, 23.0]
+const WAVE_HEALTH_BONUS: Array[int] = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3]
 const OPENING_XP: int = 5
 const DEFAULTS = preload("res://src/default-settings.tres")
 
 var run := Run.new()
 var risk := Risk.new()
+var props := Props.new()
 var films := Films.new()
+var enemy_roles := Enemies.new()
 var elite := Elite.new()
 var sets := Run.LevelSet.new()
 var previous_player_position: Vector2
@@ -31,9 +35,11 @@ func prepare(kind: Fighter.Kind, run_seed: int) -> void:
 	run.prepare(kind, run_seed)
 	films.reset_run(run_seed)
 	elite.prepare(run_seed)
+	enemy_roles.reset()
 	pending_kills.clear()
 	sets.reset()
 	risk.reset()
+	props.reset()
 	anchor_needs_release = false
 	roxy.anchor_limit = Roxy.MAX_CHAIN_LENGTH
 	reset(rules, core, kind)
@@ -43,9 +49,12 @@ func begin_scene(index: int) -> bool:
 		return false
 	films.reset_scene()
 	elite.reset_scene()
+	enemy_roles.reset()
+	shield_ticks = 0
 	pending_kills.clear()
 	sets.reset()
 	risk.reset()
+	props.reset()
 	anchor_needs_release = false
 	enemies.clear()
 	projectiles.clear()
@@ -54,16 +63,28 @@ func begin_scene(index: int) -> bool:
 	player_position = FIELD.get_center()
 	_reset_ability()
 	_start_wave(run.wave)
+	risk.bowling_alley = run.rank(&"bowling_alley") > 0
+	risk.critical_mass = run.rank(&"critical_mass") > 0
+	risk.gravity_assist = run.has_stunt(&"gravity")
 	hit_ticks = 40
+	if run.has_stunt(&"backlot"):
+		shield_ticks = 240
 	return true
 
 func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_held: bool = false) -> void:
 	if run.phase != Run.Phase.PLAY:
 		return
 	var before: int = kills
+	enemy_roles.step(self)
 	var copy_count: int = settings.copy_count
 	if fighter == Fighter.Kind.ECHO:
+		var has_butterfly: bool = run.rank(&"butterfly") > 0
+		var copies: PackedVector2Array = tape.copies.duplicate() if has_butterfly else PackedVector2Array()
 		settings.copy_count = risk.echo_input(self, ability_pressed, ability_held, run.rank(&"stability"))
+		if risk.fracture_warning == Risk.FRACTURE_WARNING_TICKS:
+			props.break_copies(self, copies, has_butterfly)
+	elif fighter == Fighter.Kind.KNOX and ability_pressed and run.rank(&"human_cannonball") > 0:
+		risk.launch_knox(self)
 	if not ability_held:
 		anchor_needs_release = false
 	var can_anchor: bool = not anchor_needs_release and risk.recovery == 0
@@ -71,6 +92,8 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 	var movement: Vector2 = films.move_player(self, run, move)
 	var set_movement: Vector2 = sets.step(self, run.active_sets, run.wave_tick, Run.WAVE_TICKS, movement)
 	var speed: float = settings.player_speed
+	if films.crosswind_boost > 0:
+		settings.player_speed *= 1.22
 	if set_movement.length_squared() > movement.length_squared():
 		settings.player_speed *= 1.22
 	super.step(movement, aim, ability_pressed, ability_held and can_anchor)
@@ -80,6 +103,8 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 		var defeated: Array[Enemy] = pending_kills.duplicate()
 		pending_kills.clear()
 		for enemy: Enemy in defeated:
+			if enemy.pattern == EnemyPattern.SPLITTER:
+				enemy_roles.split(self, enemy)
 			recorded += 1
 			films.on_kill(self, run, enemy, recorded)
 		_remove_defeated_enemies()
@@ -112,7 +137,16 @@ func apply_card(card: Catalog.Card) -> void:
 func _update_wave() -> void:
 	if spawns_enabled:
 		elite.update(self, run.wave_tick)
-	if not spawns_enabled or tick < next_spawn_tick:
+	if spawns_enabled and wave >= 4:
+		if run.wave_tick == enemy_roles.next_pack - 52 and enemies.size() < 24:
+			_warn_pack()
+		if run.wave_tick >= enemy_roles.next_pack:
+			enemy_roles.next_pack += 580
+			if not enemy_roles.pack_positions.is_empty():
+				for position: Vector2 in enemy_roles.pack_positions:
+					add_enemy(position, false)
+				enemy_roles.pack_positions.clear()
+	if not spawns_enabled or tick < next_spawn_tick or enemies.size() >= 38:
 		return
 	var inset: Rect2 = FIELD.grow(-8.0)
 	var side: int = rng.randi_range(0, 3)
@@ -126,15 +160,30 @@ func _update_wave() -> void:
 	if spawn.distance_to(player_position) < 70.0:
 		spawn = FIELD.get_center() * 2.0 - spawn
 	var roll: float = rng.randf()
-	var ranged: bool = wave > 1 and roll < 0.12 + wave * 0.04
+	var pattern: EnemyPattern = enemy_roles.select_pattern(wave, run.wave_tick, roll)
+	var ranged: bool = pattern == EnemyPattern.STANDARD and wave > 1 and roll < minf(0.21, 0.12 + wave * 0.04)
 	add_enemy(spawn, ranged)
 	var enemy: Enemy = enemies.back()
-	if wave >= 3 and ranged and roll < 0.11:
+	if pattern != EnemyPattern.STANDARD:
+		enemy_roles.configure(enemy, pattern, tick)
+	elif wave >= 3 and ranged and roll < 0.11:
 		enemy.pattern = EnemyPattern.STRAFER
 	elif wave >= 2 and roll >= (0.73 if wave < 5 else 0.59):
 		enemy.pattern = EnemyPattern.CHARGER
 		enemy.health += 1
 	next_spawn_tick = tick + SPAWN_INTERVALS[wave - 1]
+
+func _warn_pack() -> void:
+	var bounds: Rect2 = FIELD.grow(-10.0)
+	var along: Vector2 = (FIELD.get_center() - player_position).normalized()
+	if player_position.distance_squared_to(FIELD.get_center()) < 112.0 * 112.0:
+		along = Vector2.LEFT if player_position.x > FIELD.get_center().x else Vector2.RIGHT
+	var center: Vector2 = (player_position + along * 126.0).clamp(bounds.position, bounds.end)
+	var flank: Vector2 = along.orthogonal()
+	for slot: int in range(-2, 3):
+		for depth: int in range(3 if risk.critical_mass else 2):
+			var position: Vector2 = center + flank * slot * 12.0 + along * depth * 14.0
+			enemy_roles.pack_positions.append(position.clamp(bounds.position, bounds.end))
 
 func add_enemy(position: Vector2, is_ranged: bool) -> void:
 	super.add_enemy(position, is_ranged)
@@ -152,6 +201,8 @@ func _collect_crystals() -> void:
 	for position: Vector2 in crystals:
 		if position.distance_squared_to(player_position) <= radius * radius:
 			experience += 1
+			if run.has_stunt(&"strobe"):
+				shield_ticks = maxi(shield_ticks, 13)
 		else:
 			crystals[survivors] = position
 			survivors += 1
@@ -164,12 +215,17 @@ func _update_pile(old_position: Vector2, move: Vector2) -> void:
 func _roxy_attacks(old_position: Vector2, move: Vector2, aim: Vector2, pressed: bool) -> void:
 	if risk.snap_direction != Vector2.ZERO:
 		risk.step_snap(self)
+		props.step_roxy(self, run, false)
 		_check_player_contacts()
 		return
-	if roxy.chain_phase == Roxy.ChainPhase.REELING:
+	var is_reeling: bool = roxy.chain_phase == Roxy.ChainPhase.REELING
+	if is_reeling:
 		risk.surge = maxf(risk.surge, risk.meter)
 		risk.meter = 0.0
+	props.step_roxy(self, run, is_reeling)
 	super._roxy_attacks(old_position, move, aim, pressed)
+	if run.rank(&"double_trouble") > 0:
+		props.swing_small_ball(self, player_position - old_position)
 	risk.update_tension(self, old_position, run.rank(&"stability"), run.rank(&"edge"), run.rank(&"damage"))
 	risk.apply_surge(self, run.rank(&"edge"), run.rank(&"damage"))
 	if risk.snap_direction != Vector2.ZERO:
@@ -178,15 +234,36 @@ func _roxy_attacks(old_position: Vector2, move: Vector2, aim: Vector2, pressed: 
 		risk.step_snap(self)
 
 func _ball_damage(ball: Roxy.Ball) -> int:
+	if ball == props.small_ball:
+		return 1 + floori(ball.swing_speed / 240.0) + run.rank(&"damage")
 	return super._ball_damage(ball) + run.rank(&"damage")
+
+func _ball_radius(ball: Roxy.Ball) -> float:
+	return 5.5 if ball == props.small_ball else super._ball_radius(ball)
 
 func _update_projectiles() -> void:
 	if fighter == Fighter.Kind.ECHO:
-		risk.step_fracture(self, run.rank(&"paradox") * 3)
+		var has_chase: bool = run.rank(&"broken_timeline") > 0
+		risk.step_fracture(self, run.rank(&"paradox") * 3 + (3 if has_chase else 0), has_chase)
+		if run.rank(&"deja_vu") > 0:
+			props.step_afterimages(self, risk.recovery == 0)
 	films.step(self, run)
 	super._update_projectiles()
 
+func _hit_enemy_with_projectile(enemy: Enemy, projectile: Projectile) -> void:
+	var travel: Vector2 = projectile.velocity.normalized()
+	var target: Enemy = enemy_roles.projectile_target(self, enemy, travel)
+	if target.pattern == EnemyPattern.SHIELD_BEARER and target.charge_direction.dot(travel) < -0.65:
+		_show_effect(15.0, target.position)
+		return
+	super._hit_enemy_with_projectile(target, projectile)
+
+func _grants_kill_reward(enemy: Enemy) -> bool:
+	return enemy.pattern != EnemyPattern.SHARD
+
 func _on_enemy_killed(enemy: Enemy) -> void:
+	if not _grants_kill_reward(enemy):
+		return
 	pending_kills.append(enemy)
 	if enemy.pattern == EnemyPattern.ELITE:
 		run.credits += 3
@@ -220,6 +297,8 @@ func _release_captives(captives: Array[Enemy]) -> void:
 func _move_enemy(enemy: Enemy, direction: Vector2, distance_squared: float, speed: float) -> void:
 	speed = films.manipulate_enemy(self, run, enemy, speed + WAVE_SPEED_BONUS[wave - 1])
 	speed = sets.adjust_speed(enemy, speed)
+	if props.entangles(enemy):
+		speed *= 0.57
 	if enemy.pattern == EnemyPattern.ELITE:
 		films.running_contact(self, run, previous_player_position, enemy)
 		elite.move(self, direction, distance_squared, speed)
@@ -244,4 +323,6 @@ func _move_enemy(enemy: Enemy, direction: Vector2, distance_squared: float, spee
 	elif enemy.pattern == EnemyPattern.REVENANT:
 		speed *= 1.38
 	films.running_contact(self, run, previous_player_position, enemy)
+	if enemy_roles.move(self, enemy, direction, distance_squared, speed, player_position - previous_player_position):
+		return
 	super._move_enemy(enemy, direction, distance_squared, speed)

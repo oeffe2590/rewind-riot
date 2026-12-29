@@ -49,14 +49,14 @@ func _test_prices(fighter: int) -> void:
 	_check(not run.reroll(true) and run.credits == 100 and run.reroll_price() == 10,
 		"Reroll with no new card cannot charge")
 	_check(not run.reroll(false) and run.credits == 100, "Unusable healing does not create an alternate offer")
-	run.wave = 4
+	run.wave = Run.WAVE_COUNT - 1
 	run.phase = Run.Phase.PLAY
 	run.finish_scene(120)
 	while run.phase == Run.Phase.LEVEL:
 		for card: Catalog.Card in run.offers:
 			_check(card.id not in [&"cash", &"magnet", &"heal"], "Final level draws only immediately effective cards")
 		run.choose_upgrade(0)
-	_check(run.credits == 109 and run.purchases == 2, "Levels do not change paid prices")
+	_check(run.credits == 114 and run.purchases == 2, "Levels do not change paid prices")
 	run.prepare(fighter, 2590)
 	_check(run.reroll_price() == 4 and run.item_price(vest) == 9 and run.credits == 0, "Fresh run clears all price increases")
 

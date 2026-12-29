@@ -23,10 +23,10 @@ func _test_schedules() -> void:
 	for run_seed: int in [0, 1, 2, 17, 350, 2590, 7205, 99101, 999999999]:
 		var encounter := Elite.new()
 		encounter.prepare(run_seed)
-		_check(encounter.schedule.size() == 2, "Two scheduled elites")
+		_check(encounter.schedule.size() == 3, "Three scheduled elites")
 		var first: Elite.Arrival = encounter.schedule[0]
 		var second: Elite.Arrival = encounter.schedule[1]
-		_check(first.wave in [2, 3] and second.wave > first.wave and second.wave <= 5, "One arrival per eligible wave")
+		_check(first.wave in [2, 3] and second.wave in [5, 6] and encounter.schedule[2].wave in [8, 9, 10], "One arrival per eligible wave")
 		_check(first.style != second.style and first.tick in range(430, 976) and second.tick in range(430, 976),
 			"Both styles and bounded arrival times before CUT")
 		var signature: String = _signature(encounter)

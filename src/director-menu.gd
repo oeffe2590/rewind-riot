@@ -53,9 +53,11 @@ func show_pause(state: Director) -> void:
 	_caption("Gefahr   " + film.title + " · " + film.description, Rect2(22, 111, 596, 22), 12, INK)
 	for index: int in range(state.run.stunts.size()):
 		var stunt: Run.Catalog.Card = state.run.stunts[index]
-		_caption(stunt.title + "   " + stunt.stunt, Rect2(22, 145 + index * 24, 596, 20), 11, MUTED)
-	_button("Weiterspielen", 0, Rect2(22, 292, 235, 43))
-	_button("Run beenden · Besetzung", 1, Rect2(383, 292, 235, 43))
+		var position := Vector2(22 + (index % 2) * 302, 136 + (index / 2.0 - (index % 2) * 0.5) * 30)
+		_caption(stunt.title + " · " + stunt.stunt, Rect2(position, Vector2(286, 28)), 10, MUTED)
+	_show_items(state.run, 286)
+	_button("Weiterspielen", 0, Rect2(22, 308, 235, 39))
+	_button("Run beenden · Besetzung", 1, Rect2(383, 308, 235, 39))
 	buttons[0].grab_focus()
 
 func show_phase(state: Director) -> void:
@@ -63,7 +65,7 @@ func show_phase(state: Director) -> void:
 	var run: Run = state.run
 	match run.phase:
 		Run.Phase.START:
-			_heading("Besetzung wählen", "Fünf Szenen · 30 Sekunden pro Welle")
+			_heading("Besetzung wählen", "Zehn Szenen · 30 Sekunden pro Welle")
 			_button("Echo\nTime Fracture\n\nKopien überladen.\nDer Bruch folgt dir.", 0, Rect2(22, 120, 190, 125))
 			_button("Knox\nControlled Chaos\n\nLawinen schieben.\nMeide ihre Front.", 1, Rect2(225, 120, 190, 125))
 			_button("Roxy\nBreaking Point\n\nLeine unter Zug halten.\nRechtzeitig loslassen.", 2, Rect2(428, 120, 190, 125))
@@ -99,6 +101,7 @@ func show_phase(state: Director) -> void:
 		Run.Phase.SHOP:
 			_heading("CUT!  /  Videothek", "%d Credits   ·   %d/%d LP   ·   Käufe gelten bis zum Ende" % [run.credits, state.health, state.max_health])
 			_offer_rows(run, state, true)
+			_show_items(run, 274)
 			_button("Neu würfeln · %d Cr" % run.reroll_price(), 3, Rect2(22, 299, 180, 39),
 				not run.can_reroll(state.health < state.max_health))
 			_button("Weiter zur Filmwahl", 4, Rect2(425, 299, 193, 39))
@@ -111,12 +114,18 @@ func show_phase(state: Director) -> void:
 			for card: Run.Catalog.Card in run.stunts:
 				titles.append(card.title)
 			_caption("Stunts   " + "  /  ".join(titles), Rect2(22, 173, 596, 64), 13, MUTED)
+			_show_items(run, 241)
 			_button("Neustart · gleicher Seed", 0, Rect2(22, 272, 225, 44))
 			_button("Besetzung wählen", 1, Rect2(425, 272, 193, 44))
 	for button: Button in buttons:
 		if not button.disabled:
 			button.grab_focus()
 			break
+
+func _show_items(run: Run, y: float) -> void:
+	var specials: PackedStringArray = run.active_specials()
+	if not specials.is_empty():
+		_caption("Ausrüstung   " + "  /  ".join(specials), Rect2(22, y, 596, 19), 11, ACCENT)
 
 func _offer_rows(run: Run, state: Director, shop: bool) -> void:
 	for index: int in range(run.offers.size()):

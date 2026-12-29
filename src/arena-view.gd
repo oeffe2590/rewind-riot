@@ -75,6 +75,7 @@ func _draw() -> void:
 	else:
 		draw_circle(state.player_position, 8, player_color)
 		draw_line(state.player_position, state.player_position + state.player_facing * 12, player_color, 2)
+	_draw_combat_overlays()
 	_draw_hud()
 	if state.is_dead and not menu_visible:
 		draw_rect(Rect2(16, 52, 608, 258), Color(0.02, 0.04, 0.06, 0.72))
@@ -171,6 +172,9 @@ func _draw_projectiles() -> void:
 		draw_multiline(echo, TEAL, 2.0)
 	if not hostile.is_empty():
 		draw_multiline(hostile, ORANGE, 4.0)
+
+func _draw_combat_overlays() -> void:
+	pass
 
 func _draw_hud() -> void:
 	_label("REWIND RIOT", Vector2(16, 23), 19, INK)

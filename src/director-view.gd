@@ -14,26 +14,36 @@ func _draw_hud() -> void:
 		run.credits, state.experience], Vector2(151, 39), 11, BLUE)
 	if run.film != null:
 		_label(run.film.title, Vector2(346, 21), 15, accent)
-		var active: PackedStringArray = []
-		for card: Run.Catalog.Card in run.stunts:
-			active.append(card.title.split(" ")[0])
-		_label("Stunts  " + " / ".join(active), Vector2(346, 40), 9, INK)
+		_label("Stunts %d/%d · Details in Pause" % [run.stunts.size(), Run.WAVE_COUNT], Vector2(346, 40), 10, INK)
 	var hint: String
 	match director.fighter:
 		Fighter.Kind.ECHO: hint = "Space / X halten · Überladen      Rote Spur · seitlich ausweichen"
 		Fighter.Kind.KNOX: hint = "Anlaufen und abbiegen · Flanke lenkt · Heck beschleunigt"
 		Fighter.Kind.ROXY: hint = "Space / X halten · Ankern      Vor 100 % lösen · quer ausweichen"
+	var items: PackedStringArray = run.active_specials()
+	if not items.is_empty():
+		hint = "  /  ".join(items)
 	_label(hint, Vector2(16, 330), 11, MUTED)
 	if director.sets.active != null:
 		var location: Run.LevelSet.Set = director.sets.active
 		_label(location.title + "   " + location.description, Vector2(16, 349), 10, location.color)
 
-func _draw() -> void:
-	super._draw()
+func _draw_combat_overlays() -> void:
 	if director == null or director.run.phase == Run.Phase.START:
 		return
 	_draw_film_effects()
 	_draw_elite()
+	_draw_props()
+	for p: Vector2 in director.enemy_roles.pack_positions:
+		draw_arc(p, 7.0, 0.0, TAU, 12, Color(ORANGE, 0.72), 1.2)
+	for snare: Director.Enemies.Snare in director.enemy_roles.snares:
+		var color: Color = RED if state.tick >= snare.arms_at else ORANGE
+		var radius: float = Director.Enemies.SNARE_RADIUS
+		draw_circle(snare.position, radius, Color(color, 0.07 if snare.spent else 0.22))
+		draw_arc(snare.position, radius, 0, TAU, 22, Color(color, 0.5 if snare.spent else 0.94), 1.5)
+	if director.films.crosswind_boost > 0:
+		var trail: Vector2 = state.player_position - state.player_facing * 22.0
+		draw_line(state.player_position, trail, Color(BLUE, 0.68), 2.0)
 	var risk: Director.Risk = director.risk
 	if risk.pushing != null:
 		_draw_roll(risk.pushing, false)
@@ -46,6 +56,9 @@ func _draw() -> void:
 		var end: Vector2 = risk.snap_position + risk.snap_direction * risk.snap_travel
 		draw_dashed_line(risk.snap_position, end, RED, 2.0, 6.0)
 		draw_circle(risk.snap_position, 10.0, RED)
+	var hud_background := Color("#0a0f14")
+	draw_rect(Rect2(0, 0, 640, State.FIELD.position.y - 1), hud_background)
+	draw_rect(Rect2(0, State.FIELD.end.y + 1, 640, 360 - State.FIELD.end.y), hud_background)
 	var risk_label: String
 	match director.fighter:
 		Fighter.Kind.ECHO: risk_label = "Instabilität"
@@ -63,12 +76,51 @@ func _draw() -> void:
 	_label(risk_label, Vector2(448, 327), 11, color)
 	draw_rect(Rect2(448, 334, 172, 5), DIM)
 	draw_rect(Rect2(448, 334, 172 * risk.meter, 5), color)
+	if director.run.rank(&"human_cannonball") > 0:
+		var launch: String = "Space / X · Katapult an der Flanke" if state.tick >= risk.cannonball_ready_at else "Katapult lädt"
+		_label(launch, Vector2(448, 352), 9, MUTED)
+
+func _draw_enemy_pattern(enemy: State.Enemy, color: Color) -> void:
+	var p: Vector2 = enemy.position
+	match enemy.pattern:
+		State.EnemyPattern.INTERCEPTOR:
+			var remaining: int = enemy.special_tick - state.tick
+			if remaining > 108 and not enemy.is_captured:
+				draw_dashed_line(p, enemy.special_target, ORANGE, 1.5, 6)
+				draw_arc(enemy.special_target, 10.0, 0, TAU, 14, ORANGE, 1.3)
+			draw_polyline(PackedVector2Array([p + Vector2(-7, 5), p + Vector2(0, -7), p + Vector2(7, 5)]),
+				INK if enemy.hit_ticks > 0 else Color("#ffbc6b"), 3)
+		State.EnemyPattern.MAGNET:
+			var cycle: int = posmod(state.tick - enemy.special_tick, 168)
+			var violet := Color("#ce91ff")
+			if not enemy.is_captured and (cycle < 42 or cycle > 147):
+				draw_arc(p, Director.Enemies.MAGNET_RADIUS, 0, TAU, 38, Color(violet, 0.44), 1.3)
+			draw_arc(p, 8, 0.5, TAU - 0.5, 16, violet, 3.0)
+		State.EnemyPattern.SPLITTER:
+			_diamond(p + Vector2(-4, 0), 5, color)
+			_diamond(p + Vector2(4, 0), 5, color)
+		State.EnemyPattern.SHARD:
+			_diamond(p, 3.5, color)
+		State.EnemyPattern.SHIELD_BEARER:
+			draw_rect(Rect2(p - Vector2.ONE * 6, Vector2.ONE * 12), color)
+			if not enemy.is_captured:
+				var angle: float = enemy.charge_direction.angle()
+				draw_arc(p, 13, angle - 0.87, angle + 0.87, 12, BLUE, 3.0)
+		State.EnemyPattern.TRAPPER:
+			draw_rect(Rect2(p - Vector2.ONE * 7, Vector2.ONE * 14), ORANGE, false, 2)
+			draw_line(p - Vector2(4, 4), p + Vector2(4, 4), ORANGE, 1.5)
+			draw_line(p + Vector2(-4, 4), p + Vector2(4, -4), ORANGE, 1.5)
+		_:
+			super._draw_enemy_pattern(enemy, color)
 
 func _draw_roll(pile: Director.Risk.Pile, rolling: bool) -> void:
 	var radius: float = director.knox.pile_radius(pile.captives.size())
 	var color: Color = Fighter.COLORS[Fighter.Kind.KNOX]
 	draw_circle(pile.position, radius, Color(color, 0.18))
 	draw_arc(pile.position, radius, 0.0, TAU, 22, color, 1.5, true)
+	if pile.has_suction:
+		var radius_of_suction: float = 102.0 if director.risk.gravity_assist else 68.0
+		draw_arc(pile.position, radius_of_suction, 0.0, TAU, 30, Color(color, 0.52), 1.5)
 	if not rolling:
 		draw_line(state.player_position, pile.position, color, 2.0)
 		return
@@ -78,9 +130,38 @@ func _draw_roll(pile: Director.Risk.Pile, rolling: bool) -> void:
 	draw_line(pile.position, pile.position + pile.direction * (radius + 11.0), RED, 2.0)
 	_label("%d · ↔%d" % [pile.captives.size(), pile.bounces_left], pile.position + Vector2(-14, -radius - 7), 10, INK)
 
+func _draw_props() -> void:
+	var props: Director.Props = director.props
+	for image: Director.Props.Afterimage in props.afterimages:
+		draw_arc(image.position, 6.0, 0.0, TAU, 16, Color(TEAL, 0.70), 1.2)
+		draw_line(image.position, image.position + image.aim * 9.0, TEAL)
+	if state.tick < props.shatter_until:
+		var progress: float = 1.0 - (props.shatter_until - state.tick) / 19.0
+		for origin: Vector2 in props.shatter:
+			draw_arc(origin, lerpf(8.0, 34.0, progress), 0.0, TAU, 22, Color(TEAL, 1.0 - progress), 1.8)
+	for web: Director.Props.Web in props.webs:
+		draw_dashed_line(web.start, web.end, Color("#df9ffc"), 3.0, 4.0)
+	for puppet: Director.Props.Puppet in props.puppets:
+		var p: Vector2 = puppet.enemy.position
+		draw_arc(p, 11, 0, TAU, 16, TEAL, 1.7)
+		_diamond(p + Vector2(0, -14), 3.0, TEAL)
+	if props.small_ball != null:
+		var p: Vector2 = props.small_ball.position
+		draw_dashed_line(state.player_position, p, Color("#c685f4"), 1.6, 3.0)
+		draw_circle(p, 5.5, Color("#c685f4"))
+
 func _draw_film_effects() -> void:
 	var films: Director.Films = director.films
-	if films.field_id != &"":
+	if films.field_id == &"crosswind":
+		var wind: float = films.field_center.y
+		var field: Rect2 = State.FIELD
+		var x: float = field.position.x if wind > 0 else field.get_center().x
+		draw_rect(Rect2(x, field.position.y, field.size.x * 0.5, field.size.y), Color(BLUE, 0.09))
+		for y: int in [100, 180, 260]:
+			var p := Vector2(x + field.size.x * 0.25, y)
+			draw_polyline(PackedVector2Array([p + Vector2(-14 * wind, -7), p, p + Vector2(-14 * wind, 7)]),
+				Color(BLUE, 0.56), 2.0)
+	elif films.field_id != &"":
 		var color: Color = Color("#c685f4") if films.field_id == &"gravity" else BLUE
 		draw_circle(films.field_center, films.field_radius, Color(color, 0.14))
 		draw_arc(films.field_center, films.field_radius, 0.0, TAU, 28, Color(color, 0.72), 2.0)

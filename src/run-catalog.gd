@@ -32,7 +32,7 @@ static func upgrades() -> Array[Card]:
 	]
 
 static func shop() -> Array[Card]:
-	return [
+	var cards: Array[Card] = [
 		Card.new(&"heal_now", "First Aid", "Heilt 3 LP", 6),
 		Card.new(&"health", "Stunt Vest", "+1 max. LP und +1 LP", 9),
 		Card.new(&"speed", "Running Shoes", "+8 Lauftempo", 8),
@@ -45,6 +45,22 @@ static func shop() -> Array[Card]:
 		Card.new(&"reach", "Reinforced Chain", "+16 Reichweite für die Kette", 8, 2),
 		Card.new(&"edge", "On the Edge", "Früher mehr Zugschaden und stärkerer Rückschlag", 10, 2),
 		Card.new(&"stability", "Shock Absorber", "Spannung steigt langsamer", 8, 2),
+	]
+
+	cards.append_array(specials())
+	return cards
+
+static func specials() -> Array[Card]:
+	return [
+		Card.new(&"butterfly", "Butterfly Effect", "Beim Zeitbruch explodieren zerstörte Kopien.", 6, 0),
+		Card.new(&"deja_vu", "Déjà Vu", "Schießende Kopien hinterlassen kurzlebige Nachbilder.", 6, 0),
+		Card.new(&"broken_timeline", "Broken Timeline", "Der Zeitbruch trifft härter und jagt dir länger nach.", 7, 0),
+		Card.new(&"critical_mass", "Critical Mass", "Ab 15 Gegnern bekommt die Lawine einen Sog.", 6, 1),
+		Card.new(&"bowling_alley", "Bowling Alley", "An der Wand teilt sich die Lawine einmal in zwei.", 6, 1),
+		Card.new(&"human_cannonball", "Human Cannonball", "Space / X an Flanke oder Heck katapultiert dich weg.", 7, 1),
+		Card.new(&"spiderweb", "Spiderweb", "Die gelöste Leine bleibt kurz als klebrige Falle.", 6, 2),
+		Card.new(&"puppeteer", "Puppeteer", "Gefangene oder im Netz haftende Gegner kämpfen kurz für dich.", 6, 2),
+		Card.new(&"double_trouble", "Double Trouble", "Eine kleine zweite Kugel trifft auch bei gespannter Leine.", 7, 2),
 	]
 
 static func films() -> Array[Card]:
@@ -65,4 +81,12 @@ static func films() -> Array[Card]:
 			"Alle sechs Sekunden schützt dich ein kurzer Stromschild."),
 		Card.new(&"stampede", "Neon Stampede", "Randläufer stürmen auf markierten Bahnen.", 0, -1,
 			"Bei hohem Lauftempo stößt du Gegner im Kontakt weg."),
+		Card.new(&"crosswind", "Crosswind", "Gegenwind bremst dich in der markierten Hälfte.", 0, -1,
+			"Beim Richtungswechsel erreichst du leichter dein Lauftempo."),
+		Card.new(&"hot_set", "Hot Set", "Kleine Brandfelder zünden paarweise nach Warnung.", 0, -1,
+			"Jeder achte Kill stößt nahe Gegner mit einer Hitzewelle weg."),
+		Card.new(&"strobe", "Strobe City", "Ein Stromkreis warnt und entlädt sich vor dir.", 0, -1,
+			"Jede eingesammelte EP-Kugel gibt kurz Kontaktschutz."),
+		Card.new(&"backlot", "Backlot Brawl", "Warnkreise markieren den Auftritt von Statisten.", 0, -1,
+			"Jede neue Szene beginnt mit vier Sekunden Schutzschild."),
 	]
