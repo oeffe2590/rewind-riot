@@ -123,7 +123,10 @@ func _draw_projectiles() -> void:
 
 func _draw_hud() -> void:
 	_label("REWIND RIOT", Vector2(16, 23), 19, INK)
-	var subtitle: String = "THE WRECKING QUEEN" if state.fighter == Fighter.Kind.ROXY else "ARENATEST"
+	var subtitle: String = "ARENATEST"
+	match state.fighter:
+		Fighter.Kind.KNOX: subtitle = "SCHUSSFREI"
+		Fighter.Kind.ROXY: subtitle = "THE WRECKING QUEEN"
 	_label(Fighter.NAMES[state.fighter].to_upper() + "  /  " + subtitle, Vector2(17, 40), 10, MUTED)
 	_label("LP  %d/%d" % [state.health, state.max_health], Vector2(183, 20), 11, GREEN)
 	draw_rect(Rect2(183, 28, 83, 5), Color("#264032"))
@@ -134,7 +137,17 @@ func _draw_hud() -> void:
 	_label(Fighter.label(state.fighter, state.variant), Vector2(398, 22), 13, accent)
 	var status: String = "Seed %d" % state.settings.seed_value
 	if state.fighter == Fighter.Kind.KNOX:
-		status = "Konter  %d / 3" % state.knox.counter_hits if state.variant == 4 else "Ladung  %d %%" % roundi(state.knox.charge * 100.0)
+		var charge: int = roundi(state.knox.charge * 100.0)
+		match state.variant:
+			0, 2:
+				var threshold: float = State.Knox.RAM_CHARGE if state.variant == 0 else State.Knox.DOMINO_CHARGE
+				status = "%d %%  ·  %s" % [charge, "Rammen bereit" if state.knox.charge >= threshold else "Anlauf"]
+			4:
+				status = "%d %%  ·  Konter %d/3" % [charge, state.knox.counter_hits]
+				if state.knox.recovery_ticks > 0:
+					status += "  ·  Pause"
+			_:
+				status = "%d %%  ·  %s" % [charge, "Bereit" if state.knox.recovery_ticks == 0 else "Pause"]
 	elif state.fighter == Fighter.Kind.ROXY:
 		match state.variant:
 			State.Roxy.Mode.TORNADO, State.Roxy.Mode.TWIN_TROUBLE:

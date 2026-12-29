@@ -44,10 +44,10 @@ Knox beschleunigt und bremst träge. Er erreicht 90 % des eingestellten Lauftemp
 | Variante | Verhalten |
 | --- | --- |
 | A · Ram | Ab 32 % Ladung mit Tempo frontal in Gegner laufen. Mit genug Anlauf trifft ein Lauf mehrere Gegner. |
-| B · Breakthrough | Leertaste/X stößt durch die Gruppe. Mehr Ladung erhöht Länge und Schaden. Manuelles Ziel hat Vorrang, dann folgen Bewegung und Blickrichtung. |
-| C · Domino | Ab 29 % Ladung im Lauf Gegner in weitere Gegner oder gegen eine Wand schleudern. |
+| B · Breakthrough | Leertaste/X stößt durch die Gruppe. Mehr Ladung erhöht Länge und Schaden. Der Durchbruch endet an der Wand. Manuelles Ziel hat Vorrang, dann folgen Bewegung und Blickrichtung. |
+| C · Domino | Ab 29 % Ladung im Lauf Gegner in weitere Gegner oder gegen eine Wand schleudern. Geschleuderte Fernkämpfer feuern im Flug nicht. |
 | D · Hard Brake | Leertaste/X bremst sofort und löst eine Schockwelle aus. Mehr Anlauf erhöht Reichweite und Schaden. |
-| E · Counter | Leertaste/X löst einen Nahbereichskonter aus. Anlauf und bis zu drei erlittene Treffer verstärken ihn. |
+| E · Counter | Leertaste/X löst einen Nahbereichskonter aus. Anlauf und bis zu drei erlittene Treffer verstärken Angriff und Schutz. Der Grundkonter schützt nur kurz, danach folgt eine Erholzeit. |
 
 ### Roxy · The Wrecking Queen
 

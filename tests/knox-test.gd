@@ -9,9 +9,11 @@ var checks: int
 func _initialize() -> void:
 	_test_ram()
 	_test_dash()
+	_test_dash_wall()
 	_test_domino()
 	_test_stop()
 	_test_counter()
+	_test_counter_protection()
 	_test_empty_pulses()
 	_test_group_breakthrough()
 	_test_retreating_shooters()
@@ -72,6 +74,24 @@ func _test_dash() -> void:
 		"Empty dash uses manual aim and strikes a surviving enemy only once")
 	_check(state.knox.charge == 0.0 and state.ability_count == 1, "The dash consumes the stored movement")
 
+func _test_dash_wall() -> void:
+	var state: State = _fresh(1)
+	state.player_position.x = State.FIELD.end.x - 10.0
+	var behind: State.Enemy = _add_target(state, Vector2(-13, 0), 9)
+	var start: Vector2 = state.player_position
+	state.step(Vector2.RIGHT, Vector2.ZERO, true)
+	_check(state.knox.dash_ticks == 0 and state.player_position.x > start.x,
+		"Dash ends as soon as the attempted step hits the wall")
+	state.step(Vector2.UP, Vector2.ZERO)
+	_check(state.player_position.y < start.y and behind.health == 9,
+		"Steering works immediately and no dash damage reaches enemies behind Knox")
+	state = _fresh(1)
+	state.player_position.x = State.FIELD.end.x - 9.0
+	behind = _add_target(state, Vector2(-13, 0), 9)
+	state.step(Vector2.RIGHT, Vector2.ZERO, true)
+	_check(state.knox.dash_ticks == 0 and state.ability_hits == 0 and behind.health == 9,
+		"A dash with zero travel cannot hit")
+
 func _test_domino() -> void:
 	var state: State = _fresh(2)
 	_run_up(state)
@@ -88,10 +108,14 @@ func _test_domino() -> void:
 	state.player_position.x = State.FIELD.end.x - 100
 	for index: int in range(38):
 		state.step(Vector2.RIGHT, Vector2.ZERO)
-	_add_target(state, Vector2(16, 0), 8)
+	state.add_enemy(state.player_position + Vector2(16, 0), true)
+	var wall_target: State.Enemy = state.enemies.back()
+	wall_target.health = 8
+	wall_target.shot_tick = state.tick + 1
 	for index: int in range(15):
 		state.step(Vector2.RIGHT, Vector2.ZERO)
 	_check(state.kills == 1 and state.ability_hits == 2, "Domino crushes a flying enemy against the wall")
+	_check(state.projectiles.is_empty(), "A ranged enemy cannot shoot in flight or on wall impact")
 
 func _test_stop() -> void:
 	var state: State = _fresh(3)
@@ -119,6 +143,24 @@ func _test_counter() -> void:
 	state.reset(state.settings, 4, KIND)
 	_check(state.knox.counter_hits == 0 and state.health == state.max_health and state.ability_count == 0,
 		"Restart clears counter state and restores health")
+
+func _test_counter_protection() -> void:
+	var state: State = _fresh(4)
+	_add_target(state, Vector2(30, 0))
+	state.step(Vector2.ZERO, Vector2.ZERO, true)
+	var base_protection: int = state.shield_ticks
+	_check(base_protection > 0 and base_protection < state.knox.recovery_ticks,
+		"The empty counter leaves a gap after protection ends")
+	for index: int in range(base_protection):
+		state.add_projectile(state.player_position, Vector2.ZERO, State.Faction.HOSTILE, 1)
+		state.step(Vector2.ZERO, Vector2.ZERO, true)
+	_check(state.health == state.max_health - 1 and state.ability_count == 1,
+		"Repeated action input cannot maintain protection against shots")
+	state = _fresh(4)
+	_run_up(state)
+	_add_target(state, Vector2(30, 0))
+	state.step(Vector2.ZERO, Vector2.ZERO, true)
+	_check(state.shield_ticks > base_protection, "An approach makes a counter more protective")
 
 func _test_empty_pulses() -> void:
 	for variant: int in [3, 4]:

@@ -12,6 +12,7 @@ const GRID_COLUMNS: int = 20
 const GRID_ROWS: int = 11
 const ENEMY_RADIUS: float = 7.0
 const MAX_FLYING_ENEMIES: int = 4
+const KNOX_SHIELD_TICKS: int = 26
 
 enum Faction { PLAYER, ECHO, HOSTILE }
 
@@ -144,6 +145,7 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false) -> void:
 	var knox_attacking: bool = false
 	var pulse_radius: float = 0.0
 	var pulse_damage: int = 0
+	var pulse_protection: int = KNOX_SHIELD_TICKS
 	if fighter == Fighter.Kind.KNOX:
 		if ability_pressed and knox.recovery_ticks == 0:
 			match variant:
@@ -165,15 +167,20 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false) -> void:
 				4:
 					pulse_radius = 36.0 + knox.charge * 20.0 + knox.counter_hits * 9.0
 					pulse_damage = 2 + roundi(knox.charge * 2) + knox.counter_hits * 2
+					pulse_protection = 7 + roundi(knox.charge * 7) + knox.counter_hits * 4
 					knox.counter_hits = 0
 					knox.charge = 0.0
-					knox.recovery_ticks = 21
+					knox.recovery_ticks = 30
 		knox_attacking = knox.dash_ticks > 0
 		if pulse_radius == 0.0 or variant == 4:
 			player_position += knox.move(move, settings.player_speed * Knox.SPEED_FACTOR, STEP_SECONDS)
 	else:
 		player_position += move.limit_length() * settings.player_speed * STEP_SECONDS
-	player_position = player_position.clamp(FIELD.position + Vector2.ONE * 9, FIELD.end - Vector2.ONE * 9)
+	var bounded: Vector2 = player_position.clamp(FIELD.position + Vector2.ONE * 9, FIELD.end - Vector2.ONE * 9)
+	if knox_attacking and bounded != player_position:
+		knox.dash_ticks = 0
+		knox_attacking = not bounded.is_equal_approx(old_position)
+	player_position = bounded
 	if fighter == Fighter.Kind.KNOX and pulse_radius == 0.0 and not knox_attacking:
 		knox.charge_travel(player_position.distance_to(old_position), settings.player_speed * Knox.SPEED_FACTOR, STEP_SECONDS)
 	if fighter != Fighter.Kind.ECHO and player_position != old_position:
@@ -183,7 +190,7 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false) -> void:
 	_update_wave()
 	if fighter == Fighter.Kind.KNOX:
 		_update_enemies(false)
-		_knox_attacks(old_position, knox_attacking, pulse_radius, pulse_damage)
+		_knox_attacks(old_position, knox_attacking, pulse_radius, pulse_damage, pulse_protection)
 	elif fighter == Fighter.Kind.ROXY:
 		_update_enemies(false)
 		_roxy_attacks(old_position, move, aim, ability_pressed)
@@ -272,7 +279,7 @@ func _update_enemies(check_contacts: bool = true) -> void:
 		var bounded: Vector2 = enemy.position.clamp(FIELD.position + Vector2.ONE * 7, FIELD.end - Vector2.ONE * 7)
 		enemy.hit_wall = enemy.flight_ticks > 0 and bounded != enemy.position
 		enemy.position = bounded
-		if enemy.is_ranged and tick >= enemy.shot_tick and distance_squared < 200.0 * 200.0:
+		if enemy.is_ranged and enemy.flight_ticks == 0 and tick >= enemy.shot_tick and distance_squared < 200.0 * 200.0:
 			_fire(enemy.position, direction, Faction.HOSTILE)
 			enemy.shot_tick = tick + maxi(35, 100 - wave * 4)
 		if enemy.hit_ticks > 0:
@@ -291,7 +298,7 @@ func _ability_direction(move: Vector2, aim: Vector2) -> Vector2:
 		return move.normalized()
 	return player_facing
 
-func _knox_attacks(old_position: Vector2, is_dashing: bool, radius: float, damage: int) -> void:
+func _knox_attacks(old_position: Vector2, is_dashing: bool, radius: float, damage: int, protection: int) -> void:
 	var travel: Vector2 = player_position - old_position
 	var direction: Vector2 = travel.normalized() if travel != Vector2.ZERO else knox.dash_direction
 	var ram_threshold: float = Knox.DOMINO_CHARGE if variant == 2 else Knox.RAM_CHARGE
@@ -303,12 +310,14 @@ func _knox_attacks(old_position: Vector2, is_dashing: bool, radius: float, damag
 		for enemy: Enemy in enemies:
 			var offset: Vector2 = enemy.position - player_position
 			if offset.length_squared() <= radius * radius:
-				_knock_enemy(enemy, offset.normalized(), damage)
+				_knock_enemy(enemy, offset.normalized(), damage, 195.0, protection)
 	elif is_dashing or can_ram:
 		var ram_hits: int = 0
 		var ram_damage: int = 2 + roundi(knox.charge * 3)
 		for enemy: Enemy in enemies:
 			if enemy.health <= 0 or enemy.flight_ticks > 0:
+				continue
+			if (enemy.position - old_position).dot(direction) < 0.0:
 				continue
 			if _hit_fraction(old_position, player_position, enemy.position, 17.0) > 1.0:
 				continue
@@ -318,7 +327,7 @@ func _knox_attacks(old_position: Vector2, is_dashing: bool, radius: float, damag
 					_knock_enemy(enemy, direction, knox.attack_force)
 					_show_effect(24.0)
 				continue
-			if enemy.next_ram_tick > tick or (enemy.position - old_position).dot(direction) < 0.0:
+			if enemy.next_ram_tick > tick:
 				continue
 			enemy.next_ram_tick = tick + 25
 			ram_hits += 1
@@ -328,7 +337,7 @@ func _knox_attacks(old_position: Vector2, is_dashing: bool, radius: float, damag
 				enemy.hit_ticks = 8
 				flying_enemies.append(enemy)
 				ability_hits += 1
-				shield_ticks = maxi(shield_ticks, 26)
+				shield_ticks = maxi(shield_ticks, KNOX_SHIELD_TICKS)
 			else:
 				_knock_enemy(enemy, direction, ram_damage)
 		if ram_hits > 0:
@@ -344,7 +353,7 @@ func _check_player_contacts() -> void:
 			_hurt_player(1)
 			break
 
-func _knock_enemy(enemy: Enemy, direction: Vector2, damage: int, force: float = 195.0, protection: int = 26) -> void:
+func _knock_enemy(enemy: Enemy, direction: Vector2, damage: int, force: float = 195.0, protection: int = KNOX_SHIELD_TICKS) -> void:
 	if enemy.health <= 0:
 		return
 	ability_hits += 1
