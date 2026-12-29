@@ -24,6 +24,9 @@ var sets := Run.LevelSet.new()
 var previous_player_position: Vector2
 var pending_kills: Array[Enemy] = []
 var anchor_needs_release: bool
+var dodge_rng := RandomNumberGenerator.new()
+var dodge_count: int
+var dodge_flash_until: int
 
 func prepare(kind: Fighter.Kind, run_seed: int) -> void:
 	var rules: Settings = DEFAULTS.duplicate()
@@ -34,6 +37,9 @@ func prepare(kind: Fighter.Kind, run_seed: int) -> void:
 	rules.delay_seconds = 0.85
 	var core: int = [Tape.Mode.ORIGINAL, Knox.PILE_UP, Roxy.Mode.CLOTHESLINE][kind]
 	run.prepare(kind, run_seed)
+	dodge_rng.seed = run_seed + 81173
+	dodge_count = 0
+	dodge_flash_until = 0
 	films.reset_run(run_seed)
 	elite.prepare(run_seed)
 	enemy_roles.reset()
@@ -116,21 +122,24 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 		run.phase = Run.Phase.LOST
 	elif run.wave_tick >= Run.WAVE_TICKS:
 		if wave < Run.WAVE_COUNT:
-			health = mini(max_health, health + 3 + run.rank(&"heal"))
+			health = mini(max_health, health + cut_recovery())
 		if wave == 1:
 			experience += OPENING_XP
-		run.finish_scene(experience)
+		run.finish_scene(experience, health < max_health)
 
 func apply_card(card: Catalog.Card) -> void:
 	if card == null:
 		return
 	match card.id:
 		&"health":
-			max_health += 1
-			health += 1
-		&"heal_now": health = mini(max_health, health + 3)
-		&"speed": settings.player_speed += 8.0
-		&"damage": settings.damage += 1
+			max_health += card.amount
+			health += card.amount
+		&"heal_now": health = mini(max_health, health + (card.amount if card.tier > 0 else 3))
+		&"speed": settings.player_speed += card.amount if card.tier > 0 else 8.0
+		&"second_wind": settings.player_speed -= 6.0
+		&"reckless":
+			max_health -= 2
+			health = mini(health, max_health)
 		&"rate": settings.shots_per_second += 1.0
 		&"copies": settings.copy_count += 1
 		&"reach": roxy.anchor_limit += 16.0
@@ -190,7 +199,21 @@ func add_enemy(position: Vector2, is_ranged: bool) -> void:
 	super.add_enemy(position, is_ranged)
 	enemies.back().health = (2 if is_ranged else 1) + WAVE_HEALTH_BONUS[wave - 1]
 
+func cut_recovery() -> int:
+	return 3 + run.rank(&"heal") + 2 * run.rank(&"second_wind")
+
+func dodge_percent() -> int:
+	return mini(Run.MAX_DODGE_PERCENT, run.rank(&"dodge"))
+
 func _hurt_player(amount: int) -> void:
+	if amount <= 0 or hit_ticks > 0 or shield_ticks > 0:
+		return
+	var chance: int = dodge_percent()
+	if chance > 0 and dodge_rng.randi_range(0, 99) < chance:
+		hit_ticks = 28
+		dodge_flash_until = tick + 26
+		dodge_count += 1
+		return
 	var before: int = health
 	super._hurt_player(amount)
 	if health < before:
@@ -225,7 +248,7 @@ func _collect_crystals() -> void:
 
 func _update_pile(old_position: Vector2, move: Vector2) -> void:
 	risk.step_knox(self, old_position, move, run.rank(&"helmet"), run.rank(&"metal"),
-		run.rank(&"impact") * 9, run.rank(&"damage"))
+		run.rank(&"impact") * 9, run.knox_impact_bonus())
 
 func _roxy_attacks(old_position: Vector2, move: Vector2, aim: Vector2, pressed: bool) -> void:
 	if risk.snap_direction != Vector2.ZERO:

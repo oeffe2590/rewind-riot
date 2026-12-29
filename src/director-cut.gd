@@ -17,6 +17,7 @@ var ability_pending: bool
 var requires_release: bool
 var has_focus: bool = true
 var paused: bool
+var stats_open: bool
 
 func _ready() -> void:
 	view.state = state
@@ -64,6 +65,17 @@ func _input(event: InputEvent) -> void:
 		_open_lab()
 
 func _select(index: int) -> void:
+	if stats_open:
+		stats_open = false
+		if paused:
+			menu.show_pause(state)
+		else:
+			_show_menu()
+		return
+	if index == 5 and (paused or state.run.phase in [Run.Phase.SHOP, Run.Phase.WON, Run.Phase.LOST]):
+		stats_open = true
+		menu.show_stats(state)
+		return
 	if paused:
 		_set_paused(false)
 		if index == 1:
@@ -126,6 +138,7 @@ func _close_lab() -> void:
 	_show_menu()
 
 func _set_paused(value: bool) -> void:
+	stats_open = false
 	paused = value
 	_interrupt_ability()
 	if paused:

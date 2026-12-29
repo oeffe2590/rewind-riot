@@ -370,8 +370,7 @@ func _resolve_pile_collision(arena: Arena, helmet: int, impact_bonus: int, damag
 func _explode(arena: Arena, pile: Pile, radius: float, impact_bonus: int, damage_bonus: int) -> void:
 	var captives: Array[Arena.Enemy] = pile.captives.duplicate()
 	var impact: int = 1 + roundi(2.0 * pile.momentum) + (1 if pile.momentum >= 0.76 and captives.size() >= 8 else 0)
-	var bonus: int = mini(3, floori(sqrt(float(damage_bonus))))
-	var captive_damage: int = maxi(1, impact + bonus - (1 if pile.is_split else 0))
+	var captive_damage: int = maxi(1, impact + damage_bonus - (1 if pile.is_split else 0))
 	for enemy: Arena.Enemy in captives:
 		var inward: Vector2 = (Arena.FIELD.get_center() - enemy.position).normalized()
 		var away: Vector2 = (enemy.position - arena.player_position).normalized()

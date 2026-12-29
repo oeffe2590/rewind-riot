@@ -2,16 +2,20 @@ extends RefCounted
 
 const Catalog = preload("res://src/run-catalog.gd")
 const LevelSet = preload("res://src/level-set.gd")
+const Fighter = preload("res://src/fighter.gd")
 const WAVE_TICKS: int = 30 * 60
 const WAVE_COUNT: int = 10
 const REROLL_PRICE: int = 4
 const LEVEL_XP: int = 5
 const KILLS_PER_PAY: int = 4
+const MAX_DODGE_PERCENT: int = 32
+const MAX_KNOX_IMPACT_BONUS: int = 3
 
 enum Phase { START, FILM, PLAY, LEVEL, SHOP, WON, LOST }
 
 var phase: Phase = Phase.START
 var rng := RandomNumberGenerator.new()
+var shop_rng := RandomNumberGenerator.new()
 var seed_value: int
 var fighter: int
 var wave: int
@@ -26,9 +30,11 @@ var upgrades: Dictionary[StringName, int] = {}
 var purchased: Dictionary[StringName, bool] = {}
 var bought_unique: Dictionary[StringName, bool] = {}
 var purchases: int
+var equipment: Array[Catalog.Card] = []
 var paid_rerolls: int
 var kills_towards_pay: int
 var levels_due: int
+var shop_can_heal: bool = true
 var set_offers: Array[LevelSet.Set] = []
 var upcoming_sets: Array[LevelSet.Set] = []
 var active_sets: Array[LevelSet.Set] = []
@@ -37,6 +43,7 @@ func prepare(kind: int, run_seed: int) -> void:
 	fighter = kind
 	seed_value = run_seed
 	rng.seed = run_seed
+	shop_rng.seed = run_seed + 2749
 	wave = 0
 	wave_tick = 0
 	credits = 0
@@ -51,9 +58,11 @@ func prepare(kind: int, run_seed: int) -> void:
 	purchased.clear()
 	bought_unique.clear()
 	purchases = 0
+	equipment.clear()
 	paid_rerolls = 0
 	kills_towards_pay = 0
 	levels_due = 0
+	shop_can_heal = true
 	open_films()
 
 func open_films() -> void:
@@ -63,11 +72,6 @@ func open_films() -> void:
 		if not has_stunt(card.id):
 			pool.append(card)
 	offers = _draw(pool)
-	if fighter == 1 and wave == 0 and not offers.any(func(card: Catalog.Card) -> bool: return card.id == &"gravity"):
-		for card: Catalog.Card in pool:
-			if card.id == &"gravity":
-				offers[2] = card
-				break
 
 func begin_scene(index: int) -> bool:
 	if phase != Phase.FILM or not _has_offer(index) or wave >= WAVE_COUNT:
@@ -88,12 +92,13 @@ func register_kills(count: int) -> void:
 		kills_towards_pay -= KILLS_PER_PAY
 		credits += 1 + rank(&"cash")
 
-func finish_scene(experience: int) -> void:
+func finish_scene(experience: int, can_heal: bool = true) -> void:
 	if phase != Phase.PLAY:
 		return
 	if wave == WAVE_COUNT:
 		phase = Phase.WON
 		return
+	shop_can_heal = can_heal
 	credits += wave + 5
 	while experience >= next_level_xp:
 		levels_due += 1
@@ -120,16 +125,7 @@ func choose_upgrade(index: int) -> Catalog.Card:
 func open_shop() -> void:
 	phase = Phase.SHOP
 	purchased.clear()
-	var pool: Array[Catalog.Card] = _shop_pool(true)
-	var specials: Array[Catalog.Card] = _for_fighter(Catalog.specials())
-	for offset: int in range(specials.size()):
-		var featured: Catalog.Card = specials[(wave - 1 + offset) % specials.size()]
-		if not bought_unique.has(featured.id):
-			pool = pool.filter(func(card: Catalog.Card) -> bool: return card.id != featured.id)
-			offers = _draw(pool)
-			offers[2] = featured
-			return
-	offers = _draw(pool)
+	offers = _draw_shop(_shop_pool(shop_can_heal))
 
 func buy(index: int, can_heal: bool) -> Catalog.Card:
 	if phase != Phase.SHOP or not _has_offer(index):
@@ -140,10 +136,13 @@ func buy(index: int, can_heal: bool) -> Catalog.Card:
 	credits -= item_price(card)
 	purchases += 1
 	purchased[card.id] = true
-	if card.id not in [&"heal_now", &"health", &"speed", &"impact", &"reach"]:
+	if card.id not in [&"heal_now", &"health", &"speed", &"dodge", &"impact", &"reach"]:
 		bought_unique[card.id] = true
 	if card.id != &"heal_now":
+		equipment.append(card)
 		_grant(card)
+	if card.id == &"reckless":
+		upgrades[&"damage"] = rank(&"damage") + 1
 	return card
 
 func item_price(card: Catalog.Card) -> int:
@@ -154,7 +153,7 @@ func reroll_price() -> int:
 
 func can_buy(card: Catalog.Card, can_heal: bool) -> bool:
 	return phase == Phase.SHOP and credits >= item_price(card) and not purchased.has(card.id) \
-		and (card.id != &"heal_now" or can_heal)
+		and _is_usable(card, can_heal)
 
 func can_reroll(can_heal: bool) -> bool:
 	if phase != Phase.SHOP or credits < reroll_price():
@@ -172,7 +171,7 @@ func reroll(can_heal: bool) -> bool:
 		return false
 	credits -= reroll_price()
 	paid_rerolls += 1
-	offers = _draw(_shop_pool(can_heal), offers)
+	offers = _draw_shop(_shop_pool(can_heal), offers)
 	return true
 
 func rank(id: StringName) -> int:
@@ -191,9 +190,27 @@ func has_stunt(id: StringName) -> bool:
 			return true
 	return false
 
+func knox_impact_bonus() -> int:
+	return mini(MAX_KNOX_IMPACT_BONUS, rank(&"damage"))
+
+func _weapon_upgrade_available() -> bool:
+	return fighter != Fighter.Kind.KNOX or knox_impact_bonus() < MAX_KNOX_IMPACT_BONUS
+
+func _weapon_upgrade_description() -> String:
+	match fighter:
+		Fighter.Kind.ECHO: return "+0,24 LP pro Originalschuss, weniger pro Kopie"
+		Fighter.Kind.KNOX: return "+1 LP Lawinenschaden beim Aufprall"
+		Fighter.Kind.ROXY: return "+1 LP Kugelschaden"
+	return ""
+
 func _offer_level() -> void:
 	phase = Phase.LEVEL
 	var pool: Array[Catalog.Card] = _for_fighter(Catalog.upgrades())
+	for card: Catalog.Card in pool:
+		if card.id == &"damage":
+			card.description = _weapon_upgrade_description()
+	if not _weapon_upgrade_available():
+		pool = pool.filter(func(card: Catalog.Card) -> bool: return card.id != &"damage")
 	if wave == WAVE_COUNT - 1:
 		pool = pool.filter(func(card: Catalog.Card) -> bool:
 			return card.id not in [&"cash", &"magnet", &"heal"])
@@ -213,11 +230,35 @@ func _offer_level() -> void:
 
 func _shop_pool(can_heal: bool) -> Array[Catalog.Card]:
 	return _for_fighter(Catalog.shop()).filter(func(card: Catalog.Card) -> bool:
-		return not purchased.has(card.id) and not bought_unique.has(card.id) \
-			and (card.id != &"heal_now" or can_heal))
+		return not purchased.has(card.id) and not bought_unique.has(card.id) and _is_usable(card, can_heal))
+
+func _is_usable(card: Catalog.Card, can_heal: bool) -> bool:
+	match card.id:
+		&"heal_now": return can_heal
+		&"dodge": return rank(&"dodge") < MAX_DODGE_PERCENT
+		&"second_wind": return wave < WAVE_COUNT - 1
+		&"reckless": return _weapon_upgrade_available()
+	return true
+
+func _draw_shop(pool: Array[Catalog.Card], previous: Array[Catalog.Card] = []) -> Array[Catalog.Card]:
+	var draw: Array[Catalog.Card] = _draw(pool, previous, shop_rng)
+	for index: int in range(draw.size()):
+		var roll: int = shop_rng.randi_range(0, 99)
+		var stage: int = wave - 1
+		var tier: int = 1
+		if roll < 1 + floori(stage * 0.65):
+			tier = 4
+		elif roll < 7 + stage * 3:
+			tier = 3
+		elif roll < 30 + stage * 4:
+			tier = 2
+		draw[index] = Catalog.shop_variant(draw[index], tier, MAX_DODGE_PERCENT - rank(&"dodge"))
+		if draw[index].id == &"reckless":
+			draw[index].description = _weapon_upgrade_description() + " · −2 max. LP"
+	return draw
 
 func _grant(card: Catalog.Card) -> void:
-	upgrades[card.id] = rank(card.id) + 1
+	upgrades[card.id] = rank(card.id) + card.amount
 
 func _for_fighter(cards: Array[Catalog.Card]) -> Array[Catalog.Card]:
 	var pool: Array[Catalog.Card] = []
@@ -226,7 +267,8 @@ func _for_fighter(cards: Array[Catalog.Card]) -> Array[Catalog.Card]:
 			pool.append(card)
 	return pool
 
-func _draw(pool: Array[Catalog.Card], previous: Array[Catalog.Card] = []) -> Array[Catalog.Card]:
+func _draw(pool: Array[Catalog.Card], previous: Array[Catalog.Card] = [], draw_rng: RandomNumberGenerator = null) -> Array[Catalog.Card]:
+	var random_source: RandomNumberGenerator = rng if draw_rng == null else draw_rng
 	var result: Array[Catalog.Card] = []
 	while result.size() < 3 and not pool.is_empty():
 		var fresh: Array[int] = []
@@ -236,7 +278,7 @@ func _draw(pool: Array[Catalog.Card], previous: Array[Catalog.Card] = []) -> Arr
 				seen = seen or card.id == pool[index].id
 			if not seen:
 				fresh.append(index)
-		var choice: int = rng.randi_range(0, pool.size() - 1) if fresh.is_empty() else fresh[rng.randi_range(0, fresh.size() - 1)]
+		var choice: int = random_source.randi_range(0, pool.size() - 1) if fresh.is_empty() else fresh[random_source.randi_range(0, fresh.size() - 1)]
 		result.append(pool.pop_at(choice))
 	return result
 

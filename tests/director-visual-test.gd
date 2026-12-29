@@ -12,6 +12,8 @@ var capture_directory: String
 var failures: int
 var held: Dictionary[Key, bool] = {}
 var captured_elite: bool
+var captured_tiers: bool
+var captured_stats: bool
 var final_wave_frame_ms: PackedFloat32Array
 var final_wave_peak: Vector2i
 
@@ -83,6 +85,10 @@ func _run() -> void:
 				_press(KEY_ESCAPE)
 				late_pause = game.paused and game.state.run.stunts.size() == Run.WAVE_COUNT
 				await _capture("11-pause-zehn-stunts.png")
+				await _click(game.menu.buttons[1])
+				_check(game.stats_open and game.paused, "Stats can be inspected without resuming the match")
+				await _capture("15-werte-spaete-pause.png")
+				await _click(game.menu.buttons[0])
 				_press(KEY_ESCAPE)
 			if wave == Run.WAVE_COUNT and frame >= Run.WAVE_TICKS - 360:
 				final_wave_peak = final_wave_peak.max(Vector2i(game.state.enemies.size(), game.state.projectiles.size()))
@@ -109,9 +115,19 @@ func _run() -> void:
 		_check(game.state.run.phase == Run.Phase.SHOP, "CUT transitions into the shop")
 		if wave == 1:
 			await _capture("06-videothek.png")
+		if not captured_tiers and game.state.run.offers.any(func(card: Run.Catalog.Card) -> bool: return card.tier > 0):
+			captured_tiers = true
+			await _capture("16-videothek-stufen.png")
 		if not bought:
+			var order: Array[int] = []
+			var dodge_index: int = game.state.run.offers.find_custom(func(card: Run.Catalog.Card) -> bool: return card.id == &"dodge")
+			if dodge_index >= 0:
+				order.append(dodge_index)
 			for index: int in range(game.state.run.offers.size()):
-				if game.menu.buttons[index].disabled:
+				if index != dodge_index:
+					order.append(index)
+			for index: int in order:
+				if game.menu.buttons[index].disabled or game.state.run.offers[index].id == &"heal_now":
 					continue
 				var price: int = game.state.run.item_price(game.state.run.offers[index])
 				var balance: int = game.state.run.credits
@@ -120,8 +136,15 @@ func _run() -> void:
 				_check(bought, "Real mouse purchase deducts the price on the selected button")
 				await _capture("06-videothek-nach-kauf.png")
 				break
+		if not captured_stats and bought:
+			captured_stats = true
+			await _click(game.menu.buttons[game.state.run.offers.size() + 1])
+			_check(game.stats_open and not game.state.run.equipment.is_empty(), "Shop stats show the real purchased item")
+			await _capture("17-werte-ausruestung.png")
+			await _click(game.menu.buttons[0])
 		await _click(game.menu.buttons.back())
 		await _click(game.menu.buttons[_film()])
+	_check(captured_tiers and captured_stats, "Shop tier and gear screens were captured")
 	_check(late_pause and not game.paused, "Final wave pauses and resumes with ten active stunts")
 	_check(bought and captured_elite and game.state.run.phase == Run.Phase.WON, "Rendered campaign reaches victory with a real purchase and elite encounter")
 	await _capture("09-abspann.png")

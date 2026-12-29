@@ -12,6 +12,7 @@ func _draw_hud() -> void:
 	_label("WELLE %d / %d" % [run.wave, Run.WAVE_COUNT], Vector2(151, 20), 13, INK)
 	_label("%02d s   ·   %d Cr   ·   %d EP" % [ceili((Run.WAVE_TICKS - run.wave_tick) / 60.0),
 		run.credits, state.experience], Vector2(151, 39), 11, BLUE)
+	_label("Ausw. %d%%" % director.dodge_percent(), Vector2(86, 20), 10, MUTED)
 	if run.film != null:
 		_label(run.film.title, Vector2(346, 21), 15, accent)
 		_label("Stunts %d/%d · Details in Pause" % [run.stunts.size(), Run.WAVE_COUNT], Vector2(346, 40), 10, INK)
@@ -34,6 +35,11 @@ func _draw_combat_overlays() -> void:
 	_draw_film_effects()
 	_draw_elite()
 	_draw_props()
+	if state.tick < director.dodge_flash_until:
+		draw_arc(state.player_position, 16.0, 0.0, TAU, 22, TEAL, 2.0)
+		var dodge_label: Vector2 = state.player_position + Vector2(14, -15)
+		dodge_label = dodge_label.clamp(Vector2(22, 66), Vector2(546, 298))
+		_label("AUSGEWICHEN", dodge_label, 9, TEAL)
 	for p: Vector2 in director.enemy_roles.pack_positions:
 		draw_arc(p, 7.0, 0.0, TAU, 12, Color(ORANGE, 0.72), 1.2)
 	for snare: Director.Enemies.Snare in director.enemy_roles.snares:

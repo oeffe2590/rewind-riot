@@ -1,6 +1,6 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.6 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.6.1 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
 
 ## Director’s Cut starten
 
@@ -49,17 +49,21 @@ Je vier Kills bringen einen Credit. Abgeschlossene Szenen bringen vor dem nächs
 - Neuwürfeln kostet `4 + 2 × (Welle − 1) + Käufe + 2 × Neuwürfe` und wird nur angeboten, wenn eine neue nutzbare Karte im Pool liegt.
 - Die Zähler gelten für erfolgreiche Aktionen im gesamten Run. First Aid und steigerbare Waren können nach einem CUT wieder in der Auslage erscheinen. Gekaufte Karten lassen sich in derselben Auslage nicht erneut abrechnen. Levelwahl und Filmwahl kosten keine Credits.
 
-### Kombinationen mit Seed 2590 ausprobieren
+### Ausrüstung und Kombinationen ausprobieren
 
-Die unterste Karte im normalen CUT-Shop ist für ein noch verfügbares Spezialitem deiner Figur reserviert. Die ersten drei Käufe sind mit diesem Seed wenn du unterwegs Gegner erledigst bezahlbar. Die Reihenfolge unten lässt sich im HUD und in der Pause kontrollieren.
+Die Videothek zieht drei Karten pro Auslage passend zur Figur und zum Seed. Spezialitems können in jedem Slot auftauchen. Mit zunehmender Welle steigen die Chancen auf hohe Stufen. Die Auswahl und der Zeitpunkt eines Kaufs bleiben Teil des Runs. Im Shop und in der Pause zeigt **Werte und Ausrüstung** die aktuellen Werte und die gekauften Stufen.
 
-| Figur | CUT 1 → 2 → 3 | So löst du die Kombination aus |
+| Figur | Ausrüstung | So löst du die Kombination aus |
 | --- | --- | --- |
 | Echo | Butterfly Effect → Déjà Vu → Broken Timeline | Lass Kopien im Lauf schießen. Halte ab Welle 3 Space oder X, bis der Zeitbruch startet. Auch die kurzlebigen Nachbilder explodieren. Laufe quer zur roten Spur weiter, weil der Bruch nach dem Ende der Aufnahme kurz aufschließt. |
-| Knox | Critical Mass → Bowling Alley → Human Cannonball | Wähle **Beyond Gravity** als Startfilm. Ab Welle 4 warnen orange Kreise vor kompakten Gruppen. Richte deinen Anlauf auf die Mitte einer Gruppe und schiebe durch mehrere Reihen. Ab 15 Gefangenen zeigt der zusätzliche Ring den Sog. Halte die Lawine Richtung Wand, beide Teilgruppen übernehmen dort den verstärkten Sog. Space oder X katapultiert dich von der Flanke oder vom Heck weg. |
+| Knox | Critical Mass → Bowling Alley → Human Cannonball | Wähle **Beyond Gravity**, wenn er angeboten wird. Ab Welle 4 warnen orange Kreise vor kompakten Gruppen. Richte deinen Anlauf auf die Mitte einer Gruppe und schiebe durch mehrere Reihen. Ab 15 Gefangenen zeigt der zusätzliche Ring den Sog. Halte die Lawine Richtung Wand. Ist der Sog beim Aufprall noch aktiv, übernehmen ihn beide Teilgruppen kurz. Space oder X katapultiert dich von der Flanke oder vom Heck weg. |
 | Roxy | Spiderweb → Puppeteer → Double Trouble | Schwenke eine verankerte Leine durch die Gruppe und lass sie rechtzeitig los. Im Netz haftende Gegner werden zu kurzlebigen Helfern und schlagen auf nahe Verfolger ein. Die kleinere Kugel schwingt auch bei verankerter Hauptkugel. |
 
-Für den ersten Durchlauf helfen kurze Runden mit Platz zum Wenden. Bei Roxy lohnt es sich, in CUT 4 oder 5 bei Bedarf First Aid einzukaufen. Die genauen Filmfolgen der drei geprüften Runs stehen in `build/director-playthrough-test-v0.6.log`.
+- **Beweglichkeit:** Running Shoes erhöhen das Tempo um 5/8/11/15. Stunt Double gibt 4/7/11/16 Prozentpunkte Ausweichchance bis maximal 32 %. Ausweichen wirkt passiv gegen reguläre Treffer. Zeitbruch, Lawinenfront und Kettenrückschlag behalten ihre eigenen Gefahren.
+- **Überleben:** Stunt Vest gibt 1/2/3/4 maximale und aktuelle LP, First Aid heilt bis zu 3/4/5/7 LP. Second Wind gewinnt bei jedem späteren CUT 2 LP mehr zurück und kostet 6 Lauftempo.
+- **Offensive:** Reckless Cut stärkt die Hauptwaffe wie Hard Cut und kostet 2 maximale LP. Echos Basisschuss beginnt bei 0,78 LP. Jeder weitere Kopienplatz übernimmt 66 % des vorherigen. Knox hält Schwung durch Anlauf, Umlenken und Anschieben von hinten. Entkommene Gegner brauchen Abstand, bevor du sie wieder fangen kannst.
+
+Geprüfte Startpunkte sind **Echo 2590**, **Knox 17** und **Roxy 310**. Bei Knox bot Seed 17 Beyond Gravity im Startmenü, dann Critical Mass und Bowling Alley in den ersten zwei CUTs. Die Film- und Einkaufsfolgen der geprüften Runs stehen in `build/director-playthrough-test-v0.6.1.log`.
 
 ## Figuren und Varianten im Labor vergleichen
 

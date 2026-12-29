@@ -7,6 +7,11 @@ class Card:
 	var stunt: String
 	var price: int
 	var fighter: int
+	var tier: int
+	var amount: int = 1
+
+	func display_name() -> String:
+		return title if tier == 0 else title + " " + ["I", "II", "III", "IV"][tier - 1]
 
 	func _init(key: StringName, name: String, detail: String, cost: int = 0,
 			kind: int = -1, reward: String = "") -> void:
@@ -19,7 +24,7 @@ class Card:
 
 static func upgrades() -> Array[Card]:
 	return [
-		Card.new(&"damage", "Hard Cut", "+1 Schaden mit der Hauptwaffe"),
+		Card.new(&"damage", "Hard Cut", "Mehr Schaden mit der Hauptwaffe"),
 		Card.new(&"speed", "Fast Forward", "+8 Lauftempo"),
 		Card.new(&"health", "Second Take", "+1 max. LP und +1 LP"),
 		Card.new(&"magnet", "Close-Up", "+12 Sammelradius"),
@@ -36,6 +41,9 @@ static func shop() -> Array[Card]:
 		Card.new(&"heal_now", "First Aid", "Heilt 3 LP", 6),
 		Card.new(&"health", "Stunt Vest", "+1 max. LP und +1 LP", 9),
 		Card.new(&"speed", "Running Shoes", "+8 Lauftempo", 8),
+		Card.new(&"dodge", "Stunt Double", "Chance, einen regulären Treffer zu vermeiden", 8),
+		Card.new(&"second_wind", "Second Wind", "+2 LP Heilung pro CUT · −6 Lauftempo", 9),
+		Card.new(&"reckless", "Reckless Cut", "Stärkere Hauptwaffe wie Hard Cut · −2 max. LP", 8),
 		Card.new(&"copies", "Double Exposure", "+1 reguläre Zeitkopie", 9, 0),
 		Card.new(&"stability", "Time Stabilizer", "Überladen erzeugt weniger Instabilität", 8, 0),
 		Card.new(&"paradox", "Paradox", "Zeitbruch schädigt Gegner stärker", 10, 0),
@@ -49,6 +57,36 @@ static func shop() -> Array[Card]:
 
 	cards.append_array(specials())
 	return cards
+
+static func shop_variant(card: Card, tier: int, dodge_remaining: int) -> Card:
+	var amounts: Array[int]
+	var detail: String
+	match card.id:
+		&"health":
+			amounts = [1, 2, 3, 4]
+			detail = "+%d max. LP und ebenso viele aktuelle LP"
+		&"speed":
+			amounts = [5, 8, 11, 15]
+			detail = "+%d Lauftempo"
+		&"dodge":
+			amounts = [4, 7, 11, 16]
+			detail = "+%d Prozentpunkte Ausweichchance"
+		&"heal_now":
+			amounts = [3, 4, 5, 7]
+			detail = "Heilt bis zu %d LP"
+		_:
+			return card
+	var amount: int = amounts[tier - 1]
+	var price: int = card.price + [0, 3, 7, 12][tier - 1]
+	if card.id == &"dodge" and amount > dodge_remaining:
+		amount = dodge_remaining
+		var trimmed: int = amounts.find_custom(func(value: int) -> bool: return value >= amount)
+		tier = trimmed + 1
+		price = card.price + [0, 3, 7, 12][trimmed]
+	var variant := Card.new(card.id, card.title, detail % amount, price, card.fighter)
+	variant.tier = tier
+	variant.amount = amount
+	return variant
 
 static func specials() -> Array[Card]:
 	return [

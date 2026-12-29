@@ -56,7 +56,8 @@ func show_pause(state: Director) -> void:
 		var position := Vector2(22 + (index % 2) * 302, 136 + (index / 2.0 - (index % 2) * 0.5) * 30)
 		_caption(stunt.title + " · " + stunt.stunt, Rect2(position, Vector2(286, 28)), 10, MUTED)
 	_show_items(state.run, 286)
-	_button("Weiterspielen", 0, Rect2(22, 308, 235, 39))
+	_button("Weiterspielen", 0, Rect2(22, 308, 176, 39))
+	_button("Werte und Ausrüstung", 5, Rect2(208, 308, 171, 39))
 	_button("Run beenden · Besetzung", 1, Rect2(383, 308, 235, 39))
 	buttons[0].grab_focus()
 
@@ -104,6 +105,7 @@ func show_phase(state: Director) -> void:
 			_show_items(run, 274)
 			_button("Neu würfeln · %d Cr" % run.reroll_price(), 3, Rect2(22, 299, 180, 39),
 				not run.can_reroll(state.health < state.max_health))
+			_button("Werte und Ausrüstung", 5, Rect2(216, 299, 195, 39))
 			_button("Weiter zur Filmwahl", 4, Rect2(425, 299, 193, 39))
 		Run.Phase.WON, Run.Phase.LOST:
 			_heading("Im Kasten!" if run.phase == Run.Phase.WON else "Dreh abgebrochen",
@@ -116,11 +118,59 @@ func show_phase(state: Director) -> void:
 			_caption("Stunts   " + "  /  ".join(titles), Rect2(22, 173, 596, 64), 13, MUTED)
 			_show_items(run, 241)
 			_button("Neustart · gleicher Seed", 0, Rect2(22, 272, 225, 44))
+			_button("Werte und Ausrüstung", 5, Rect2(253, 272, 166, 44))
 			_button("Besetzung wählen", 1, Rect2(425, 272, 193, 44))
 	for button: Button in buttons:
 		if not button.disabled:
 			button.grab_focus()
 			break
+
+func show_stats(state: Director) -> void:
+	_reset()
+	var run: Run = state.run
+	var pace: float = state.settings.player_speed
+	if state.fighter == Fighter.Kind.KNOX:
+		pace *= Director.Knox.SPEED_FACTOR
+	_heading("Werte und Ausrüstung", "%s  ·  Welle %d / %d  ·  Seed %d" %
+		[Fighter.NAMES[state.fighter], state.wave, Run.WAVE_COUNT, run.seed_value])
+	_caption("%d/%d LP   ·   Tempo %.0f   ·   Ausweichen %d%%  ·  CUT-Heilung %d LP" %
+		[state.health, state.max_health, pace, state.dodge_percent(), state.cut_recovery()],
+		Rect2(22, 110, 596, 22), 13, ACCENT)
+	var offense: String
+	match state.fighter:
+		Fighter.Kind.ECHO:
+			var power: float = state._weapon_damage_units(Director.Faction.PLAYER, -1) / float(Director.DAMAGE_UNITS_PER_HP)
+			offense = "Schuss %s LP   ·   %.0f Schuss/s   ·   %d Kopien" % [
+				("%.2f" % power).replace(".", ","), state.settings.shots_per_second, state.settings.copy_count]
+		Fighter.Kind.KNOX:
+			offense = "Wuchtschaden +%d LP   ·   Explosionsradius +%d   ·   Abpraller +%d" % [
+				run.knox_impact_bonus(), run.rank(&"impact") * 9, run.rank(&"metal")]
+		Fighter.Kind.ROXY:
+			offense = "Kugelschaden +%d LP   ·   Kettenreichweite %.0f" % [run.rank(&"damage"), state.roxy.anchor_limit]
+	_caption(offense + "   ·   %d Treffer ausgewichen" % state.dodge_count, Rect2(22, 138, 596, 20), 11, INK)
+	var equipment: Dictionary[String, PackedInt32Array] = {}
+	for card: Run.Catalog.Card in run.equipment:
+		var copies: PackedInt32Array = equipment.get(card.title, PackedInt32Array([0, 0, 0, 0, 0]))
+		copies[card.tier] += 1
+		equipment[card.title] = copies
+	if equipment.is_empty():
+		_caption("Keine Ausrüstung gekauft.", Rect2(22, 181, 596, 23), 11, MUTED)
+	var index: int
+	for title: String in equipment:
+		var copies: PackedInt32Array = equipment[title]
+		var variants: PackedStringArray = []
+		for tier: int in range(1, copies.size()):
+			if copies[tier] > 0:
+				var rank_name: String = ["I", "II", "III", "IV"][tier - 1]
+				variants.append(rank_name if copies[tier] == 1 else "%s×%d" % [rank_name, copies[tier]])
+		var item: String = title + "  " + " · ".join(variants)
+		if copies[0] > 1:
+			item += " ×%d" % copies[0]
+		var position := Vector2(22 + (index % 2) * 302, 171 + floori(index / 2.0) * 19)
+		_caption(item, Rect2(position, Vector2(286, 19)), 11, INK)
+		index += 1
+	_button("Zurück", 6, Rect2(22, 309, 176, 38))
+	buttons[0].grab_focus()
 
 func _show_items(run: Run, y: float) -> void:
 	var specials: PackedStringArray = run.active_specials()
@@ -131,7 +181,7 @@ func _offer_rows(run: Run, state: Director, shop: bool) -> void:
 	for index: int in range(run.offers.size()):
 		var card: Run.Catalog.Card = run.offers[index]
 		var y: float = 115 + index * 55
-		var text: String = card.title
+		var text: String = card.display_name()
 		var sold: bool = shop and run.purchased.has(card.id)
 		if shop:
 			text += " · %s" % ("gekauft" if sold else "%d Cr" % run.item_price(card))
