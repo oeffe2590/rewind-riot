@@ -12,8 +12,8 @@ var capture_directory: String
 var failures: int
 var held: Dictionary[Key, bool] = {}
 var captured_elite: bool
-var wave_five_frame_ms: PackedFloat32Array
-var wave_five_peak: Vector2i
+var final_wave_frame_ms: PackedFloat32Array
+var final_wave_peak: Vector2i
 
 func _initialize() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
@@ -62,6 +62,7 @@ func _run() -> void:
 	_check(not game.paused, "Escape resumes the running scene")
 	game.set_physics_process(false)
 	var bought: bool
+	var late_pause: bool
 	for wave: int in range(1, Run.WAVE_COUNT + 1):
 		var waypoint: int
 		while game.state.run.phase == Run.Phase.PLAY:
@@ -77,10 +78,16 @@ func _run() -> void:
 			_key(KEY_SPACE, (wave == 1 and frame in range(45, 154)) or (wave > 1 and frame % 390 == 80))
 			var step_start: int = Time.get_ticks_usec()
 			game._physics_process(State.STEP_SECONDS)
-			if wave == 5 and frame >= Run.WAVE_TICKS - 360:
-				wave_five_peak = wave_five_peak.max(Vector2i(game.state.enemies.size(), game.state.projectiles.size()))
+			if wave == Run.WAVE_COUNT and frame == 550:
+				await _capture("10-welle-zehn.png")
+				_press(KEY_ESCAPE)
+				late_pause = game.paused and game.state.run.stunts.size() == Run.WAVE_COUNT
+				await _capture("11-pause-zehn-stunts.png")
+				_press(KEY_ESCAPE)
+			if wave == Run.WAVE_COUNT and frame >= Run.WAVE_TICKS - 360:
+				final_wave_peak = final_wave_peak.max(Vector2i(game.state.enemies.size(), game.state.projectiles.size()))
 				await RenderingServer.frame_post_draw
-				wave_five_frame_ms.append((Time.get_ticks_usec() - step_start) / 1000.0)
+				final_wave_frame_ms.append((Time.get_ticks_usec() - step_start) / 1000.0)
 			if wave == 1 and frame == 105:
 				await _capture("03-arena.png")
 			if wave == 1 and frame == 140:
@@ -115,14 +122,16 @@ func _run() -> void:
 				break
 		await _click(game.menu.buttons.back())
 		await _click(game.menu.buttons[_film()])
+	_check(late_pause and not game.paused, "Final wave pauses and resumes with ten active stunts")
 	_check(bought and captured_elite and game.state.run.phase == Run.Phase.WON, "Rendered campaign reaches victory with a real purchase and elite encounter")
 	await _capture("09-abspann.png")
 	await _capture_melee()
-	wave_five_frame_ms.sort()
-	if not wave_five_frame_ms.is_empty():
-		var p95: float = wave_five_frame_ms[ceili(wave_five_frame_ms.size() * 0.95) - 1]
-		print("Rendered W5: %d samples, peak enemies/projectiles %s, p95 %.3f ms" %
-			[wave_five_frame_ms.size(), wave_five_peak, p95])
+	await _capture_enemy_roles()
+	final_wave_frame_ms.sort()
+	if not final_wave_frame_ms.is_empty():
+		var p95: float = final_wave_frame_ms[ceili(final_wave_frame_ms.size() * 0.95) - 1]
+		print("Rendered W10: %d samples, peak enemies/projectiles %s, p95 %.3f ms" %
+			[final_wave_frame_ms.size(), final_wave_peak, p95])
 	print("Director graphical acceptance: %d failures." % failures)
 	quit(1 if failures else 0)
 
@@ -142,7 +151,7 @@ func _capture_melee() -> void:
 	for frame: int in range(11):
 		game._physics_process(State.STEP_SECONDS)
 	_check(state.risk.piles.size() == 1, "Knox detaches a real pile using WASD")
-	await _capture("10-knox-lawine.png")
+	await _capture("12-knox-lawine.png")
 	_clear_keys()
 	state.prepare(State.Fighter.Kind.ROXY, 2590)
 	state.begin_scene(0)
@@ -159,8 +168,27 @@ func _capture_melee() -> void:
 		if state.risk.snap_direction != Vector2.ZERO:
 			break
 	_check(state.risk.snap_direction != Vector2.ZERO, "Roxy overloads the anchored line using Space")
-	await _capture("11-roxy-rueckschlag.png")
+	await _capture("13-roxy-rueckschlag.png")
 	_clear_keys()
+
+func _capture_enemy_roles() -> void:
+	var state: State = game.state
+	state.prepare(State.Fighter.Kind.ECHO, 2590)
+	state.run.wave = 5
+	state.run.offers = [State.Catalog.films()[8]]
+	state.begin_scene(0)
+	state.spawns_enabled = false
+	var patterns: Array[State.EnemyPattern] = [State.EnemyPattern.INTERCEPTOR, State.EnemyPattern.MAGNET,
+		State.EnemyPattern.SPLITTER, State.EnemyPattern.SHIELD_BEARER, State.EnemyPattern.TRAPPER]
+	var positions: Array[Vector2] = [Vector2(185, 215), Vector2(365, 259), Vector2(484, 259),
+		Vector2(479, 127), Vector2(286, 129)]
+	for index: int in range(patterns.size()):
+		state.add_enemy(positions[index], false)
+		state.enemy_roles.configure(state.enemies.back(), patterns[index], state.tick - 38)
+	for frame: int in range(10):
+		state.step(Vector2.LEFT, Vector2.UP)
+	_check(not state.enemy_roles.snares.is_empty(), "Trapper has a visible cue in the role capture")
+	await _capture("14-gegnerrollen.png")
 
 func _film() -> int:
 	for index: int in range(game.state.run.offers.size()):

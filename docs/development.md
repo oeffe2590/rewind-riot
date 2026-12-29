@@ -18,6 +18,43 @@ Clothesline verankert die aktuelle Kugelposition und begrenzt Roxys Laufweg rela
 
 Das räumliche Raster aus 32-Pixel-Zellen begrenzt die Gegnerkandidaten bei schnellen Angriffen und Projektilen. Eine Hüllbox verwirft weitere Projektilkandidaten vor der exakten Prüfung. Die Darstellung bündelt Projektile pro Farbe und Form.
 
+## Abnahme v0.6
+
+Spielstand `525c007` auf `v0.6.x`, geprüft mit Godot 4.8 Standard. Der Director’s Cut umfasst zehn Szenen à 1.800 Schritte und neun CUTs. Die Videothek reserviert in der normalen Auslage einen Platz für ein noch verfügbares Spezialitem. Zwölf Filme erlauben bis einschließlich Welle 10 drei neue Angebote. Die drei Elitefenster liegen in den Wellen 2–3, 5–6 und 8–10. Aufstellung und Angriff werden angezeigt.
+
+`DirectorEnemies` verwaltet Gegnerrollen, kurzlebige Fallen und die angekündigten Gruppen ab Welle 4. Reguläre Einzelspawns setzen ab 38 anwesenden Gegnern aus. Splitter haben genau zwei Fragmente ohne EP oder Auszahlung. `DirectorRisk` besitzt den Zeitbruch und die Lawinen, einschließlich der einmaligen Teilung und der Katapultsperre. `DirectorProps` räumt Nachbilder, Netze, Puppen und die kleine Abrisskugel beim Szenen- oder Runwechsel auf. Nachbilder erzeugen keine weiteren Nachbilder. Ein Gegner kann nur einmal als Puppe angeworben werden. Der Shield Bearer deckt eine erkennbare Richtung und dreht in Intervallen nach. Crosswind gewährt nach scharfem Einlenken ein kurzes Tempofenster, auch bei vollem WASD.
+
+### Reguläre Runs
+
+971 gezielte Prüfungen in zehn Headless-Suiten bestanden. Zusätzlich erreichten alle drei Figuren Welle 10 mit Käufen und ohne Hilfszustände. Die Eingaben wurden pro festem Spielschritt über dieselben Simulationsmethoden wie im Spiel eingespeist. Seed, Filmfolgen, Kaufreihenfolge und Schrittzeiten stehen in `build/director-playthrough-test-v0.6.log`. Alle drei Runs nutzten Seed 2590. Die drei Spezialitems waren jeweils in den ersten drei CUTs bezahlbar.
+
+| Figur | Ausgelöste Kombination | LP am Ziel |
+| --- | --- | ---: |
+| Echo | 26 Déjà-Vu-Nachbilder beim Zeitbruch mit Butterfly Effect zerstört, insgesamt 64 detonierte Kopien. Broken Timeline verlängerte den Bruch. | 21 |
+| Knox | 17 Lawinen erreichten 15 Gefangene. Zehn Critical-Mass-Lawinen teilten sich mit Bowling Alley und Beyond Gravity in zwei Erben mit Sog. | 21 |
+| Roxy | 79 Gegner aus Spiderweb als Puppen angeworben, 194 Treffer von Puppen. Double Trouble lief zusätzlich mit. | 18 |
+
+Die Wiederholung ohne Käufe erreichte das Ziel für Echo und Knox mit Seed 2590 und für Roxy mit Seed 17. Roxy erreichte bei mehreren anderen Seeds ohne Käufe mit derselben einfachen Route keinen Sieg. In der Kaufvariante nutzte sie First Aid in CUT 4 und 5.
+
+Der grafische Director-Run erreichte per Tastatur und Maus den Abspann. Die Schrittfolge war für den Lauf beschleunigt. Die Screenshots in `build/screenshots-v0.6/` zeigen unter anderem Welle 10, Pause mit zehn Stunts, Abspann, Gegnerrollen sowie isolierte Knox- und Roxy-Aufstellungen. Die Leisten überdecken herausragende Arena-Effekte. Die getrennte X11-Laborabnahme bestand ebenfalls. Logs und Aufnahmen liegen in `build/director-visual-test-v0.6.log`, `build/visual-test-v0.6.log` und `build/screenshots-lab-v0.6/`.
+
+### Lastmessung v0.6
+
+Die Labor-Referenzlast verwendet wie v0.5 Seed 2590, je 180 Schritte Vorlauf und 360 Messschritte. Die Vergleichswerte stammen aus den vorhandenen v0.5-Messungen und der Wiederholung auf dem installierten Linux-/X11-System. Die Werte zeigen p95 pro Schritt beziehungsweise gerendertem Bild in Millisekunden. Rohdaten liegen in `build/benchmark-headless-v0.6.csv` und `build/benchmark-rendered-v0.6.csv`.
+
+| Gegner / Projektile | Echo B headless / X11 | Knox F headless / X11 | Roxy F headless / X11 |
+| --- | ---: | ---: | ---: |
+| 50 / 100 | 0,514 → 0,581 / 3,111 → 2,898 | 0,511 → 0,549 / 3,642 → 3,326 | 0,532 → 0,578 / 5,152 → 3,341 |
+| 150 / 500 | 2,223 → 2,134 / 7,056 → 7,353 | 2,105 → 2,181 / 7,211 → 7,418 | 2,639 → 2,372 / 6,598 → 7,182 |
+
+Als neue Spiellast lag Welle 10 mit Käufen headless bei 0,366 ms für Echo, 0,739 ms für Knox und 0,488 ms für Roxy. Die Spitzenbestände der jeweiligen Messung waren 14/43, 38/32 und 19/11 Gegner/Projektile. Zum Vergleich lag Welle 5 in v0.5 ohne Käufe bei 0,196 ms, 0,240 ms und 0,369 ms. Die letzten 360 Schritte des gerenderten Runs lagen bei 3,498 ms und maximal 16 Gegnern und 40 Projektilen. In v0.5 waren es 2,621 ms bei maximal 5 Gegnern und 27 Projektilen. Die Wellenmessungen bilden unterschiedliche Mengen an Gegnern, Stunts und Ausrüstung ab.
+
+### Exporte
+
+Die eingebetteten x86_64-Exporte aus den vorhandenen Godot-4.8-Vorlagen liefen je 120 Frames. Linux startete headless und unter X11. Windows startete mit Fenster über Wine 10.0 und meldete wie v0.5 die fehlende WinRT-Funktion `CreateDispatcherQueueController` sowie den nicht abfragbaren SDR-Weißwert. Alle drei Starts endeten regulär. Natives Windows und ein physisches Gamepad wurden nicht geprüft.
+
+Die geprüften Dateien befinden sich in `build/linux/rewind-riot.x86_64` und `build/windows/Rewind Riot.exe`. Beide stimmen mit den identischen Listen `build/sha256sums-v0.6.txt` und `build/sha256sums.txt` überein. Aus dem Checkout prüft `(cd build && sha256sum -c sha256sums-v0.6.txt)` beide Dateien. Die v0.5-Kandidaten liegen mit eigener Prüfsummenliste in `build/v0.5/`.
+
 ## Abnahme v0.5
 
 Der Director’s Cut startet über `director-cut.tscn`. `DirectorRun` verwaltet Zeitfenster, Auswahl, Preiszustand und Fortschritt. Der Kampfsimulator nutzt den festen 60-Hz-Schritt und das vorhandene Kollisionsraster. Die Filmregeln, Risikozustände, Level-Schauplätze und Elite-Zeitpläne liegen in eigenen Skripten. Das Labor lädt weiterhin `arena.tscn` mit eigenen Einstellungen.
