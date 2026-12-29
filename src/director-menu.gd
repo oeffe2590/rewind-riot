@@ -49,8 +49,13 @@ func _reset() -> void:
 func show_pause(state: Director) -> void:
 	_reset()
 	_heading("Pause", "%s   ·   Welle %d / %d" % [Fighter.NAMES[state.fighter], state.wave, Run.WAVE_COUNT])
-	_button("Weiterspielen", 0, Rect2(22, 126, 235, 49))
-	_button("Run beenden · Besetzung", 1, Rect2(22, 194, 235, 49))
+	var film: Run.Catalog.Card = state.run.film
+	_caption("Gefahr   " + film.title + " · " + film.description, Rect2(22, 111, 596, 22), 12, INK)
+	for index: int in range(state.run.stunts.size()):
+		var stunt: Run.Catalog.Card = state.run.stunts[index]
+		_caption(stunt.title + "   " + stunt.stunt, Rect2(22, 145 + index * 24, 596, 20), 11, MUTED)
+	_button("Weiterspielen", 0, Rect2(22, 292, 235, 43))
+	_button("Run beenden · Besetzung", 1, Rect2(383, 292, 235, 43))
 	buttons[0].grab_focus()
 
 func show_phase(state: Director) -> void:

@@ -31,7 +31,7 @@ Der reguläre Spawnabstand sinkt von 86 auf 74, 63, 53 und 39 Simulationsschritt
 
 ### Elitegegner
 
-Zwei Eliten erscheinen ab Welle 2 an angekündigten Eingängen. Seed, Welle, Zeitpunkt und Eingang bestimmen die Begegnungen. **Bulldozer** markiert seine gerade Anlaufspur. **Sweeper** markiert den Fächer vor seiner Salve. Die erste mögliche Begegnung hat 9 LP für Echo und 6 LP für Knox und Roxy, dazu je 1 LP pro späterer Welle. Normale Angriffe, Lawinen und die eingezogene Kette können beide Eliten bezwingen. Der Sieg bringt 3 Credits und 2 EP. Eine noch lebende Elite verschwindet beim CUT.
+Zwei Eliten erscheinen ab Welle 2 an angekündigten Eingängen. Seed, Welle, Zeitpunkt und Eingang bestimmen die Begegnungen. **Bulldozer** markiert seine gerade Anlaufspur. **Sweeper** markiert den Fächer vor seiner Salve. Die erste mögliche Begegnung hat 9 LP für Echo und 6 LP für Knox und Roxy, dazu je 1 LP pro späterer Welle. Normale Angriffe, Lawinen und die eingezogene Kette können beide Eliten bezwingen. Nach dem Lösen bleibt eine überlebende Elite kurz fangsicher und bekommt Abstand. Der Sieg bringt 3 Credits und 2 EP. Eine noch lebende Elite verschwindet beim CUT.
 
 ### Preise in der Videothek
 
@@ -108,6 +108,7 @@ Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle
 ./run-local --headless --script res://tests/director-elite-test.gd
 capture_directory="$(mktemp -d)"
 ./run-local --script res://tests/arena-visual-test.gd -- "$capture_directory"
+./run-local --script res://tests/director-visual-test.gd -- "$capture_directory"
 ./run-local --headless --script res://tests/arena-benchmark.gd
 ./run-local --script res://tests/arena-benchmark.gd
 ```

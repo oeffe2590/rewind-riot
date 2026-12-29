@@ -31,7 +31,9 @@ func _run() -> void:
 		RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(),
 		root.get_visible_rect().size, DisplayServer.window_get_size(), SEED, WARMUP, SAMPLES])
 	print("mode;variant;target_enemy;target_proj;min_enemy;max_enemy;avg_enemy;min_proj;max_proj;avg_proj;min_copies;max_copies;echo_shots;elapsed_s;mean_ms;p95_ms;engine_static_MiB;rss_MiB;fighter;ability_uses;ability_hits;wall_or_reel_hits")
-	for load_amount: Vector2i in LOADS:
+	var representative: bool = "--representative" in OS.get_cmdline_user_args()
+	var loads: Array[Vector2i] = LOADS.slice(0, 2) if representative else LOADS
+	for load_amount: Vector2i in loads:
 		await _measure(load_amount, Tape.Mode.SOLO)
 		await _measure(load_amount, Tape.Mode.ORIGINAL)
 		await _measure(load_amount, 3, State.Fighter.Kind.KNOX)

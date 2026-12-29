@@ -18,6 +18,27 @@ Clothesline verankert die aktuelle Kugelposition und begrenzt Roxys Laufweg rela
 
 Das räumliche Raster aus 32-Pixel-Zellen begrenzt die Gegnerkandidaten bei schnellen Angriffen und Projektilen. Eine Hüllbox verwirft weitere Projektilkandidaten vor der exakten Prüfung. Die Darstellung bündelt Projektile pro Farbe und Form.
 
+## Abnahme v0.5
+
+Der Director’s Cut startet über `director-cut.tscn`. `DirectorRun` verwaltet Zeitfenster, Auswahl, Preiszustand und Fortschritt. Der Kampfsimulator nutzt den festen 60-Hz-Schritt und das vorhandene Kollisionsraster. Die Filmregeln, Risikozustände, Level-Schauplätze und Elite-Zeitpläne liegen in eigenen Skripten. Das Labor lädt weiterhin `arena.tscn` mit eigenen Einstellungen.
+
+- 709 gezielte Prüfungen in den Arena-, Figuren- und Director-Suiten bestanden. Zusätzlich erreichten Echo, Knox und Roxy mit Seed 2590 nach jeweils 9.000 regulären Simulationsschritten den Sieg ohne Kauf. Sie beendeten den Lauf mit 8, 12 und 5 LP. Ein weiterer Echo-Lauf erreichte den Sieg mit drei Käufen und einem Neuwürfeln. Die Eingabesequenz und Ergebnisse liegen in `tests/director-playthrough-test.gd` und `build/director-playthrough-test-v0.5.log`.
+- Die erste Elite wurde in der isolierten Welle-2-Probe ab dem tatsächlichen Eintritt mit Bewegung und Kernangriffen in 163, 235 und 403 Schritten besiegt. Echo, Knox und Roxy blieben dabei bei 10, 11 und 12 LP. Zusätzliche Proben decken beide Angriffsmuster, neun Seeds, Fangschutz, Auszahlung und CUT bei lebender Elite ab.
+- Die X11-Abnahmen für Director’s Cut und Labor endeten mit null Fehlern. Der grafische Run nutzte Tastatur und Maus für Bewegung, Überladen, Pause, Auswahl und Kauf. Die Aufnahmen von Besetzung, Filmwahl, Kampf, Risiken, Levelwahl, Schauplatz, Videothek, Elite und Abspann liegen in `build/screenshots-v0.5/`. Die Knox- und Roxy-Aufnahmen verwenden gezielte Kampfaufstellungen. Der Spielablauf im grafischen Run wurde über reguläre Eingaben bei beschleunigter Schrittfolge geprüft. Das Laborprotokoll und seine Aufnahmen liegen in `build/visual-test-v0.5.log` und `build/screenshots-lab-v0.5/`.
+- Godot 4.8 Standard baute Linux und Windows x86_64 aus demselben lokalen Stand. Der Linux-Kandidat lief 120 Frames headless und 120 Frames unter X11. Der Windows-Kandidat lief 120 Frames unter Wine mit Fenster und regulärem Exit. Wine meldete wie in v0.4 eine nicht implementierte WinRT-Funktion und einen nicht abfragbaren SDR-Weißwert. Natives Windows und ein physisches Gamepad bleiben offen.
+- Die geprüften Kandidaten liegen in `build/linux/rewind-riot.x86_64` und `build/windows/Rewind Riot.exe`. Die Prüfsummen in `build/sha256sums-v0.5.txt` stimmen nach Übernahme mit beiden Dateien überein. Die vorherigen Exporte sind unter `build/v0.4/` archiviert.
+
+### Lastmessung v0.5
+
+Das Labor verwendete die v0.4-Referenzlasten 50/100 und 150/500, Seed 2590, je 180 Schritte Vorlauf und 360 Messschritte. Gemessen wurde mit `--representative` am Benchmarkskript auf derselben Linux-/X11-Umgebung. Die Tabelle zeigt p95 pro Simulationsschritt beziehungsweise gerendertem Bild in Millisekunden. Einzelne Werte schwanken zwischen den Messreihen.
+
+| Gegner / Projektile | Echo B headless / X11 | Knox F headless / X11 | Roxy F headless / X11 |
+| --- | ---: | ---: | ---: |
+| 50 / 100 | 0,444 → 0,514 / 2,953 → 3,111 | 0,466 → 0,511 / 3,509 → 3,642 | 0,481 → 0,532 / 3,154 → 5,152 |
+| 150 / 500 | 1,805 → 2,223 / 6,516 → 7,056 | 2,215 → 2,105 / 7,725 → 7,211 | 2,043 → 2,639 / 6,971 → 6,598 |
+
+Die letzte Welle der vollständigen Director-Prüfung mit fünf Stunts hatte headless p95 von 0,196 ms für Echo, 0,240 ms für Knox und 0,369 ms für Roxy. Der gerenderte Echo-Run lag in den letzten 360 Schritten von Welle 5 mit gekauftem Lauftempo, mehreren aktiven Stunts und sichtbarem Level-Schauplatz bei 2,621 ms p95. Der Spitzenbestand in dieser Stichprobe war 5 Gegner und 27 Projektile. Die Rohdaten stehen in `build/benchmark-headless-v0.5.csv`, `build/benchmark-rendered-v0.5.csv`, `build/director-playthrough-test-v0.5.log` und `build/director-visual-test-v0.5.log`.
+
 ## Abnahme v0.4
 
 Die Prüfbefehle stehen im [README](../README.md). Der Vergleichsstand ist `85ace4b` auf `v0.3.x`.
@@ -27,7 +48,7 @@ Die Prüfbefehle stehen im [README](../README.md). Der Vergleichsstand ist `85ac
 - Im regulären Seed-2590-Start besiegte Knox sechs Gegner in Welle 1 nach 346 Schritten. Roxy räumte vier Gegner mit der eingezogenen Leine in Welle 1 nach 284 Schritten ab. Die Aufnahmen mitten im Spiel liegen in `build/screenshots-v0.4/`.
 - 79 Prüfungen für Arena und Eingabe, 58 für Knox und 48 für Roxy bestanden. Die grafische X11-Abnahme meldete 0 Fehler.
 - Linux x86_64 lief headless und mit X11 jeweils 120 Frames. Windows x86_64 lief mit Fenster unter Wine 10.0 und beendete sich nach 120 Frames regulär. Wine meldete wie in v0.3 eine nicht implementierte WinRT-Funktion und einen nicht abfragbaren SDR-Weißwert. Natives Windows und ein physisches Gamepad bleiben offen.
-- Lokale Exporte liegen in `build/linux/rewind-riot.x86_64` und `build/windows/Rewind Riot.exe`. Die Prüfsummen in `build/sha256sums-v0.4.txt` wurden nach Übernahme der geprüften Binärdateien verifiziert.
+- Die seinerzeit geprüften Exporte wurden bei v0.5 nach `build/v0.4/linux/rewind-riot.x86_64` und `build/v0.4/windows/Rewind Riot.exe` archiviert. Die Prüfsummen der damaligen Ausgabepfade stehen in `build/sha256sums-v0.4.txt`.
 
 ### Lastmessung v0.4
 
