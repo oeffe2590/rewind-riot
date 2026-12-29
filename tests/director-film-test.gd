@@ -11,6 +11,7 @@ func _initialize() -> void:
 		_test_film(card)
 	_test_combination()
 	_test_enemy_patterns()
+	_test_combat_order()
 	print("Director films: %d checks, %d failures." % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -127,3 +128,44 @@ func _check(condition: bool, message: String) -> void:
 	if not condition:
 		failures += 1
 		printerr(message)
+
+func _test_combat_order() -> void:
+	var cards: Array[CATALOG.Card] = CATALOG.films()
+	var state := State.new()
+	state.prepare(State.Fighter.Kind.ECHO, 2590)
+	state.run.offers = [cards[6]]
+	state.begin_scene(0)
+	state.spawns_enabled = false
+	state.run.wave_tick = 65
+	state.step(Vector2.ZERO, Vector2.ZERO)
+	for frame: int in range(86):
+		state.step(Vector2.ZERO, Vector2.ZERO)
+	var hp: int = state.health
+	state.add_projectile(state.player_position, Vector2.ZERO, State.Faction.HOSTILE, 1)
+	state.step(Vector2.ZERO, Vector2.ZERO)
+	_check(state.health == hp - 1, "Blackout shield expires for Echo and allows damage again")
+	state.run.stunts.append(cards[7])
+	state.hit_ticks = 0
+	state.add_enemy(state.player_position + Vector2(17, 0), true)
+	var shooter: State.Enemy = state.enemies.back()
+	shooter.health = 1
+	shooter.shot_tick = state.tick
+	state.step(Vector2.RIGHT, Vector2.UP)
+	_check(shooter.health <= 0 and not state.projectiles.any(func(shot: State.Projectile) -> bool:
+		return shot.faction == State.Faction.HOSTILE), "Enemy killed by Stampede cannot shoot in its death step")
+	for wave: int in [1, 5]:
+		state.prepare(State.Fighter.Kind.ECHO, 2590)
+		state.run.wave = wave - 1
+		state.run.offers = [cards[4]]
+		state.begin_scene(0)
+		state.spawns_enabled = false
+		state.kills = 4
+		state.run.kills_towards_pay = Run.KILLS_PER_PAY - 2
+		state.add_enemy(Vector2(160, 155), false)
+		state.add_enemy(Vector2(185, 155), false)
+		state.add_projectile(Vector2(159, 155), Vector2.RIGHT * 220.0, State.Faction.PLAYER, 4)
+		state.run.wave_tick = Run.WAVE_TICKS - 1
+		state.step(Vector2.ZERO, Vector2.ZERO)
+		_check(state.kills == 6 and state.crystals.size() == 2 and state.run.credits >= 2,
+			"Action follow-up kill grants its payout on the last tick of wave %d" % wave)
+		_check(state.run.phase == (Run.Phase.WON if wave == 5 else Run.Phase.SHOP), "Wave finishes after kill settlement")

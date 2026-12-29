@@ -161,9 +161,8 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false,
 	if hit_ticks > 0:
 		hit_ticks -= 1
 	var old_position: Vector2 = player_position
-	if fighter != Fighter.Kind.ECHO:
-		shield_ticks = maxi(0, shield_ticks - 1)
-		effect_ticks = maxi(0, effect_ticks - 1)
+	shield_ticks = maxi(0, shield_ticks - 1)
+	effect_ticks = maxi(0, effect_ticks - 1)
 	var knox_attacking: bool = false
 	var pulse_radius: float = 0.0
 	var pulse_damage: int = 0
@@ -309,6 +308,8 @@ func _update_enemies(check_contacts: bool = true) -> void:
 			enemy.knockback = enemy.knockback.move_toward(Vector2.ZERO, 700.0 * STEP_SECONDS)
 		else:
 			_move_enemy(enemy, direction, distance_squared, speed)
+		if enemy.health <= 0:
+			continue
 		var bounded: Vector2 = enemy.position.clamp(FIELD.position + Vector2.ONE * 7, FIELD.end - Vector2.ONE * 7)
 		enemy.hit_wall = enemy.flight_ticks > 0 and bounded != enemy.position
 		enemy.position = bounded
@@ -706,7 +707,10 @@ func _update_projectiles() -> void:
 			projectiles[survivors] = projectile
 			survivors += 1
 	projectiles.resize(survivors)
-	survivors = 0
+	_remove_defeated_enemies()
+
+func _remove_defeated_enemies() -> void:
+	var survivors: int = 0
 	for enemy: Enemy in enemies:
 		if enemy.health <= 0:
 			crystals.append(enemy.position)

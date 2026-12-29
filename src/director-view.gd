@@ -18,7 +18,12 @@ func _draw_hud() -> void:
 		for card: Run.Catalog.Card in run.stunts:
 			active.append(card.title.split(" ")[0])
 		_label("Stunts  " + " / ".join(active), Vector2(346, 40), 9, INK)
-	_label("WASD / Stick · Bewegen     Space / X · Fähigkeit", Vector2(16, 336), 11, MUTED)
+	var hint: String
+	match director.fighter:
+		Fighter.Kind.ECHO: hint = "Space / X halten · Überladen      Rote Spur · seitlich ausweichen"
+		Fighter.Kind.KNOX: hint = "Anlaufen und abbiegen · Flanke lenkt · Heck beschleunigt"
+		Fighter.Kind.ROXY: hint = "Space / X halten · Ankern      Vor 100 % lösen · quer ausweichen"
+	_label(hint, Vector2(16, 336), 11, MUTED)
 
 func _draw() -> void:
 	super._draw()
@@ -32,7 +37,7 @@ func _draw() -> void:
 		_draw_roll(pile, true)
 	if not risk.fracture.is_empty():
 		draw_polyline(risk.fracture, Color(RED, 0.45), 2.0, true)
-		draw_circle(risk.fracture_position, 11.0, RED)
+		draw_circle(risk.fracture_position, 11.0, RED, risk.fracture_warning == 0, 2.0)
 	if risk.snap_direction != Vector2.ZERO:
 		var end: Vector2 = risk.snap_position + risk.snap_direction * risk.snap_travel
 		draw_dashed_line(risk.snap_position, end, RED, 2.0, 6.0)
@@ -42,7 +47,9 @@ func _draw() -> void:
 		Fighter.Kind.ECHO: risk_label = "Instabilität"
 		Fighter.Kind.KNOX: risk_label = "Lawinen  %d" % risk.piles.size()
 		Fighter.Kind.ROXY: risk_label = "Seilspannung"
-	if risk.recovery > 0:
+	if risk.fracture_warning > 0:
+		risk_label = "SPUR VERLASSEN"
+	elif risk.recovery > 0:
 		risk_label = "Zeitbruch / Erholung" if director.fighter == Fighter.Kind.ECHO else "Rückschlag / Erholung"
 	elif risk.meter >= 0.72:
 		risk_label += "  !"
@@ -62,7 +69,8 @@ func _draw_roll(pile: Director.Risk.Pile, rolling: bool) -> void:
 		draw_line(state.player_position, pile.position, color, 2.0)
 		return
 	var angle: float = pile.direction.angle()
-	draw_arc(pile.position, radius + 5.0, angle - 0.73, angle + 0.73, 10, RED, 3.0, true)
+	var half_angle: float = acos(Director.Risk.PILE_FRONT_DOT)
+	draw_arc(pile.position, radius + 5.0, angle - half_angle, angle + half_angle, 12, RED, 3.0, true)
 	draw_line(pile.position, pile.position + pile.direction * (radius + 11.0), RED, 2.0)
 	_label("%d · ↔%d" % [pile.captives.size(), pile.bounces_left], pile.position + Vector2(-14, -radius - 7), 10, INK)
 

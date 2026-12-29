@@ -10,6 +10,7 @@ var checks: int
 func _initialize() -> void:
 	_test_echo(false)
 	_test_echo(true)
+	_test_echo_hold()
 	_test_roxy(false)
 	_test_roxy(true)
 	_test_knox()
@@ -19,6 +20,7 @@ func _initialize() -> void:
 func _scene(kind: Fighter.Kind) -> State:
 	var state := State.new()
 	state.prepare(kind, 2590)
+	state.run.offers = [State.Catalog.films()[4 if kind == Fighter.Kind.KNOX else 1]]
 	state.begin_scene(0)
 	state.spawns_enabled = false
 	return state
@@ -37,13 +39,27 @@ func _test_echo(evade: bool) -> void:
 		if frame == 32:
 			_check(state.risk.meter >= 0.72 and state.tape.copies.size() == 4, "Echo overload provides extra copies and warning")
 	_check(state.risk.recovery > 0 and state.tape.copies.is_empty(), "Fracture consumes the copies")
-	for frame: int in range(35):
+	for frame: int in range(72):
 		state.step(Vector2.DOWN if evade else Vector2.ZERO, Vector2.DOWN)
 	_check(enemy.health < 60, "Fracture hits an enemy along the recorded path")
 	_check(state.health == hp - (0 if evade else 2), "Echo fracture (evade %s): LP %d → %d, hit %s" % [evade, hp, state.health, state.risk.fracture_hit_player])
 	for frame: int in range(130):
 		state.step(Vector2.ZERO, Vector2.DOWN)
 	_check(state.risk.recovery == 0 and not state.tape.copies.is_empty(), "Original trail returns after recovery")
+
+func _test_echo_hold() -> void:
+	var state: State = _scene(Fighter.Kind.ECHO)
+	for frame: int in range(12):
+		state.step(Vector2.ZERO, Vector2.ZERO)
+	var hp: int = state.health
+	for frame: int in range(100):
+		state.step(Vector2.ZERO, Vector2.ZERO, frame == 0, true)
+	_check(state.risk.fracture_warning > 0 and state.health == hp, "A long hold fractures with visible reaction time at a standstill")
+	while state.risk.fracture_warning > 0:
+		state.step(Vector2.UP, Vector2.ZERO)
+	for frame: int in range(15):
+		state.step(Vector2.UP, Vector2.ZERO)
+	_check(state.health == hp, "Reaction time is sufficient to move off a stationary fracture")
 
 func _test_roxy(evade: bool) -> void:
 	var state: State = _scene(Fighter.Kind.ROXY)
@@ -111,8 +127,8 @@ func _test_knox() -> void:
 	state.tick += 30
 	left.position = Vector2(310, 180)
 	right.position = Vector2(339, 180)
-	left.direction = Vector2.LEFT
-	right.direction = Vector2.RIGHT
+	left.direction = Vector2.DOWN
+	right.direction = Vector2.DOWN
 	state.player_position = Vector2(324, 196)
 	state.shield_ticks = 30
 	state.step(Vector2.ZERO, Vector2.ZERO)

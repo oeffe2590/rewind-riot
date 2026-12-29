@@ -52,15 +52,20 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 	var before: int = kills
 	var copy_count: int = settings.copy_count
 	if fighter == Fighter.Kind.ECHO:
-		settings.copy_count = risk.echo_input(self, ability_pressed, run.rank(&"stability"))
+		settings.copy_count = risk.echo_input(self, ability_pressed, ability_held, run.rank(&"stability"))
 	if not ability_held:
 		anchor_needs_release = false
 	var can_anchor: bool = not anchor_needs_release and risk.recovery == 0
 	previous_player_position = player_position
 	super.step(films.move_player(self, run, move), aim, ability_pressed, ability_held and can_anchor)
-	for index: int in range(pending_kills.size()):
-		films.on_kill(self, run, pending_kills[index], before + index + 1)
-	pending_kills.clear()
+	var recorded: int = before
+	while not pending_kills.is_empty():
+		var defeated: Array[Enemy] = pending_kills.duplicate()
+		pending_kills.clear()
+		for enemy: Enemy in defeated:
+			recorded += 1
+			films.on_kill(self, run, enemy, recorded)
+		_remove_defeated_enemies()
 	settings.copy_count = copy_count
 	run.register_kills(kills - before)
 	run.wave_tick += 1

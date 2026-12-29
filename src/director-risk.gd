@@ -4,6 +4,9 @@ const Arena = preload("res://src/arena-state.gd")
 const Knox = Arena.Knox
 const Roxy = Arena.Roxy
 const FRACTURE_STEPS: int = 8
+const FRACTURE_WARNING_TICKS: int = 32
+const ECHO_RECOVERY_TICKS: int = 150
+const PILE_FRONT_DOT: float = 0.56
 const MAX_ROLLING_PILES: int = 6
 
 class Pile:
@@ -15,6 +18,7 @@ class Pile:
 	var protected_until: int
 	var bounces_left: int
 	var is_player_inside: bool
+	var previous_position: Vector2
 
 var meter: float
 var recovery: int
@@ -22,6 +26,7 @@ var overcharge: int
 var last_overload_tick: int = -100
 var fracture: PackedVector2Array
 var fracture_index: int
+var fracture_warning: int
 var fracture_position: Vector2
 var fracture_hits: Dictionary[Arena.Enemy, bool] = {}
 var fracture_hit_player: bool
@@ -44,6 +49,7 @@ func reset() -> void:
 	overcharge = 0
 	last_overload_tick = -100
 	fracture.clear()
+	fracture_warning = 0
 	fracture_hits.clear()
 	pushing = null
 	piles.clear()
@@ -53,13 +59,14 @@ func reset() -> void:
 	surge = 0.0
 	last_knox_danger_tick = -100
 
-func echo_input(arena: Arena, pressed: bool, stabilizer: int) -> int:
+func echo_input(arena: Arena, pressed: bool, held: bool, stabilizer: int) -> int:
 	overcharge = maxi(0, overcharge - 1)
 	if recovery > 0:
 		recovery -= 1
-		meter = float(recovery) / 120.0
+		meter = float(recovery) / ECHO_RECOVERY_TICKS
 		return 0
-	if pressed and arena.tick - last_overload_tick >= 15 and arena.tape.history_size > 0:
+	var interval: int = 15 if pressed else 30
+	if (pressed or held) and arena.tick - last_overload_tick >= interval and arena.tape.history_size > 0:
 		last_overload_tick = arena.tick
 		arena.ability_count += 1
 		meter += 0.32 - 0.08 * stabilizer
@@ -80,13 +87,17 @@ func _open_fracture(arena: Arena) -> void:
 	fracture_index = 0
 	fracture_hits.clear()
 	fracture_hit_player = false
-	recovery = 120
+	fracture_warning = FRACTURE_WARNING_TICKS
+	recovery = ECHO_RECOVERY_TICKS
 	meter = 1.0
 	overcharge = 0
 	arena.change_mode(Arena.Tape.Mode.ORIGINAL)
 
 func step_fracture(arena: Arena, damage_bonus: int) -> void:
 	if fracture.is_empty():
+		return
+	if fracture_warning > 0:
+		fracture_warning -= 1
 		return
 	var end: int = mini(fracture.size() - 1, fracture_index + FRACTURE_STEPS)
 	for index: int in range(fracture_index, end):
@@ -138,7 +149,7 @@ func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, 
 		if not piles.has(pile):
 			continue
 		var radius: float = arena.knox.pile_radius(pile.captives.size())
-		_contact_pile(arena, pile, old_position, direction, radius, travel.length() >= full_step * 0.42, helmet)
+		pile.previous_position = pile.position
 		var coast: float = minf(1.0, float(pile.age) / Knox.PILE_COAST_TICKS)
 		var speed_factor: float = lerpf(0.84, 0.54, coast)
 		var boost: float = 1.32 if arena.tick < pile.boost_until else 1.0
@@ -155,6 +166,9 @@ func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, 
 			pile.bounces_left -= 1
 			arena._show_effect(radius + 14.0, pile.position)
 	_resolve_pile_collision(arena, helmet, impact_bonus, damage_bonus)
+	for pile: Pile in piles:
+		var radius: float = arena.knox.pile_radius(pile.captives.size())
+		_contact_pile(arena, pile, old_position, direction, radius, travel.length() >= full_step * 0.42, helmet)
 	if pushback != Vector2.ZERO:
 		var bounds: Rect2 = Arena.FIELD.grow(-9.0)
 		arena.player_position = (arena.player_position + pushback * Arena.STEP_SECONDS).clamp(bounds.position, bounds.end)
@@ -165,14 +179,16 @@ func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, 
 
 func _contact_pile(arena: Arena, pile: Pile, old_position: Vector2, direction: Vector2, radius: float,
 		is_running: bool, helmet: int) -> void:
-	var approach: Vector2 = (old_position - pile.position).normalized()
-	var overlapped: bool = arena._hit_fraction(old_position, arena.player_position, pile.position, radius + 10.0) <= 1.0
+	var relative_start: Vector2 = old_position - pile.previous_position
+	var relative_end: Vector2 = arena.player_position - pile.position
+	var approach: Vector2 = relative_start.normalized()
+	var overlapped: bool = arena._hit_fraction(relative_start, relative_end, Vector2.ZERO, radius + 10.0) <= 1.0
 	var was_inside: bool = pile.is_player_inside
 	pile.is_player_inside = overlapped
 	if not overlapped or arena.tick < pile.protected_until:
 		return
 	var alignment: float = approach.dot(pile.direction)
-	if alignment > 0.56:
+	if alignment > PILE_FRONT_DOT:
 		if not was_inside and arena.tick >= last_knox_danger_tick + 25:
 			last_knox_danger_tick = arena.tick
 			_risk_damage(arena, maxi(0, _front_damage(pile.captives.size()) - helmet))
@@ -209,7 +225,8 @@ func _gather(arena: Arena, pile: Pile, start: Vector2, end: Vector2, radius: flo
 			for enemy: Arena.Enemy in arena.grid[row * Arena.GRID_COLUMNS + column]:
 				if pile.captives.size() == Knox.MAX_PILE_ENEMIES:
 					return
-				if enemy.health > 0 and not enemy.is_captured and (enemy.position - start).dot(frontal) >= 0.0 						and arena._hit_fraction(start, end, enemy.position, radius) <= 1.0:
+				if enemy.health > 0 and not enemy.is_captured and (enemy.position - start).dot(frontal) >= 0.0 and (
+					arena._hit_fraction(start, end, enemy.position, radius) <= 1.0):
 					arena._capture(enemy, pile.captives)
 
 func _resolve_pile_collision(arena: Arena, helmet: int, impact_bonus: int, damage_bonus: int) -> void:
@@ -227,7 +244,8 @@ func _resolve_pile_collision(arena: Arena, helmet: int, impact_bonus: int, damag
 			piles.erase(left)
 			piles.erase(right)
 			arena._show_effect(55.0 + impact_bonus, center)
-			if arena.player_position.distance_to(center) <= 44.0 + impact_bonus 					and arena.tick >= last_knox_danger_tick + 25:
+			if arena.player_position.distance_to(center) <= 44.0 + impact_bonus and (
+					arena.tick >= last_knox_danger_tick + 25):
 				last_knox_danger_tick = arena.tick
 				_risk_damage(arena, maxi(0, 2 - helmet))
 				pushback = (arena.player_position - center).normalized() * 270.0
