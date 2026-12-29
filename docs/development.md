@@ -1,0 +1,72 @@
+# Entwicklung und Abnahme
+
+Rewind Riot verwendet Godot 4.8 Standard, den Compatibility-Renderer und typisiertes GDScript. Der Ausgangsviewport ist 640 × 360 Pixel. Das Standardfenster zeigt ihn mit ganzzahliger 2×-Skalierung. Die Simulation läuft bei 1× mit 60 festen Schritten pro Sekunde. Roof 0.1.0 wurde geprüft. Seine verfügbaren Profile decken das native Godot-Projekt nicht ab.
+
+## Aufbau
+
+`Arena` liest die zentralen InputMap-Aktionen aus `project.godot`, steuert die Pause und übergibt Bewegungsvektoren, Zielrichtung und Echo-Aktion an den Simulationszustand. Die Arena-Darstellung liest diesen Zustand. Das Labor übernimmt Grenzen und Schritte der Zahlenfelder aus der exportierten Godot-Resource. Ein Neustart übernimmt eine Kopie dieser Einstellungen und setzt den ursprünglichen Zufallsseed erneut.
+
+Ein Ringpuffer für 960 Spielschritte hält Position und Schussrichtung pro Zeitschritt. Weil Echo maximal einen eigenen Schuss pro Schritt erzeugt, genügt pro Eintrag ein Richtungsvektor. Der Nullvektor markiert einen Schritt ohne abgegebenen Schuss. B und C lesen verzögerte Schritte vor dem Überschreiben des ältesten Eintrags. D und E halten einen Ausschnitt von höchstens 240 Schritten, den mehrere Kopien mit versetzten Startzeitpunkten lesen. Nur die Spielfigur wird aufgezeichnet.
+
+Die Trefferprüfung verwendet Strecken zwischen alter und neuer Projektilposition. Ein räumliches Raster aus 32-Pixel-Zellen begrenzt die Gegnerkandidaten. Eine Hüllbox verwirft weitere Kandidaten vor der exakten Prüfung. Die Darstellung bündelt Projektile pro Farbe und Form.
+
+## Reproduzierbare Prüfungen
+
+Die Befehle stehen im [README](../README.md). Der Headless-Test deckt Bewegung und Grenzen, Nah- und Fernkampf, Treffer bei Überlappung und über Zellgrenzen, Ressourcen, Wellen, Tod, seedgleichen Neustart, Modi A–E, Zielwechsel, leere Ziellisten, Ringpuffergrenzen und den Moduswechsel im Labor ab. Er prüft auch den Eingabepfad bei 0,25× und simulierte Steuerkreuzereignisse. Der grafische Test benutzt die Spielszenen, hält WASD, prüft die Laborpause, wählt alle Varianten per Maus und testet den unmittelbaren Neustart.
+
+## Lastmessung
+
+Gemessen am 29.12.2026 unter Linux x86_64 mit AMD FX-8350 und NVIDIA GeForce GTX 980 Ti. Godot 4.8 Stable Standard (`6b1d9928d`), grafisch X11/OpenGL Compatibility bei 1280 × 720 Fenstergröße und ausgeschaltetem VSync. Der Editor-Build führt jeweils das gleiche Messskript aus.
+
+- Seed 2590. Pro Lastfall und Modus 180 Schritte Vorlauf und 360 Messschritte. Eingaben wiederholen vier Richtungen in Abschnitten von 30 Schritten samt dazu quer gerichteter Schüsse. B hat zwei Echo-Kopien mit 0,75 s Abstand.
+- Der Test füllt Gegner und Projektile vor jedem Schritt mindestens auf die Zielzahlen auf. Kampf, Kollisionen und neue Schüsse laufen im gemessenen Schritt weiter. Zur Vergleichbarkeit bleiben Wellen ausgeschaltet und die Lebenspunkte werden vor jedem Schritt aufgefüllt. Das ist ein künstlicher Dauerlasttest.
+- »Aktiv« enthält die Spanne über die Bestände am Anfang und Ende jedes Schritts. Die Rohdaten führen auch den Mittelwert nach der Simulation. B zeigte in allen Messläufen zwei aktive Kopien und 48 Echo-Schüsse pro Probe.
+- Headless misst den Simulationsschritt. Gerendert misst das Zeitintervall vom Start des Schritts bis Godots Ende des Bildaufbaus (`frame_post_draw`). Das entspricht im Test einem Simulationsschritt pro Bild. Die Spalte »Dauer« enthält die gesamte Stichprobe einschließlich Auffüllen und Schleifenarbeit. Prozessspeicher (RSS) und statischer Godot-Speicher wurden am Ende der Stichprobe gelesen.
+
+### Finale Messwerte
+
+**Headless**
+
+| Ziel G/P | Echo | Gegner aktiv | Projektile aktiv | Dauer (s) | Mittel (ms) | p95 (ms) | Godot / RSS (MiB) |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| 50/100 | A | 46–50 | 93–102 | 0.145 | 0.387 | 0.459 | 44.3 / 129.0 |
+| 50/100 | B | 47–50 | 93–103 | 0.133 | 0.355 | 0.406 | 44.3 / 129.1 |
+| 150/500 | A | 137–150 | 471–500 | 0.592 | 1.561 | 1.735 | 44.6 / 129.1 |
+| 150/500 | B | 136–150 | 476–500 | 0.587 | 1.552 | 1.644 | 44.6 / 129.1 |
+| 500/2000 | A | 451–500 | 1914–2000 | 2.238 | 5.852 | 6.326 | 45.6 / 129.1 |
+| 500/2000 | B | 450–500 | 1900–2000 | 2.388 | 6.231 | 7.705 | 45.6 / 129.1 |
+| 1000/5000 | A | 888–1000 | 4795–5000 | 5.643 | 14.675 | 15.670 | 47.5 / 130.5 |
+| 1000/5000 | B | 878–1000 | 4795–5000 | 5.636 | 14.629 | 15.567 | 47.5 / 130.5 |
+
+**Gerendert**
+
+| Ziel G/P | Echo | Gegner aktiv | Projektile aktiv | Dauer (s) | Mittel (ms) | p95 (ms) | Godot / RSS (MiB) |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| 50/100 | A | 46–50 | 93–102 | 0.665 | 1.819 | 2.556 | 53.9 / 234.9 |
+| 50/100 | B | 47–50 | 93–103 | 0.770 | 2.112 | 2.931 | 53.9 / 234.9 |
+| 150/500 | A | 137–150 | 471–500 | 1.825 | 4.960 | 5.826 | 54.3 / 235.0 |
+| 150/500 | B | 136–150 | 476–500 | 1.854 | 5.042 | 5.986 | 54.4 / 234.7 |
+| 500/2000 | A | 451–500 | 1914–2000 | 5.954 | 16.103 | 17.565 | 55.7 / 239.1 |
+| 500/2000 | B | 450–500 | 1900–2000 | 5.930 | 16.041 | 17.877 | 55.7 / 239.3 |
+| 1000/5000 | A | 888–1000 | 4795–5000 | 12.711 | 34.194 | 37.152 | 58.2 / 247.1 |
+| 1000/5000 | B | 878–1000 | 4795–5000 | 13.176 | 35.459 | 37.549 | 58.2 / 247.2 |
+
+### Vorher und nachher bei 1.000 Gegnern und 5.000 Projektilen
+
+| Laufmodus | Echo | Mittel vorher → nachher (ms) | p95 vorher → nachher (ms) |
+| --- | --- | ---: | ---: |
+| Headless | A | 18.158 → 14.675 | 20.248 → 15.670 |
+| Headless | B | 17.592 → 14.629 | 18.967 → 15.567 |
+| Gerendert | A | 37.393 → 34.194 | 39.733 → 37.152 |
+| Gerendert | B | 38.946 → 35.459 | 42.785 → 37.549 |
+
+In den vier Lastfällen stimmen die aktiven Mengen vor und nach der Anpassung je Variante überein. Bei 500/2.000 und 1.000/5.000 überschreitet der gerenderte p95 das Zeitbudget von 16,7 ms für 60 Bilder/s. Bei der höchsten Last überdecken sich viele Markierungen. Eigene Figur und Kopien sind noch farblich erkennbar, einzelne Geschosse und Gegner sind in dichten Bereichen schwer zu verfolgen. Die Messung liefert keine Aussage zum Spielspaß.
+
+Lokale Rohdaten stehen unter `build/benchmark-headless.csv`, `build/benchmark-rendered.csv` sowie in `build/benchmark-headless-before.csv` und `build/benchmark-rendered-initial.csv`.
+
+## Paket- und Geräteprüfung
+
+- 47 automatische Prüfungen bestanden. Der grafische Szenentest unter Linux/X11 endete ebenfalls erfolgreich.
+- Linux x86_64 und Windows x86_64 wurden mit den offiziellen Godot-4.8-Standard-Exportvorlagen gebaut. Beide finalen Dateien stimmen mit `build/sha256sums.txt` überein.
+- Der Linux-Export lief aus seinem Ausgabeordner headless und mit Fenster je 120 Frames. Der Windows-Export lief unter Wine 10.0 mit Fenster bis zum regulären Ende. Wine meldete beim Start eine nicht implementierte WinRT-Funktion und einen nicht abfragbaren SDR-Weißwert.
+- Offen bleiben der Lauf auf nativem Windows und der Test mit einem physischen Gamepad. Der Test der InputMap-Aktionen über simulierte Steuerkreuzereignisse ersetzt die Hardwareprüfung nicht.
