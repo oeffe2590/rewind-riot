@@ -14,6 +14,28 @@ Roxys Kettenzustand verwaltet Winkel, Drehgeschwindigkeit, Länge, Wurfphase und
 
 Das räumliche Raster aus 32-Pixel-Zellen begrenzt die Gegnerkandidaten bei schnellen Angriffen und Projektilen. Eine Hüllbox verwirft weitere Projektilkandidaten vor der exakten Prüfung. Die Darstellung bündelt Projektile pro Farbe und Form.
 
+## Abnahme v0.3
+
+Geprüfter Spielstand `90588a2` auf `v0.3.x` mit Godot 4.8 Standard. Die Befehle stehen im [README](../README.md).
+
+- 67 Prüfungen für Arena, Echo und Eingabe, 43 für Knox und 35 für Roxy bestanden. Die Kampfproben verwenden die reguläre Startwelle mit unveränderten Laborwerten und Seed 2590. Jede Knox- und Roxy-Variante erreichte lebend mindestens drei Kills. Die Versuche mit zurückweichenden Fernkämpfern bestanden mit jeder Knox-Variante.
+- Der grafische X11-Lauf prüfte WASD, Echo-Kopien, Laborpause, Figurenauswahl, Variantenwechsel und Neustart. Knox B durchbrach mit einer Fähigkeitstaste eine gezielt aufgestellte Gruppe von 20 Gegnern bei 8/8 LP. Roxy A traf nach einem Richtungswechsel. Die Aufnahmen liegen in `build/screenshots-v0.3/`.
+- Linux x86_64 lief headless sowie mit X11 jeweils 120 Frames. Windows x86_64 lief mit Fenster unter Wine 10.0 und beendete sich nach 120 Frames regulär. Wine meldete eine nicht implementierte WinRT-Funktion und einen nicht abfragbaren SDR-Weißwert. Natives Windows und ein physisches Gamepad bleiben offen.
+- Beide Exporte verwenden die Standard-Exportvorlagen von Godot 4.8. Die Prüfsummen in `build/sha256sums.txt` wurden nach Übernahme der geprüften Binärdateien verifiziert.
+
+### Lastmessung v0.3
+
+Vergleich zwischen `95086eb` und `90588a2` auf demselben Linux-Rechner und mit derselben Godot-Version. Jeder Lastfall nutzt Seed 2590, 180 Schritte Vorlauf und 360 Messschritte. Das Skript hält die Last durch Nachfüllen aufrecht. Echo A und B hatten vorher und nachher dieselben Bestände, Kopien und Echo-Schüsse. Knox D setzt die Schockwelle im selben Eingaberhythmus ein. Bei Roxy D hält Bewegung beide Kugeln im Umlauf. Die Trefferzahlen bestätigen wirksame Angriffe in jeder Laststufe.
+
+| Gegner / Projektile | Echo B headless / X11 (ms) | Knox D headless / X11 (ms) | Roxy D headless / X11 (ms) | Treffer Knox D vorher → nachher | Treffer Roxy D |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 50 / 100 | 0,410 → 0,464 / 2,871 → 2,770 | 0,471 → 0,567 / 2,574 → 2,742 | 0,520 / 3,409 | 27 → 48 | 49 |
+| 150 / 500 | 1,735 → 1,754 / 6,425 → 6,575 | 1,755 → 1,867 / 6,428 → 6,301 | 2,037 / 6,860 | 51 → 117 | 129 |
+| 500 / 2000 | 6,908 → 7,381 / 20,301 → 19,582 | 6,762 → 7,086 / 19,153 → 19,773 | 7,916 / 19,839 | 268 → 447 | 472 |
+| 1000 / 5000 | 16,520 → 17,629 / 40,037 → 39,719 | 16,224 → 17,923 / 41,252 → 41,671 | 17,214 / 42,905 | 555 → 808 | 1093 |
+
+Die Zeitspalten zeigen p95 pro Simulationsschritt beziehungsweise pro gerendertem Bild im Lasttest. Bei 50/100 und 150/500 bleibt der gerenderte p95 aller gemessenen Varianten unter dem Budget von 16,7 ms für 60 Bilder/s. Ab 500/2.000 überschreitet er das Budget. Die CSV-Dateien liegen unter `build/benchmark-headless-v0.3.csv` und `build/benchmark-rendered-v0.3.csv`. Die Referenzdateien tragen zusätzlich den Suffix `-before`.
+
 ## Historische Abnahme v0.2
 
 Die Befehle stehen im [README](../README.md). In v0.2 bestanden 56 Prüfungen für Arena, Echo und Eingabe, 24 für Knox und 29 für Jinx. Der grafische X11-Test prüfte die Arena mit WASD und Autoziel, Laborpause, Auswahl aller Echo- und Jinx-Varianten per Maus, Figurenwechsel per Maus und Funktionstaste, Fähigkeitsaktionen und unmittelbaren Neustart. Die Screenshots werden in das an den Test übergebene Verzeichnis geschrieben.

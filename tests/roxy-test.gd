@@ -160,7 +160,11 @@ func _test_start_waves() -> void:
 				approach = approach.rotated(PI * 0.74)
 			elif distance < 57.0 * 57.0:
 				approach = approach.rotated(PI * 0.44)
-			var action: bool = variant == Roxy.Mode.SLINGSHOT and distance < 83.0 * 83.0 				and state.roxy.charge >= Roxy.LAUNCH_CHARGE
+			var action: bool = (
+				variant == Roxy.Mode.SLINGSHOT
+				and distance < 83.0 * 83.0
+				and state.roxy.charge >= Roxy.LAUNCH_CHARGE
+			)
 			state.step(approach.sign().normalized(), Vector2.ZERO, action)
 			for projectile: State.Projectile in state.projectiles:
 				is_shot_free = is_shot_free and projectile.faction == State.Faction.HOSTILE

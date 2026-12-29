@@ -1,6 +1,6 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für einen 2D-Arena-Kampfspiel. Echo, Knox und Roxy haben je fünf Varianten. Sie teilen dieselbe Arena, dieselben Gegnerregeln und denselben Startseed.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Echo, Knox und Roxy haben je fünf Varianten. Sie teilen dieselbe Arena, dieselben Gegnerregeln und denselben Startseed.
 
 ## Start
 
