@@ -12,6 +12,7 @@ const View = preload("res://src/arena-view.gd")
 var fighter: Fighter.Kind
 var fighter_buttons: Array[Button] = []
 var echo_controls: Array[Control] = []
+var jinx_controls: Array[Control] = []
 var mode_buttons: Array[Button] = []
 var help: Label
 
@@ -33,7 +34,9 @@ func setup(settings: State.Settings, mode: int) -> void:
 	ui_theme.default_font_size = 12
 	ui_theme.set_color("font_color", "Label", View.INK)
 	ui_theme.set_color("font_color", "Button", View.INK)
-	ui_theme.set_color("font_pressed_color", "Button", Color("#08221e"))
+	var selected_text := Color("#08221e")
+	ui_theme.set_color("font_pressed_color", "Button", selected_text)
+	ui_theme.set_color("font_hover_pressed_color", "Button", selected_text)
 	ui_theme.set_stylebox("normal", "Button", _box(Color("#192c39"), Color("#35505d")))
 	ui_theme.set_stylebox("hover", "Button", _box(Color("#244354"), View.TEAL))
 	ui_theme.set_stylebox("pressed", "Button", _box(View.TEAL, View.TEAL))
@@ -69,6 +72,10 @@ func setup(settings: State.Settings, mode: int) -> void:
 	_number("Abstand (s)", &"delay_seconds", settings, Vector2(69, 168))
 	for index: int in range(echo_first, get_child_count()):
 		echo_controls.append(get_child(index) as Control)
+	var jinx_first: int = get_child_count()
+	_number("Raubradius", &"jinx_steal_radius", settings, Vector2(69, 143))
+	for index: int in range(jinx_first, get_child_count()):
+		jinx_controls.append(get_child(index) as Control)
 	_number("Lauftempo", &"player_speed", settings, Vector2(69, 193))
 	_number("Schüsse / s", &"shots_per_second", settings, Vector2(69, 218))
 	_number("Schaden", &"damage", settings, Vector2(69, 243))
@@ -90,6 +97,8 @@ func set_fighter(next_fighter: Fighter.Kind, mode: int) -> void:
 	fighter_buttons[fighter].set_pressed_no_signal(true)
 	for control: Control in echo_controls:
 		control.visible = fighter == Fighter.Kind.ECHO
+	for control: Control in jinx_controls:
+		control.visible = fighter == Fighter.Kind.JINX
 	for index: int in range(mode_buttons.size()):
 		mode_buttons[index].text = Fighter.label(fighter, index)
 	set_mode(mode)

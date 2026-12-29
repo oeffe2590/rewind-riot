@@ -1,5 +1,6 @@
 extends RefCounted
 
+const SPEED_FACTOR: float = 0.80
 const RAM_CHARGE: float = 0.45
 const DOMINO_CHARGE: float = 0.35
 const ACTION_CHARGE: float = 0.30

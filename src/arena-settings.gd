@@ -12,3 +12,4 @@ extends Resource
 @export_range(0.5, 25.0, 0.5) var spawns_per_second: float = 3.0
 @export_range(1, 30) var start_wave: int = 1
 @export_range(0.25, 2.0, 0.25) var game_speed: float = 1.0
+@export_range(16, 36, 1) var jinx_steal_radius: float = 23.0

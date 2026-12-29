@@ -11,6 +11,8 @@ const MODE_ACTIONS: Array[StringName] = [
 	&"select_mode_a", &"select_mode_b", &"select_mode_c", &"select_mode_d", &"select_mode_e"
 ]
 
+const FIGHTER_ACTIONS: Array[StringName] = [&"select_echo", &"select_knox", &"select_jinx"]
+
 var state := State.new()
 var controls := Controls.new()
 var view := View.new()
@@ -18,7 +20,7 @@ var lab := Lab.new()
 var settings: State.Settings = DEFAULTS.duplicate()
 var mode: int = Tape.Mode.ORIGINAL
 var fighter: Fighter.Kind = Fighter.Kind.ECHO
-var fighter_modes: Array[int] = [Tape.Mode.ORIGINAL, 0]
+var fighter_modes: Array[int] = [Tape.Mode.ORIGINAL, 0, 0]
 var pending_ability_presses: int = 0
 var sim_credit: float = 0.0
 
@@ -54,10 +56,11 @@ func _input(event: InputEvent) -> void:
 		_toggle_lab()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed(&"select_echo") or event.is_action_pressed(&"select_knox"):
-		_change_fighter(Fighter.Kind.ECHO if event.is_action_pressed(&"select_echo") else Fighter.Kind.KNOX)
-		get_viewport().set_input_as_handled()
-		return
+	for index: int in range(FIGHTER_ACTIONS.size()):
+		if event.is_action_pressed(FIGHTER_ACTIONS[index]):
+			_change_fighter(index as Fighter.Kind)
+			get_viewport().set_input_as_handled()
+			return
 	if lab.visible:
 		if event.is_action_pressed(&"restart") and not get_viewport().gui_get_focus_owner() is LineEdit:
 			_restart()

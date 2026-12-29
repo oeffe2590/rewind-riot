@@ -131,7 +131,11 @@ func _test_start_waves() -> void:
 				if offset.length_squared() < distance:
 					distance = offset.length_squared()
 					approach = offset.normalized()
-			var action: bool = (variant == 1 and distance < 68.0 * 68.0) 				or (variant == 3 and distance < 39.0 * 39.0) or (variant == 4 and state.knox.counter_hits > 0)
+			var action: bool = (
+				(variant == 1 and distance < 68.0 * 68.0)
+				or (variant == 3 and distance < 39.0 * 39.0)
+				or (variant == 4 and state.knox.counter_hits > 0)
+			)
 			state.step(approach, Vector2.ZERO, action)
 		print("Knox %s auto aim: %d attack(s), %d ability hit(s), wave %d, tick %d" %
 			["ABCDE"[variant], state.ability_count, state.ability_hits, state.wave, state.tick])

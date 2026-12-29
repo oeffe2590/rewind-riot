@@ -42,6 +42,8 @@ func _draw() -> void:
 			color = Fighter.COLORS[Fighter.Kind.KNOX]
 		elif enemy.hit_ticks > 0:
 			color = INK
+		elif state.fighter == Fighter.Kind.JINX and enemy.was_stolen:
+			color = color.darkened(0.4)
 		if enemy.is_ranged:
 			var direction: Vector2 = (state.player_position - enemy.position).normalized()
 			if direction == Vector2.ZERO:
@@ -71,6 +73,10 @@ func _draw() -> void:
 			draw_line(state.player_position, state.player_position - state.knox.dash_direction * 24,
 				Color(accent, 0.6), 4.0)
 		draw_rect(Rect2(state.player_position - Vector2.ONE * 8, Vector2.ONE * 16), player_color)
+	elif state.fighter == Fighter.Kind.JINX:
+		_diamond(state.player_position, 10.0, player_color)
+		if state.jinx.active_morph(state.tick) != State.Jinx.Power.NONE or state.tick < state.jinx.buff_until:
+			draw_arc(state.player_position, 13, 0.0, TAU, 20, accent, 1.0, true)
 	else:
 		draw_circle(state.player_position, 8, player_color)
 	draw_line(state.player_position, state.player_position + state.player_facing * 12, player_color, 2)
@@ -87,6 +93,7 @@ func _draw_projectiles() -> void:
 	var friendly := PackedVector2Array()
 	var echo := PackedVector2Array()
 	var hostile := PackedVector2Array()
+	var ability := PackedVector2Array()
 	for projectile: State.Projectile in state.projectiles:
 		var position: Vector2 = projectile.position
 		match projectile.faction:
@@ -96,6 +103,9 @@ func _draw_projectiles() -> void:
 			State.Faction.PLAYER:
 				friendly.append(position - projectile.velocity.normalized() * 5)
 				friendly.append(position)
+			State.Faction.ABILITY:
+				ability.append(position - projectile.velocity.normalized() * 7)
+				ability.append(position)
 			State.Faction.ECHO:
 				echo.append(position - projectile.velocity.normalized() * 5)
 				echo.append(position)
@@ -103,6 +113,8 @@ func _draw_projectiles() -> void:
 		draw_multiline(friendly, GREEN, 2.0)
 	if not echo.is_empty():
 		draw_multiline(echo, TEAL, 2.0)
+	if not ability.is_empty():
+		draw_multiline(ability, Fighter.COLORS[Fighter.Kind.JINX], 2.0)
 	if not hostile.is_empty():
 		draw_multiline(hostile, ORANGE, 4.0)
 
@@ -119,11 +131,20 @@ func _draw_hud() -> void:
 	var status: String = "Seed %d" % state.settings.seed_value
 	if state.fighter == Fighter.Kind.KNOX:
 		status = "Konter  %d / 3" % state.knox.counter_hits if state.variant == 4 else "Ladung  %d %%" % roundi(state.knox.charge * 100.0)
+	elif state.fighter == Fighter.Kind.JINX:
+		if state.variant == 4:
+			status = "Raub bereit" if state.tick >= state.jinx.recharge_tick else "Raub lädt  ·  %d Beute" % state.jinx.steal_count
+		else:
+			status = "Beute  %s" % state.jinx.loot_label()
 	_label(status, Vector2(398, 39), 10, MUTED)
 	_label("F1  Labor", Vector2(558, 27), 12, INK)
 	var hint: String = Fighter.hint(state.fighter, state.variant)
 	var hint_color: Color = accent
-	if state.tape.recording:
+	if state.fighter == Fighter.Kind.JINX and state.jinx.active_morph(state.tick) != State.Jinx.Power.NONE:
+		hint = "Tarnform %s  ·  %.1f s" % [State.Jinx.POWER_LABELS[state.jinx.morph], (state.jinx.morph_until - state.tick) * State.STEP_SECONDS]
+	elif state.fighter == Fighter.Kind.JINX and state.tick < state.jinx.buff_until:
+		hint = "Tauschbonus: doppelter Schussschaden  ·  %.1f s" % ((state.jinx.buff_until - state.tick) * State.STEP_SECONDS)
+	elif state.tape.recording:
 		var elapsed: float = (state.tick - state.tape.manual_start_tick) * State.STEP_SECONDS
 		hint = "● Aufnahme  %.1f / 4 s   ·   Leertaste / X spielt ab" % elapsed
 		hint_color = RED
@@ -133,7 +154,7 @@ func _draw_hud() -> void:
 		hint = "Nächste Welle in %.1f s" % ((state.next_wave_tick - state.tick) * State.STEP_SECONDS)
 	_label(hint, Vector2(16, 329), 12, hint_color)
 	var aim_label: String = "Mausziel" if uses_mouse else "Autoziel"
-	_label("WASD / LS  Laufen  ·  LMT / RS  Zielen  ·  %s  ·  1–5  Variante  ·  F2–F3  Figur  ·  R  Neu" % aim_label,
+	_label("WASD / LS  Laufen  ·  LMT / RS  Zielen  ·  %s  ·  1–5  Variante  ·  F2–F4  Figur  ·  R  Neu" % aim_label,
 		Vector2(16, 348), 11, MUTED)
 
 func _diamond(center: Vector2, radius: float, color: Color) -> void:
