@@ -1,0 +1,126 @@
+extends CanvasLayer
+
+const Director = preload("res://src/director-state.gd")
+const Run = Director.Run
+const Fighter = Director.Fighter
+const INK := Color("#e6f0f3")
+const MUTED := Color("#a5bac7")
+const ACCENT := Color("#66e5d6")
+
+signal selected(index: int)
+
+var surface := Control.new()
+var seed_field: LineEdit
+var seed_text: String
+var buttons: Array[Button] = []
+
+func _ready() -> void:
+	add_child(surface)
+	surface.size = Vector2(640, 360)
+
+func get_run_seed() -> int:
+	seed_text = seed_field.text.strip_edges()
+	return clampi(seed_text.to_int(), 0, 999999999) if seed_text.is_valid_int() else randi_range(1, 999999999)
+
+func show_phase(state: Director) -> void:
+	for child: Node in surface.get_children():
+		surface.remove_child(child)
+		child.queue_free()
+	buttons.clear()
+	show()
+	var run: Run = state.run
+	var background := ColorRect.new()
+	background.color = Color("#101d28")
+	background.size = surface.size
+	surface.add_child(background)
+	var line := ColorRect.new()
+	line.color = ACCENT
+	line.position = Vector2(22, 23)
+	line.size = Vector2(25, 3)
+	surface.add_child(line)
+	_caption("REWIND RIOT  /  DIRECTOR’S CUT", Rect2(56, 14, 540, 24), 12, ACCENT)
+	match run.phase:
+		Run.Phase.START:
+			_heading("Besetzung wählen", "Fünf Szenen · 30 Sekunden pro Welle")
+			_button("Echo\nTime Fracture\n\nKopien überladen.\nDer Bruch folgt dir.", 0, Rect2(22, 120, 190, 125))
+			_button("Knox\nControlled Chaos\n\nLawinen schieben.\nMeide ihre Front.", 1, Rect2(225, 120, 190, 125))
+			_button("Roxy\nBreaking Point\n\nLeine unter Zug halten.\nRechtzeitig loslassen.", 2, Rect2(428, 120, 190, 125))
+			seed_field = LineEdit.new()
+			seed_field.position = Vector2(22, 273)
+			seed_field.size = Vector2(280, 36)
+			seed_field.placeholder_text = "Seed (leer = zufällig)"
+			seed_field.text = seed_text
+			seed_field.max_length = 9
+			surface.add_child(seed_field)
+			_button("F1 · Variantenlabor", 3, Rect2(429, 273, 189, 36))
+		Run.Phase.FILM:
+			_heading("Film wählen", "Welle %d / %d   ·   Gefahr nur in dieser Szene   ·   Stunt bis zum Ende" %
+				[run.wave + 1, Run.WAVE_COUNT])
+			for index: int in range(run.offers.size()):
+				var card: Run.Catalog.Card = run.offers[index]
+				var y: float = 112 + index * 75
+				_button(card.title, index, Rect2(22, y, 195, 59))
+				_caption("Gefahr   " + card.description + "\nStunt      " + card.stunt, Rect2(229, y, 385, 62), 12, INK)
+		Run.Phase.LEVEL:
+			_heading("CUT!  /  Level Up", "Welle %d geschafft   ·   %d EP   ·   Wähle eine Verbesserung" % [run.wave, state.experience])
+			_offer_rows(run, state, false)
+		Run.Phase.SHOP:
+			_heading("CUT!  /  Videothek", "%d Credits   ·   %d/%d LP   ·   Käufe gelten bis zum Ende" % [run.credits, state.health, state.max_health])
+			_offer_rows(run, state, true)
+			_button("Neu würfeln · %d Cr" % Run.REROLL_PRICE, 3, Rect2(22, 299, 180, 39),
+				run.credits < Run.REROLL_PRICE)
+			_button("Weiter zur Filmwahl", 4, Rect2(425, 299, 193, 39))
+		Run.Phase.WON, Run.Phase.LOST:
+			_heading("Im Kasten!" if run.phase == Run.Phase.WON else "Dreh abgebrochen",
+				"%s   ·   Welle %d / %d   ·   Seed %d" % [Fighter.NAMES[state.fighter], run.wave, Run.WAVE_COUNT, run.seed_value])
+			_caption("%d Kills   ·   %d EP   ·   Level %d   ·   %d Credits" %
+				[state.kills, state.experience, run.level, run.credits], Rect2(22, 125, 596, 29), 17, INK)
+			var titles: PackedStringArray = []
+			for card: Run.Catalog.Card in run.stunts:
+				titles.append(card.title)
+			_caption("Stunts   " + "  /  ".join(titles), Rect2(22, 173, 596, 64), 13, MUTED)
+			_button("Neustart · gleicher Seed", 0, Rect2(22, 272, 225, 44))
+			_button("Besetzung wählen", 1, Rect2(425, 272, 193, 44))
+	for button: Button in buttons:
+		if not button.disabled:
+			button.grab_focus()
+			break
+
+func _offer_rows(run: Run, state: Director, shop: bool) -> void:
+	for index: int in range(run.offers.size()):
+		var card: Run.Catalog.Card = run.offers[index]
+		var y: float = 115 + index * 55
+		var text: String = card.title
+		var sold: bool = shop and run.purchased.has(card.id)
+		if shop:
+			text += " · %s" % ("gekauft" if sold else "%d Cr" % card.price)
+		var disabled: bool = shop and (sold or run.credits < card.price or
+			(card.id == &"heal_now" and state.health >= state.max_health))
+		_button(text, index, Rect2(22, y, 218, 45), disabled)
+		_caption(card.description, Rect2(254, y, 364, 44), 13, INK)
+
+func _heading(title: String, detail: String) -> void:
+	_caption(title, Rect2(22, 40, 596, 40), 28, INK)
+	_caption(detail, Rect2(22, 82, 596, 24), 13, MUTED)
+
+func _caption(value: String, rect: Rect2, font_size: int, color: Color) -> void:
+	var label := Label.new()
+	label.position = rect.position
+	label.size = rect.size
+	label.text = value
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override(&"font_size", font_size)
+	label.add_theme_color_override(&"font_color", color)
+	surface.add_child(label)
+
+func _button(value: String, index: int, rect: Rect2, disabled: bool = false) -> void:
+	var button := Button.new()
+	button.text = value
+	button.position = rect.position
+	button.size = rect.size
+	button.disabled = disabled
+	button.add_theme_font_size_override(&"font_size", 13)
+	button.pressed.connect(func() -> void: selected.emit(index))
+	surface.add_child(button)
+	buttons.append(button)
