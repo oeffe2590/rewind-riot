@@ -16,3 +16,48 @@ func _draw_hud() -> void:
 		_label(run.film.title, Vector2(346, 21), 15, accent)
 		_label("Stunts aktiv  %d" % run.stunts.size(), Vector2(346, 40), 11, INK)
 	_label("WASD / Stick · Bewegen     Space / X · Fähigkeit", Vector2(16, 336), 11, MUTED)
+
+func _draw() -> void:
+	super._draw()
+	if director == null or director.run.phase == Run.Phase.START:
+		return
+	var risk: Director.Risk = director.risk
+	if risk.pushing != null:
+		_draw_roll(risk.pushing, false)
+	for pile: Director.Risk.Pile in risk.piles:
+		_draw_roll(pile, true)
+	if not risk.fracture.is_empty():
+		draw_polyline(risk.fracture, Color(RED, 0.45), 2.0, true)
+		draw_circle(risk.fracture_position, 11.0, RED)
+	if risk.snap_direction != Vector2.ZERO:
+		var end: Vector2 = risk.snap_position + risk.snap_direction * risk.snap_travel
+		draw_dashed_line(risk.snap_position, end, RED, 2.0, 6.0)
+		draw_circle(risk.snap_position, 10.0, RED)
+	var risk_label: String
+	match director.fighter:
+		Fighter.Kind.ECHO: risk_label = "Instabilität"
+		Fighter.Kind.KNOX: risk_label = "Lawinen  %d" % risk.piles.size()
+		Fighter.Kind.ROXY: risk_label = "Seilspannung"
+	if risk.recovery > 0:
+		risk_label = "Zeitbruch / Erholung" if director.fighter == Fighter.Kind.ECHO else "Rückschlag / Erholung"
+	elif risk.meter >= 0.72:
+		risk_label += "  !"
+	var color: Color = RED if risk.meter >= 0.72 or risk.recovery > 0 else ORANGE
+	if director.fighter != Fighter.Kind.KNOX:
+		risk_label += "  %d%%" % roundi(risk.meter * 100.0)
+	_label(risk_label, Vector2(448, 327), 11, color)
+	draw_rect(Rect2(448, 334, 172, 5), DIM)
+	draw_rect(Rect2(448, 334, 172 * risk.meter, 5), color)
+
+func _draw_roll(pile: Director.Risk.Pile, rolling: bool) -> void:
+	var radius: float = director.knox.pile_radius(pile.captives.size())
+	var color: Color = Fighter.COLORS[Fighter.Kind.KNOX]
+	draw_circle(pile.position, radius, Color(color, 0.18))
+	draw_arc(pile.position, radius, 0.0, TAU, 22, color, 1.5, true)
+	if not rolling:
+		draw_line(state.player_position, pile.position, color, 2.0)
+		return
+	var angle: float = pile.direction.angle()
+	draw_arc(pile.position, radius + 5.0, angle - 0.73, angle + 0.73, 10, RED, 3.0, true)
+	draw_line(pile.position, pile.position + pile.direction * (radius + 11.0), RED, 2.0)
+	_label("%d · ↔%d" % [pile.captives.size(), pile.bounces_left], pile.position + Vector2(-14, -radius - 7), 10, INK)

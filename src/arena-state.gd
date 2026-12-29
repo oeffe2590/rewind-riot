@@ -611,7 +611,7 @@ func _sweep_ball(ball: Roxy.Ball) -> void:
 	var first_cell: Vector2i = _grid_cell(floor_bound)
 	var last_cell: Vector2i = _grid_cell(ceiling_bound)
 	var next_contacts: Dictionary[RefCounted, bool]
-	var damage: int = 2 + floori(ball.swing_speed / 210.0) + floori(roxy.combo / 2.0)
+	var damage: int = _ball_damage(ball)
 	for row: int in range(first_cell.y, last_cell.y + 1):
 		for column: int in range(first_cell.x, last_cell.x + 1):
 			for enemy: Enemy in grid[row * GRID_COLUMNS + column]:
@@ -636,6 +636,9 @@ func _sweep_ball(ball: Roxy.Ball) -> void:
 				roxy.register_hit(variant, tick)
 				_show_effect(24.0, enemy.position)
 	ball.contacts = next_contacts
+
+func _ball_damage(ball: Roxy.Ball) -> int:
+	return 2 + floori(ball.swing_speed / 210.0) + floori(roxy.combo / 2.0)
 
 func _grid_cell(position: Vector2) -> Vector2i:
 	return Vector2i(clampi(int(position.x / GRID_SIZE), 0, GRID_COLUMNS - 1),

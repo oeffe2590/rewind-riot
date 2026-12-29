@@ -28,7 +28,7 @@ static func upgrades() -> Array[Card]:
 		Card.new(&"heal", "Intermission", "+1 LP nach jeder Szene"),
 		Card.new(&"rate", "Rapid Cut", "+1 Schuss pro Sekunde", 0, 0),
 		Card.new(&"impact", "Wide Load", "+9 Radius bei Lawinenexplosionen", 0, 1),
-		Card.new(&"reach", "Long Take", "+16 Reichweite für eure Gelenkleine", 0, 2),
+		Card.new(&"reach", "Long Take", "+16 Reichweite für die Leine", 0, 2),
 	]
 
 static func shop() -> Array[Card]:

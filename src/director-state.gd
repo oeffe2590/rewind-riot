@@ -2,9 +2,12 @@ extends "res://src/arena-state.gd"
 
 const Run = preload("res://src/director-run.gd")
 const Catalog = Run.Catalog
+const Risk = preload("res://src/director-risk.gd")
 const DEFAULTS = preload("res://src/default-settings.tres")
 
 var run := Run.new()
+var risk := Risk.new()
+var anchor_needs_release: bool
 
 func prepare(kind: Fighter.Kind, run_seed: int) -> void:
 	var rules: Settings = DEFAULTS.duplicate()
@@ -15,11 +18,16 @@ func prepare(kind: Fighter.Kind, run_seed: int) -> void:
 	rules.delay_seconds = 0.85
 	var core: int = [Tape.Mode.ORIGINAL, Knox.PILE_UP, Roxy.Mode.CLOTHESLINE][kind]
 	run.prepare(kind, run_seed)
+	risk.reset()
+	anchor_needs_release = false
+	roxy.anchor_limit = Roxy.MAX_CHAIN_LENGTH
 	reset(rules, core, kind)
 
 func begin_scene(index: int) -> bool:
 	if not run.begin_scene(index):
 		return false
+	risk.reset()
+	anchor_needs_release = false
 	enemies.clear()
 	projectiles.clear()
 	crystals.clear()
@@ -34,7 +42,14 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 	if run.phase != Run.Phase.PLAY:
 		return
 	var before: int = kills
-	super.step(move, aim, ability_pressed, ability_held)
+	var copy_count: int = settings.copy_count
+	if fighter == Fighter.Kind.ECHO:
+		settings.copy_count = risk.echo_input(self, ability_pressed, run.rank(&"stability"))
+	if not ability_held:
+		anchor_needs_release = false
+	var can_anchor: bool = not anchor_needs_release and risk.recovery == 0
+	super.step(move, aim, ability_pressed, ability_held and can_anchor)
+	settings.copy_count = copy_count
 	run.register_kills(kills - before)
 	run.wave_tick += 1
 	if is_dead:
@@ -55,6 +70,7 @@ func apply_card(card: Catalog.Card) -> void:
 		&"damage": settings.damage += 1
 		&"rate": settings.shots_per_second += 1.0
 		&"copies": settings.copy_count += 1
+		&"reach": roxy.anchor_limit += 16.0
 
 func _update_wave() -> void:
 	if not spawns_enabled or tick < next_spawn_tick:
@@ -89,3 +105,31 @@ func _collect_crystals() -> void:
 			crystals[survivors] = position
 			survivors += 1
 	crystals.resize(survivors)
+
+func _update_pile(old_position: Vector2, move: Vector2) -> void:
+	risk.step_knox(self, old_position, move, run.rank(&"helmet"), run.rank(&"metal"),
+		run.rank(&"impact") * 9, run.rank(&"damage"))
+
+func _roxy_attacks(old_position: Vector2, move: Vector2, aim: Vector2, pressed: bool) -> void:
+	if risk.snap_direction != Vector2.ZERO:
+		risk.step_snap(self)
+		_check_player_contacts()
+		return
+	if roxy.chain_phase == Roxy.ChainPhase.REELING:
+		risk.surge = maxf(risk.surge, risk.meter)
+		risk.meter = 0.0
+	super._roxy_attacks(old_position, move, aim, pressed)
+	risk.update_tension(self, old_position, run.rank(&"stability"), run.rank(&"edge"), run.rank(&"damage"))
+	risk.apply_surge(self, run.rank(&"edge"), run.rank(&"damage"))
+	if risk.snap_direction != Vector2.ZERO:
+		anchor_needs_release = true
+	elif risk.recovery > 0:
+		risk.step_snap(self)
+
+func _ball_damage(ball: Roxy.Ball) -> int:
+	return super._ball_damage(ball) + run.rank(&"damage")
+
+func _update_projectiles() -> void:
+	if fighter == Fighter.Kind.ECHO:
+		risk.step_fracture(self, run.rank(&"paradox") * 3)
+	super._update_projectiles()

@@ -25,6 +25,7 @@ class Ball:
 	var chain_length: float
 	var contacts: Dictionary[RefCounted, bool]
 
+var anchor_limit: float = MAX_CHAIN_LENGTH
 var chain_phase: ChainPhase
 var chain_caught_up: bool
 var balls: Array[Ball] = []
@@ -71,7 +72,7 @@ func set_chain_hold(is_held: bool) -> bool:
 func constrain_chain_walk(position: Vector2) -> Vector2:
 	if chain_phase == ChainPhase.ANCHORED:
 		var pivot: Vector2 = balls[0].position
-		return pivot + (position - pivot).limit_length(MAX_CHAIN_LENGTH)
+		return pivot + (position - pivot).limit_length(anchor_limit)
 	return position
 
 func step(anchor: Vector2, travel: Vector2, speed: float, delta: float, tick: int,

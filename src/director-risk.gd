@@ -1,0 +1,327 @@
+extends RefCounted
+
+const Arena = preload("res://src/arena-state.gd")
+const Knox = Arena.Knox
+const Roxy = Arena.Roxy
+const FRACTURE_STEPS: int = 8
+const MAX_ROLLING_PILES: int = 6
+
+class Pile:
+	var captives: Array[Arena.Enemy] = []
+	var position: Vector2
+	var direction: Vector2
+	var age: int
+	var boost_until: int
+	var protected_until: int
+	var bounces_left: int
+	var is_player_inside: bool
+
+var meter: float
+var recovery: int
+var overcharge: int
+var last_overload_tick: int = -100
+var fracture: PackedVector2Array
+var fracture_index: int
+var fracture_position: Vector2
+var fracture_hits: Dictionary[Arena.Enemy, bool] = {}
+var fracture_hit_player: bool
+var pushing: Pile
+var piles: Array[Pile] = []
+var snap_position: Vector2
+var snap_direction: Vector2
+var snap_travel: float
+var snap_delay: int
+var snap_damage: int
+var snap_hits: Dictionary[Arena.Enemy, bool] = {}
+var snap_hit_player: bool
+var pushback: Vector2
+var surge: float
+var last_knox_danger_tick: int = -100
+
+func reset() -> void:
+	meter = 0.0
+	recovery = 0
+	overcharge = 0
+	last_overload_tick = -100
+	fracture.clear()
+	fracture_hits.clear()
+	pushing = null
+	piles.clear()
+	snap_direction = Vector2.ZERO
+	snap_hits.clear()
+	pushback = Vector2.ZERO
+	surge = 0.0
+	last_knox_danger_tick = -100
+
+func echo_input(arena: Arena, pressed: bool, stabilizer: int) -> int:
+	overcharge = maxi(0, overcharge - 1)
+	if recovery > 0:
+		recovery -= 1
+		meter = float(recovery) / 120.0
+		return 0
+	if pressed and arena.tick - last_overload_tick >= 15 and arena.tape.history_size > 0:
+		last_overload_tick = arena.tick
+		arena.ability_count += 1
+		meter += 0.32 - 0.08 * stabilizer
+		overcharge = 200
+		if meter >= 1.0:
+			_open_fracture(arena)
+			return 0
+	elif arena.tick - last_overload_tick > 65:
+		meter = maxf(0.0, meter - 0.0037)
+	return arena.settings.copy_count + (2 if overcharge > 0 else 0)
+
+func _open_fracture(arena: Arena) -> void:
+	var length: int = mini(180, arena.tape.history_size)
+	for frame: int in range(arena.tick - length, arena.tick):
+		fracture.append(arena.tape.positions[frame % Arena.Tape.HISTORY_TICKS])
+	fracture.append(arena.player_position)
+	fracture_position = fracture[0]
+	fracture_index = 0
+	fracture_hits.clear()
+	fracture_hit_player = false
+	recovery = 120
+	meter = 1.0
+	overcharge = 0
+	arena.change_mode(Arena.Tape.Mode.ORIGINAL)
+
+func step_fracture(arena: Arena, damage_bonus: int) -> void:
+	if fracture.is_empty():
+		return
+	var end: int = mini(fracture.size() - 1, fracture_index + FRACTURE_STEPS)
+	for index: int in range(fracture_index, end):
+		var origin: Vector2 = fracture[index]
+		var destination: Vector2 = fracture[index + 1]
+		for enemy: Arena.Enemy in arena.enemies:
+			if not fracture_hits.has(enemy) and arena._hit_fraction(origin, destination, enemy.position, 16.0) <= 1.0:
+				fracture_hits[enemy] = true
+				arena._knock_enemy(enemy, Vector2.ZERO, 4 + damage_bonus, 0.0, 0)
+		if not fracture_hit_player and arena._hit_fraction(origin, destination, arena.player_position, 13.0) <= 1.0:
+			fracture_hit_player = true
+			_risk_damage(arena, 2)
+	fracture_index = end
+	fracture_position = fracture[end]
+	if end == fracture.size() - 1:
+		arena._show_effect(27.0, fracture_position)
+		fracture.clear()
+		fracture_hits.clear()
+
+func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, metal: int,
+		impact_bonus: int, damage_bonus: int) -> void:
+	var travel: Vector2 = arena.player_position - old_position
+	var direction: Vector2 = travel.normalized()
+	var full_step: float = arena.settings.player_speed * Knox.SPEED_FACTOR * Arena.STEP_SECONDS
+	if pushing != null and (move == Vector2.ZERO or move.normalized().dot(pushing.direction) < 0.57):
+		pushing.bounces_left = _tier(pushing.captives.size()) + metal
+		pushing.protected_until = arena.tick + 21
+		piles.append(pushing)
+		pushing = null
+		arena.shield_ticks = maxi(arena.shield_ticks, 15)
+		arena.ability_count += 1
+
+	if pushing == null and piles.size() < MAX_ROLLING_PILES and arena.knox.can_ram(Knox.PILE_CHARGE, travel, full_step):
+		var candidate := Pile.new()
+		candidate.position = arena.player_position
+		candidate.direction = direction
+		_gather(arena, candidate, old_position, arena.player_position + direction * 13.0, 16.0, direction)
+		if not candidate.captives.is_empty():
+			pushing = candidate
+	if pushing != null:
+		var radius: float = arena.knox.pile_radius(pushing.captives.size())
+		var destination: Vector2 = arena.player_position + pushing.direction * Knox.PILE_OFFSET
+		arena.shield_ticks = maxi(arena.shield_ticks, 2)
+		if _advance(arena, pushing, destination, radius):
+			_explode(arena, pushing, radius, impact_bonus, damage_bonus)
+			pushing = null
+
+	for pile: Pile in piles.duplicate():
+		if not piles.has(pile):
+			continue
+		var radius: float = arena.knox.pile_radius(pile.captives.size())
+		_contact_pile(arena, pile, old_position, direction, radius, travel.length() >= full_step * 0.42, helmet)
+		var coast: float = minf(1.0, float(pile.age) / Knox.PILE_COAST_TICKS)
+		var speed_factor: float = lerpf(0.84, 0.54, coast)
+		var boost: float = 1.32 if arena.tick < pile.boost_until else 1.0
+		var destination: Vector2 = pile.position + pile.direction * full_step * speed_factor * boost
+		pile.age += 1
+		var hit_wall: bool = _advance(arena, pile, destination, radius)
+		if pile.age >= 960 or (hit_wall and pile.bounces_left == 0):
+			_explode(arena, pile, radius, impact_bonus, damage_bonus)
+			piles.erase(pile)
+		elif hit_wall:
+			var wall: Vector2 = (destination - pile.position).sign()
+			pile.direction = Vector2(pile.direction.x if wall.x == 0.0 else -pile.direction.x,
+				pile.direction.y if wall.y == 0.0 else -pile.direction.y)
+			pile.bounces_left -= 1
+			arena._show_effect(radius + 14.0, pile.position)
+	_resolve_pile_collision(arena, helmet, impact_bonus, damage_bonus)
+	if pushback != Vector2.ZERO:
+		var bounds: Rect2 = Arena.FIELD.grow(-9.0)
+		arena.player_position = (arena.player_position + pushback * Arena.STEP_SECONDS).clamp(bounds.position, bounds.end)
+		pushback = pushback.move_toward(Vector2.ZERO, 25.0)
+	meter = 0.0
+	for pile: Pile in piles:
+		meter = maxf(meter, 0.25 + 0.25 * _tier(pile.captives.size()))
+
+func _contact_pile(arena: Arena, pile: Pile, old_position: Vector2, direction: Vector2, radius: float,
+		is_running: bool, helmet: int) -> void:
+	var approach: Vector2 = (old_position - pile.position).normalized()
+	var overlapped: bool = arena._hit_fraction(old_position, arena.player_position, pile.position, radius + 10.0) <= 1.0
+	var was_inside: bool = pile.is_player_inside
+	pile.is_player_inside = overlapped
+	if not overlapped or arena.tick < pile.protected_until:
+		return
+	var alignment: float = approach.dot(pile.direction)
+	if alignment > 0.56:
+		if not was_inside and arena.tick >= last_knox_danger_tick + 25:
+			last_knox_danger_tick = arena.tick
+			_risk_damage(arena, maxi(0, _front_damage(pile.captives.size()) - helmet))
+			pushback = pile.direction * 245.0
+		return
+	if is_running and direction.dot(-approach) > 0.48:
+		if alignment > -0.65:
+			pile.direction = direction
+		else:
+			pile.boost_until = arena.tick + 36
+		pile.age = 0
+		pile.protected_until = arena.tick + 21
+		arena.shield_ticks = maxi(arena.shield_ticks, 15)
+		arena.ability_count += 1
+		arena._show_effect(radius + 14.0, pile.position)
+
+func _advance(arena: Arena, pile: Pile, destination: Vector2, radius: float) -> bool:
+	var previous: Vector2 = pile.position
+	var bounds: Rect2 = Arena.FIELD.grow(-radius)
+	pile.position = destination.clamp(bounds.position, bounds.end)
+	_gather(arena, pile, previous, pile.position, radius, Vector2.ZERO)
+	var enemy_bounds: Rect2 = Arena.FIELD.grow(-Arena.ENEMY_RADIUS)
+	for index: int in range(pile.captives.size()):
+		var enemy: Arena.Enemy = pile.captives[index]
+		var slot: Vector2 = pile.position + Vector2.from_angle(index * 2.4) * sqrt(float(index)) * 6.5
+		enemy.position = enemy.position.move_toward(slot.clamp(enemy_bounds.position, enemy_bounds.end), 9.0)
+	return (destination - pile.position).dot(pile.direction) > 0.01
+
+func _gather(arena: Arena, pile: Pile, start: Vector2, end: Vector2, radius: float, frontal: Vector2) -> void:
+	var first: Vector2i = arena._grid_cell(start.min(end) - Vector2.ONE * radius)
+	var last: Vector2i = arena._grid_cell(start.max(end) + Vector2.ONE * radius)
+	for row: int in range(first.y, last.y + 1):
+		for column: int in range(first.x, last.x + 1):
+			for enemy: Arena.Enemy in arena.grid[row * Arena.GRID_COLUMNS + column]:
+				if pile.captives.size() == Knox.MAX_PILE_ENEMIES:
+					return
+				if enemy.health > 0 and not enemy.is_captured and (enemy.position - start).dot(frontal) >= 0.0 						and arena._hit_fraction(start, end, enemy.position, radius) <= 1.0:
+					arena._capture(enemy, pile.captives)
+
+func _resolve_pile_collision(arena: Arena, helmet: int, impact_bonus: int, damage_bonus: int) -> void:
+	for left_index: int in range(piles.size()):
+		var left: Pile = piles[left_index]
+		var left_radius: float = arena.knox.pile_radius(left.captives.size())
+		for right_index: int in range(left_index + 1, piles.size()):
+			var right: Pile = piles[right_index]
+			var right_radius: float = arena.knox.pile_radius(right.captives.size())
+			if left.position.distance_to(right.position) > left_radius + right_radius:
+				continue
+			var center: Vector2 = (left.position + right.position) * 0.5
+			_explode(arena, left, left_radius, impact_bonus, damage_bonus)
+			_explode(arena, right, right_radius, impact_bonus, damage_bonus)
+			piles.erase(left)
+			piles.erase(right)
+			arena._show_effect(55.0 + impact_bonus, center)
+			if arena.player_position.distance_to(center) <= 44.0 + impact_bonus 					and arena.tick >= last_knox_danger_tick + 25:
+				last_knox_danger_tick = arena.tick
+				_risk_damage(arena, maxi(0, 2 - helmet))
+				pushback = (arena.player_position - center).normalized() * 270.0
+			return
+
+func _explode(arena: Arena, pile: Pile, radius: float, impact_bonus: int, damage_bonus: int) -> void:
+	for enemy: Arena.Enemy in pile.captives:
+		arena._knock_enemy(enemy, pile.direction, enemy.health, 0.0, 12)
+	arena._release_captives(pile.captives)
+	var blast: float = radius + 22.0 + impact_bonus
+	for enemy: Arena.Enemy in arena.enemies:
+		if not enemy.is_captured and enemy.position.distance_squared_to(pile.position) <= blast * blast:
+			arena._knock_enemy(enemy, (enemy.position - pile.position).normalized(), 3 + damage_bonus)
+	arena._show_effect(blast + 8.0, pile.position)
+
+func _tier(count: int) -> int:
+	if count >= 20:
+		return 3
+	if count >= 10:
+		return 2
+	return 1 if count >= 5 else 0
+
+func _front_damage(count: int) -> int:
+	return maxi(1, _tier(count))
+
+func update_tension(arena: Arena, old_position: Vector2, stability: int, edge: int, damage_bonus: int) -> void:
+	var ball: Roxy.Ball = arena.roxy.balls[0]
+	match arena.roxy.chain_phase:
+		Roxy.ChainPhase.ANCHORED:
+			var arm: Vector2 = arena.player_position - ball.position
+			var length_ratio: float = arm.length() / arena.roxy.anchor_limit
+			var pull: float = maxf(0.0, (arena.player_position - old_position).dot(arm.normalized()))
+			var strain: float = 0.12 + minf(0.52, arena.chain_enemies.size() * 0.085) + length_ratio * 0.36 + pull * 0.12
+			meter = minf(1.0, meter + strain * (1.0 - 0.24 * stability) * Arena.STEP_SECONDS)
+			if meter >= 1.0:
+				_snap(arena, ball, arm, edge, damage_bonus)
+
+func apply_surge(arena: Arena, edge: int, damage_bonus: int) -> void:
+	if not arena.roxy.chain_caught_up:
+		return
+	if surge >= 0.55 - 0.16 * edge:
+		var radius: float = 29.0 + surge * 28.0
+		for enemy: Arena.Enemy in arena.enemies:
+			if not enemy.is_captured and enemy.position.distance_squared_to(arena.player_position) <= radius * radius:
+				arena._knock_enemy(enemy, (enemy.position - arena.player_position).normalized(),
+					2 + roundi(surge * 2.0) + damage_bonus, 220.0, 12)
+		arena._show_effect(radius)
+	surge = 0.0
+
+func _snap(arena: Arena, ball: Roxy.Ball, arm: Vector2, edge: int, damage_bonus: int) -> void:
+	snap_position = ball.position
+	snap_direction = arm.normalized() if arm.length_squared() > 0.01 else arena.player_facing
+	snap_travel = arm.length() + 96.0
+	snap_delay = 15
+	snap_damage = 5 + edge * 2 + damage_bonus
+	snap_hits.clear()
+	snap_hit_player = false
+	recovery = 105
+	arena._release_captives(arena.chain_enemies)
+	arena.roxy.reset_chain()
+	arena._show_effect(33.0, snap_position)
+	arena.ability_count += 1
+
+func step_snap(arena: Arena) -> void:
+	if recovery > 0:
+		recovery -= 1
+		meter = float(recovery) / 105.0
+	if snap_direction == Vector2.ZERO:
+		return
+	var ball: Roxy.Ball = arena.roxy.balls[0]
+	ball.position = snap_position
+	ball.previous_position = snap_position
+	if snap_delay > 0:
+		snap_delay -= 1
+		return
+	var distance: float = minf(8.5, snap_travel)
+	var next: Vector2 = snap_position + snap_direction * distance
+	for enemy: Arena.Enemy in arena.enemies:
+		if not snap_hits.has(enemy) and arena._hit_fraction(snap_position, next, enemy.position, 20.0) <= 1.0:
+			snap_hits[enemy] = true
+			arena._knock_enemy(enemy, snap_direction, snap_damage, 255.0, 0)
+	if not snap_hit_player and arena._hit_fraction(snap_position, next, arena.player_position, 16.0) <= 1.0:
+		snap_hit_player = true
+		_risk_damage(arena, 2)
+	snap_position = next
+	ball.position = next
+	snap_travel -= distance
+	if snap_travel <= 0.0 or not Arena.FIELD.has_point(next):
+		snap_direction = Vector2.ZERO
+		snap_hits.clear()
+		arena.roxy.reset(arena.player_position, arena.variant, Arena.FIELD)
+
+func _risk_damage(arena: Arena, damage: int) -> void:
+	# Character hazards have their own contact gates. Attack protection is for ordinary enemy hits.
+	if damage > 0:
+		arena.health = maxi(0, arena.health - damage)
+		arena.hit_ticks = maxi(arena.hit_ticks, 35)
