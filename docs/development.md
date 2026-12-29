@@ -4,17 +4,56 @@ Rewind Riot verwendet Godot 4.8 Standard, den Compatibility-Renderer und typisie
 
 ## Aufbau
 
-`Arena` liest die zentralen InputMap-Aktionen aus `project.godot`, steuert die Pause und übergibt Bewegungsvektoren, Zielrichtung und Echo-Aktion an den Simulationszustand. Die Arena-Darstellung liest diesen Zustand. Das Labor übernimmt Grenzen und Schritte der Zahlenfelder aus der exportierten Godot-Resource. Ein Neustart übernimmt eine Kopie dieser Einstellungen und setzt den ursprünglichen Zufallsseed erneut.
+`Arena` liest die zentralen InputMap-Aktionen aus `project.godot`, steuert die Pause und übergibt Bewegungsvektoren, Zielrichtung und Fähigkeitsaktion an den Simulationszustand. Die Arena-Darstellung liest diesen Zustand. Das Labor übernimmt Grenzen und Schritte der Zahlenfelder aus der exportierten Godot-Resource. Ein Neustart übernimmt eine Kopie dieser Einstellungen und setzt den ursprünglichen Zufallsseed erneut.
 
 Ein Ringpuffer für 960 Spielschritte hält Position und Schussrichtung pro Zeitschritt. Weil Echo maximal einen eigenen Schuss pro Schritt erzeugt, genügt pro Eintrag ein Richtungsvektor. Der Nullvektor markiert einen Schritt ohne abgegebenen Schuss. B und C lesen verzögerte Schritte vor dem Überschreiben des ältesten Eintrags. D und E halten einen Ausschnitt von höchstens 240 Schritten, den mehrere Kopien mit versetzten Startzeitpunkten lesen. Nur die Spielfigur wird aufgezeichnet.
+
+Knox nutzt den tatsächlichen Weg im Spielfeld für seine Ladung. Rammen und Durchbruch prüfen die Bewegungsstrecke. Bis zu vier Domino-Gegner nutzen für Folgetreffer dasselbe begrenzende Raster wie die Projektile, mit der Summe beider Gegnerradien. Jinx prüft beim Passieren ebenfalls eine Strecke. Ihr Gruppenraub und beide Stoßwirkungen prüfen jeweils eine begrenzte Anzahl linearer Durchläufe. Ein geraubter Gegner bleibt bis zu seinem Tod oder einem Neustart markiert.
 
 Die Trefferprüfung verwendet Strecken zwischen alter und neuer Projektilposition. Ein räumliches Raster aus 32-Pixel-Zellen begrenzt die Gegnerkandidaten. Eine Hüllbox verwirft weitere Kandidaten vor der exakten Prüfung. Die Darstellung bündelt Projektile pro Farbe und Form.
 
 ## Reproduzierbare Prüfungen
 
-Die Befehle stehen im [README](../README.md). Der Headless-Test deckt Bewegung und Grenzen, Nah- und Fernkampf, Treffer bei Überlappung und über Zellgrenzen, Ressourcen, Wellen, Tod, seedgleichen Neustart, Modi A–E, Zielwechsel, leere Ziellisten, Ringpuffergrenzen und den Moduswechsel im Labor ab. Er prüft auch den Eingabepfad bei 0,25× und simulierte Steuerkreuzereignisse. Der grafische Test benutzt die Spielszenen, hält WASD, prüft die Laborpause, wählt alle Varianten per Maus und testet den unmittelbaren Neustart.
+Die Befehle stehen im [README](../README.md). In v0.2 bestanden 56 Prüfungen für Arena, Echo und Eingabe, 24 für Knox und 29 für Jinx. Der grafische X11-Test prüfte die Arena mit WASD und Autoziel, Laborpause, Auswahl aller Echo- und Jinx-Varianten per Maus, Figurenwechsel per Maus und Funktionstaste, Fähigkeitsaktionen und unmittelbaren Neustart. Die Screenshots werden in das an den Test übergebene Verzeichnis geschrieben.
 
-## Lastmessung
+Kampftests mit Standardparametern verfolgen Gegner mit Autoziel und benutzen die jeweilige Fähigkeit. Bei Seed 2590 gelang der erste Fähigkeitstreffer für Knox A, B, D und E in Welle 1 und für Domino in Welle 2. Jinx' Doppelbeute füllte in Welle 2 beide Plätze und traf mit der Kombi. A, C, D und E trafen schon in Welle 1. Gezielte Tests decken zusätzlich minimale Knox-Geschwindigkeit, Wand, Dash-Treffer trotz vorangegangener Schüsse, Domino über das Raster, Jinx' Raubreichweite, tödlichen Kontakt bei Tausch sowie Wechsel und Neustart ab.
+
+## Lastmessung der Graybox v0.2
+
+Vorher auf `84d1008` und nachher mit den drei Figuren auf demselben Linux-Rechner und derselben Godot-4.8-Version gemessen. Die Echo-Zeilen behalten Seed, Ziele, Schritte und Eingaben der Referenz bei. Gegner- und Projektilbestände stimmten in den Echo-Vergleichsläufen überein. Für Knox D und Jinx E fordert das Skript zusätzlich alle 56 Schritte die Fähigkeit an. Es zählt eingesetzte Fähigkeiten und gelandete Treffer und meldet einen Fehler, falls ein Lastfall ohne Fähigkeitstreffer endet.
+
+| Gegner / Projektile | Echo | Headless p95 vorher → nachher (ms) | Gerendert p95 vorher → nachher (ms) |
+| --- | --- | ---: | ---: |
+| 50 / 100 | A | 0,466 → 0,502 | 2,527 → 2,828 |
+| 50 / 100 | B | 0,459 → 0,421 | 2,793 → 3,210 |
+| 150 / 500 | A | 1,781 → 1,727 | 6,787 → 6,499 |
+| 150 / 500 | B | 1,647 → 1,747 | 6,157 → 8,419 |
+| 500 / 2000 | A | 7,327 → 8,048 | 17,754 → 17,990 |
+| 500 / 2000 | B | 8,022 → 7,248 | 17,346 → 17,321 |
+| 1000 / 5000 | A | 15,261 → 16,517 | 37,887 → 37,975 |
+| 1000 / 5000 | B | 16,478 → 16,950 | 37,174 → 39,463 |
+
+| Gegner / Projektile | Variante | Aktionen / Fähigkeitstreffer | Headless p95 (ms) | Gerendert p95 (ms) |
+| --- | --- | ---: | ---: | ---: |
+| 50 / 100 | Knox D | 6 / 27 | 0,427 | 2,882 |
+| 50 / 100 | Jinx E | 6 / 52 | 0,411 | 3,156 |
+| 150 / 500 | Knox D | 6 / 51 | 1,695 | 6,636 |
+| 150 / 500 | Jinx E | 6 / 113 | 1,908 | 5,542 |
+| 500 / 2000 | Knox D | 6 / 268 | 7,032 | 18,968 |
+| 500 / 2000 | Jinx E | 6 / 351 | 7,218 | 18,584 |
+| 1000 / 5000 | Knox D | 6 / 555 | 17,022 | 41,547 |
+| 1000 / 5000 | Jinx E | 6 / 1006 | 19,856 | 40,382 |
+
+Der gerenderte p95 liegt in den beiden niedrigeren Laststufen unter 16,7 ms. Ab 500 Gegnern und 2.000 Projektilen überschreitet er in diesen synthetischen Lastproben das Zeitbudget für 60 Bilder pro Sekunde. Die lokalen CSV-Dateien liegen unter `build/benchmark-headless-v0.1.csv`, `build/benchmark-rendered-v0.1.csv`, `build/benchmark-headless-v0.2.csv` und `build/benchmark-rendered-v0.2.csv`.
+
+### Paket- und Geräteprüfung v0.2
+
+- Linux x86_64 in `build/linux/rewind-riot.x86_64` lief mit und ohne Fenster jeweils 120 Frames.
+- Windows x86_64 in `build/windows/Rewind Riot.exe` lief unter Wine 10.0 mit Fenster bis zum regulären Ende.
+- Beide Exporte verwenden die Standard-Exportvorlagen von Godot 4.8. `build/sha256sums.txt` enthält die geprüften Prüfsummen.
+- Natives Windows und ein physisches Gamepad bleiben offen. Die Eingabetests simulieren Steuerkreuz und Schultertasten.
+
+## Historische Referenz der Echo-Graybox v0.1
 
 Gemessen am 29.12.2026 unter Linux x86_64 mit AMD FX-8350 und NVIDIA GeForce GTX 980 Ti. Godot 4.8 Stable Standard (`6b1d9928d`), grafisch X11/OpenGL Compatibility bei 1280 × 720 Fenstergröße und ausgeschaltetem VSync. Der Editor-Build führt jeweils das gleiche Messskript aus.
 
@@ -64,7 +103,7 @@ In den vier Lastfällen stimmen die aktiven Mengen vor und nach der Anpassung je
 
 Lokale Rohdaten stehen unter `build/benchmark-headless.csv`, `build/benchmark-rendered.csv` sowie in `build/benchmark-headless-before.csv` und `build/benchmark-rendered-initial.csv`.
 
-## Paket- und Geräteprüfung
+### Paket- und Geräteprüfung v0.1
 
 - 47 automatische Prüfungen bestanden. Der grafische Szenentest unter Linux/X11 endete ebenfalls erfolgreich.
 - Linux x86_64 und Windows x86_64 wurden mit den offiziellen Godot-4.8-Standard-Exportvorlagen gebaut. Beide finalen Dateien stimmen mit `build/sha256sums.txt` überein.

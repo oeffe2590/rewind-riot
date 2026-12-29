@@ -35,7 +35,7 @@ Im Labor pausiert die Arena. Wähle eine Variante und drücke **Neu starten**, u
 | D · Rückblick | Leertaste/X spielt die letzten Sekunden bis zur eingestellten Verzögerung ab. Der erste Echo startet sofort, weitere folgen im eingestellten Abstand. |
 | E · Handaufnahme | Leertaste/X startet die Aufnahme. Erneut drücken spielt sie ab. Nach vier Sekunden startet die Wiedergabe automatisch. |
 
-Ein Variantenwechsel löscht den Echo-Verlauf und bestehende türkisfarbene Schüsse. Die übrigen Laborwerte gelten ab dem Neustart. **Start-LP**, **Startwelle** und **Seed** beziehen sich auf den nächsten Lauf. Beim Tod startet R/Start unmittelbar erneut.
+Ein Variantenwechsel löscht den Echo-Verlauf und bestehende türkisfarbene Schüsse. Die übrigen Laborwerte gelten ab dem Neustart. **Basis-LP**, **Startwelle** und **Seed** beziehen sich auf den nächsten Lauf. Beim Tod startet R/Start unmittelbar erneut.
 
 ### Knox
 
@@ -69,8 +69,8 @@ Zum Vergleichen starte mit **Raubradius 23 px** und Seed **2590**. Laufe aktiv a
 ./run-local --headless --script res://tests/arena-test.gd
 ./run-local --headless --script res://tests/knox-test.gd
 ./run-local --headless --script res://tests/jinx-test.gd
-mkdir -p build
-./run-local --script res://tests/arena-visual-test.gd -- "$PWD/build"
+capture_directory="$(mktemp -d)"
+./run-local --script res://tests/arena-visual-test.gd -- "$capture_directory"
 ./run-local --headless --script res://tests/arena-benchmark.gd
 ./run-local --script res://tests/arena-benchmark.gd
 ```

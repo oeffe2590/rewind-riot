@@ -10,6 +10,7 @@ const LOADS: Array[Vector2i] = [Vector2i(50, 100), Vector2i(150, 500), Vector2i(
 const ROUTE: Array[Vector2] = [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]
 
 var rendered: bool
+var missing_ability_hits: bool
 var state := State.new()
 var rng := RandomNumberGenerator.new()
 var view: View
@@ -29,18 +30,20 @@ func _run() -> void:
 		Engine.get_version_info().string, DisplayServer.get_name(),
 		RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(),
 		root.get_visible_rect().size, DisplayServer.window_get_size(), SEED, WARMUP, SAMPLES])
-	print("mode;echo;target_enemy;target_proj;min_enemy;max_enemy;avg_enemy;min_proj;max_proj;avg_proj;min_copies;max_copies;echo_shots;elapsed_s;mean_ms;p95_ms;engine_static_MiB;rss_MiB")
+	print("mode;variant;target_enemy;target_proj;min_enemy;max_enemy;avg_enemy;min_proj;max_proj;avg_proj;min_copies;max_copies;echo_shots;elapsed_s;mean_ms;p95_ms;engine_static_MiB;rss_MiB;fighter;ability_uses;ability_hits")
 	for load_amount: Vector2i in LOADS:
 		await _measure(load_amount, Tape.Mode.SOLO)
 		await _measure(load_amount, Tape.Mode.ORIGINAL)
-	quit()
+		await _measure(load_amount, 3, State.Fighter.Kind.KNOX)
+		await _measure(load_amount, 4, State.Fighter.Kind.JINX)
+	quit(1 if missing_ability_hits else 0)
 
-func _measure(load_amount: Vector2i, mode: Tape.Mode) -> void:
+func _measure(load_amount: Vector2i, mode: int, fighter: State.Fighter.Kind = State.Fighter.Kind.ECHO) -> void:
 	var settings := State.Settings.new()
 	settings.seed_value = SEED
 	settings.max_health = 30
 	settings.delay_seconds = 0.75
-	state.reset(settings, mode)
+	state.reset(settings, mode, fighter)
 	state.spawns_enabled = false
 	rng.seed = SEED
 	var timings: Array[float] = []
@@ -51,15 +54,20 @@ func _measure(load_amount: Vector2i, mode: Tape.Mode) -> void:
 	var max_copies: int = 0
 	var echo_shots: int = 0
 	var sample_start: int = 0
+	var first_uses: int = 0
+	var first_hits: int = 0
 	for frame: int in range(WARMUP + SAMPLES):
 		# Measure the real update at maintained load; fixture replenishment is outside step timing.
 		_replenish(load_amount)
 		var start: int = Time.get_ticks_usec()
 		if frame == WARMUP:
 			sample_start = start
+			first_uses = state.ability_count
+			first_hits = state.ability_hits
 		var active_before := Vector2i(state.enemies.size(), state.projectiles.size())
 		var direction: Vector2 = ROUTE[int(frame / 30.0) % ROUTE.size()]
-		state.step(direction, direction.orthogonal())
+		var action: bool = fighter != State.Fighter.Kind.ECHO and frame % 56 == 55
+		state.step(direction, direction.orthogonal(), action)
 		if rendered:
 			view.queue_redraw()
 			await RenderingServer.frame_post_draw
@@ -78,14 +86,19 @@ func _measure(load_amount: Vector2i, mode: Tape.Mode) -> void:
 	for milliseconds: float in timings:
 		total += milliseconds
 	timings.sort()
-	print("%s;%s;%d;%d;%d;%d;%.1f;%d;%d;%.1f;%d;%d;%d;%.3f;%.3f;%.3f;%.1f;%.1f" % [
-		"rendered" if rendered else "headless", "B" if mode == Tape.Mode.ORIGINAL else "A",
+	var uses: int = state.ability_count - first_uses
+	var hits: int = state.ability_hits - first_hits
+	if fighter != State.Fighter.Kind.ECHO and hits == 0:
+		missing_ability_hits = true
+		printerr("No ability hit for %s at %s" % [State.Fighter.NAMES[fighter], load_amount])
+	print("%s;%s;%d;%d;%d;%d;%.1f;%d;%d;%.1f;%d;%d;%d;%.3f;%.3f;%.3f;%.1f;%.1f;%s;%d;%d" % [
+		"rendered" if rendered else "headless", "ABCDE"[mode],
 		load_amount.x, load_amount.y, minimum.x, maximum.x, float(counts.x) / SAMPLES,
 		minimum.y, maximum.y, float(counts.y) / SAMPLES, min_copies, max_copies, echo_shots, elapsed,
 		total / SAMPLES, timings[ceili(SAMPLES * 0.95) - 1],
-		OS.get_static_memory_usage() / 1048576.0, _rss_mib()])
+		OS.get_static_memory_usage() / 1048576.0, _rss_mib(), State.Fighter.NAMES[fighter], uses, hits])
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
-	if rendered and mode == Tape.Mode.ORIGINAL and load_amount.x >= 500 and not arguments.is_empty():
+	if rendered and fighter == State.Fighter.Kind.ECHO and mode == Tape.Mode.ORIGINAL and load_amount.x >= 500 and not arguments.is_empty():
 		var filename: String = "last-%d-%d.png" % [load_amount.x, load_amount.y]
 		var result: Error = root.get_texture().get_image().save_png(arguments[0].path_join(filename))
 		if result != OK:
@@ -93,7 +106,7 @@ func _measure(load_amount: Vector2i, mode: Tape.Mode) -> void:
 
 
 func _replenish(load_amount: Vector2i) -> void:
-	state.health = state.settings.max_health
+	state.health = state.max_health
 	state.crystals.clear()
 	while state.enemies.size() < load_amount.x:
 		var position: Vector2 = _random_position()
