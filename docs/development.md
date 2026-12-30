@@ -28,6 +28,8 @@ Der Director’s Cut startet Grand. `ArenaProfile` liefert die Weltgrenzen und d
 
 ## Abnahme v0.8
 
+Geprüfter Spielstand `5592cf9` auf `v0.8.x`.
+
 ### Simulation auf Grand
 
 Die Abnahme verwendet Godot 4.8 Standard. Grand behält 864 × 432 Welteinheiten und die Spawnregeln aus v0.7. Die vier wiederholten Grand-Läufe stimmen mit den archivierten v0.7-Läufen bei Wellenverlauf, Gesundheit, Kills, EP, Film- und Kaufreihenfolge sowie den Spitzenbeständen überein. Für den Vergleich der Rohlogs wurde nur der gemessene p95-Wert ausgeblendet.
@@ -48,6 +50,17 @@ Im 1.280 × 720 großen Fenster wurden Kamerazentrierung, Vorlauf, Richtungswech
 Echo mit Seed 2590 durchlief auf dem gleichen Grand-Feld beide X11-Kampagnen mit 937 Kills und 10 LP am Ende. Die Messung umfasst einen Simulationsschritt bis zum Ende des Bildaufbaus bei deaktiviertem VSync. Die letzten 360 Schritte der zehnten Welle hatten in beiden Testständen Spitzenbestände von 43 Gegnern und 49 Projektilen. Die p95-Bildzeit lag bei **5,341 ms** mit der festen Grand-Ansicht in v0.7 und bei **5,324 ms** mit der Verfolgungskamera in v0.8. Das sind einzelne Vergleichsläufe.
 
 Bilder der Kameraprobe und der Wellen liegen in `build/screenshots-v0.8/`. Die X11-Rohdaten stehen in `build/director-camera-visual-v0.8.log`, `build/director-visual-grand-v0.8.log` und `build/arena-visual-test-v0.8.log`.
+
+### Testbuilds
+
+Die x86_64-Testbuilds `build/linux/rewind-riot.x86_64` und `build/windows/Rewind Riot.exe` stammen aus Commit `5592cf9` und verwenden die Godot-4.8-Standard-Exportvorlagen. Linux bestand je einen Starttest mit 120 Frames headless und unter X11. Der Windows-Test über 120 Frames mit Fenster unter Wine 10.0 endete regulär. Wine meldete die bereits dokumentierten WinRT- und SDR-Einschränkungen. Natives Windows und ein physisches Gamepad bleiben offen.
+
+Beide Testbuilds stimmen mit `build/sha256sums.txt` und `build/sha256sums-v0.8.txt` überein. Das Archiv `build/v0.7-original/` enthält die bisherigen Builds mit ihrer ursprünglichen Prüfsummenliste. Aus dem Checkout lassen sich beide Stände prüfen.
+
+```bash
+(cd build && sha256sum -c sha256sums-v0.8.txt)
+(cd build/v0.7-original && sha256sum -c sha256sums.txt)
+```
 
 ## Abnahme v0.7
 
