@@ -52,7 +52,7 @@ func _play(kind: State.Fighter.Kind, shop: bool, seed_value: int, verify_combo: 
 		match state.run.phase:
 			Run.Phase.FILM:
 				state.begin_scene(_film(state.run))
-				picked_films.append(state.run.film.title)
+				picked_films.append(state.run.film.display_name())
 				waypoint = 0
 				pack_target = Vector2.ZERO
 				hit_pack_at = -300
@@ -67,7 +67,7 @@ func _play(kind: State.Fighter.Kind, shop: bool, seed_value: int, verify_combo: 
 				var hold: bool = false
 				if kind == State.Fighter.Kind.ECHO and shop:
 					hold = state.wave >= 3 and state.run.wave_tick in range(220, 320)
-				elif kind == State.Fighter.Kind.KNOX and shop:
+				elif kind == State.Fighter.Kind.KNOX:
 					if not state.enemy_roles.pack_positions.is_empty():
 						pack_target = state.enemy_roles.pack_positions[7]
 						hit_pack_at = state.enemy_roles.next_pack
@@ -121,7 +121,7 @@ func _play(kind: State.Fighter.Kind, shop: bool, seed_value: int, verify_combo: 
 				break
 	if not comparison:
 		_check(state.run.phase == Run.Phase.WON and state.wave == Run.WAVE_COUNT
-			and samples == 18000 and cuts == 9 and levels > 0 and state.run.stunts.size() == 10,
+			and samples == 18000 and cuts == 9 and levels > 0 and state.run.stunts.size() == Run.FILM_SLOTS,
 			"%s reaches victory through every regular transition" % State.Fighter.NAMES[kind])
 		_check(state.run.purchases >= 2 if shop else state.run.purchases == 0, "Expected number of purchases")
 	else:

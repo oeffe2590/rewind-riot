@@ -45,6 +45,7 @@ func _run() -> void:
 		return
 	if preview_only:
 		await _test_preview()
+		await _test_film_lineup()
 		print("Director graphical preview acceptance: %d failures." % failures)
 		quit(1 if failures else 0)
 		return
@@ -113,8 +114,8 @@ func _run() -> void:
 			if wave == Run.WAVE_COUNT and frame == 550:
 				await _capture("10-welle-zehn.png")
 				_press(KEY_ESCAPE)
-				late_pause = game.paused and game.state.run.stunts.size() == Run.WAVE_COUNT
-				await _capture("11-pause-zehn-stunts.png")
+				late_pause = game.paused and game.state.run.stunts.size() == Run.FILM_SLOTS
+				await _capture("11-pause-vier-filmreihen.png")
 				await _click(game.menu.buttons[1])
 				_check(game.stats_open and game.paused, "Stats can be inspected without resuming the match")
 				await _capture("15-werte-spaete-pause.png")
@@ -189,7 +190,7 @@ func _run() -> void:
 		_check(game.camera.visible_world().get_center() == game.state.field.get_center()
 			and game.camera.look_ahead == Vector2.ZERO, "The next wave starts with a centered camera")
 	_check(captured_tiers and captured_stats, "Shop tier and gear screens were captured")
-	_check(late_pause and not game.paused, "Final wave pauses and resumes with ten active stunts")
+	_check(late_pause and not game.paused, "Final wave pauses and resumes with four active series")
 	print("Rendered %s · wave %d · %d LP · %d kills · %s" % [Profile.NAMES[game.state.profile], game.state.wave,
 		game.state.health, game.state.kills, Run.Phase.keys()[game.state.run.phase]])
 	_check(bought and captured_elite and game.state.run.phase == Run.Phase.WON, "Rendered campaign reaches victory with a real purchase and elite encounter")
@@ -326,6 +327,28 @@ func _test_preview() -> void:
 	await process_frame
 	_check(menu.detail_scroll.scroll_vertical > 0, "Keyboard scrolls long stats")
 	await _click(menu.buttons[0])
+
+func _test_film_lineup() -> void:
+	var state: State = game.state
+	var run: Run = state.run
+	var menu: Director.Menu = game.menu
+	game._prepare_run(State.Fighter.Kind.ROXY, 310)
+	state.begin_scene(0)
+	run.finish_scene(0)
+	run.open_films()
+	game._show_menu()
+	_check(menu.buttons[0].text.ends_with("Neue Reihe") and menu.buttons[1].text.ends_with("Stunt aufwerten")
+		and menu.buttons[1].text.contains(" II"), "Mixed film choice labels premiere and sequel")
+	await _capture("29-filmreihen-auswahl.png")
+	var sequence: Run.Catalog.Card = run.offers[1]
+	await _click(menu.buttons[1])
+	_check(run.phase == Run.Phase.PLAY and run.stunt_rank(sequence.id) == 2 and run.stunts.size() == 1,
+		"Clicking a sequel replaces its own active rank")
+	_press(KEY_ESCAPE)
+	await process_frame
+	_check(game.paused and _has_label(sequence.display_name() + "\n" + sequence.stunt, Director.Menu.MUTED),
+		"Pause labels the current stunt rank")
+	await _capture("30-filmreihen-pause.png")
 
 func _check_cards_and_gutter() -> void:
 	var menu: Director.Menu = game.menu
@@ -540,11 +563,20 @@ func _capture_melee() -> void:
 	for frame: int in range(25):
 		game._physics_process(State.STEP_SECONDS)
 	_key(KEY_A, false)
+	var captured_release: bool = false
 	for frame: int in range(230):
 		game._physics_process(State.STEP_SECONDS)
+		if not captured_release and state.risk.meter >= State.Loadout.surge_threshold(0) and state.risk.meter < 0.9:
+			await _capture("31-roxy-zug-bereit.png")
+			var frame_image: Image = root.get_texture().get_image()
+			var green: Color = frame_image.get_pixel(roundi(470.0 * frame_image.get_width() / 640.0),
+				roundi(336.0 * frame_image.get_height() / 360.0))
+			_check(green.g > green.r and green.g > green.b, "Roxy's in-arena bar turns green at the release threshold")
+			captured_release = true
 		if state.risk.snap_direction != Vector2.ZERO:
 			break
-	_check(state.risk.snap_direction != Vector2.ZERO, "Roxy overloads the anchored line using Space")
+	_check(captured_release and state.risk.snap_direction != Vector2.ZERO,
+		"Held Space passes the release window before the chain snaps")
 	await _capture("13-roxy-rueckschlag.png")
 	_clear_keys()
 

@@ -69,7 +69,7 @@ func _test_matchup(kind: State.Fighter.Kind, style: Elite.Style) -> void:
 	match kind:
 		State.Fighter.Kind.ECHO:
 			enemy.position = state.player_position + Vector2(151.0, 0)
-			for frame: int in range(150):
+			for frame: int in range(180):
 				state.step(Vector2.UP if frame % 95 < 50 else Vector2.DOWN, Vector2.ZERO)
 				if enemy.health <= 0:
 					break

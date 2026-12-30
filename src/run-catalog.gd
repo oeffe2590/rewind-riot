@@ -8,9 +8,12 @@ class Card:
 	var price: int
 	var fighter: int
 	var tier: int
+	var is_encore: bool
 	var amount: int = 1
 
 	func display_name() -> String:
+		if is_encore:
+			return title + " · Encore"
 		return title if tier == 0 else title + " " + ["I", "II", "III", "IV"][tier - 1]
 
 	func _init(key: StringName, name: String, detail: String, cost: int = 0,
@@ -128,3 +131,35 @@ static func films() -> Array[Card]:
 		Card.new(&"backlot", "Backlot Brawl", "Warnkreise markieren den Auftritt von Statisten.", 0, -1,
 			"Jede neue Szene beginnt mit vier Sekunden Schutzschild."),
 	]
+
+static func film_variant(card: Card, tier: int, is_encore: bool = false) -> Card:
+	var description: String = card.description
+	if tier > 1:
+		match card.id:
+			&"gravity", &"frozen": description += " Größeres Feld."
+			&"crosswind": description += " Stärkere Bremse."
+			&"pinball": description += " Schnellere Kugeln, dichtere Folge."
+			_: description += " Dichtere Folge."
+	var variant := Card.new(card.id, card.title, description)
+	variant.tier = tier
+	variant.is_encore = is_encore
+	variant.stunt = "Keine dauerhafte Änderung." if is_encore else _film_stunt(card, tier)
+	return variant
+
+static func _film_stunt(card: Card, tier: int) -> String:
+	if tier == 1:
+		return card.stunt
+	match card.id:
+		&"canyon": return "Querschläger verursachen %d LP Schaden." % (tier + 2)
+		&"gravity": return "Stärkerer Gegnersog · %d Einheiten Reichweite." % (91 + 9 * (tier - 1))
+		&"midnight": return "Verbündete bleiben %.1f s und feuern schneller." % ((170 + 30 * (tier - 1)) / 60.0)
+		&"frozen": return "Längere Eisspur · bremst Verfolger um %d %%." % (32 + 8 * (tier - 1))
+		&"action": return "Jeder fünfte Kill löst eine größere Explosion mit %d LP Schaden aus." % (tier + 2)
+		&"pinball": return "Deine Flipperbälle sind schneller und verursachen %d LP Schaden." % (tier + 2)
+		&"blackout": return "Alle sechs Sekunden %.1f s Stromschild." % ((85 + 18 * (tier - 1)) / 60.0)
+		&"stampede": return "Anlauf stößt Gegner weiter weg und verursacht %d LP Schaden." % (tier + 1)
+		&"crosswind": return "Richtungswechsel geben kurz %d %% Lauftempo dazu." % (22 + 6 * (tier - 1))
+		&"hot_set": return "Jeder achte Kill erzeugt eine stärkere Hitzewelle mit %d LP Schaden." % tier
+		&"strobe": return "EP-Kugeln geben %d Schutzschritte." % (13 + 6 * (tier - 1))
+		&"backlot": return "Beim Szenenstart %.0f s Schutzschild." % (tier + 3.0)
+	return card.stunt

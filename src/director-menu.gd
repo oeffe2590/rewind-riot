@@ -74,11 +74,11 @@ func show_pause(state: Director) -> void:
 	_reset()
 	_heading("Pause", "%s   ·   %s   ·   Welle %d / %d" % [Fighter.NAMES[state.fighter], Profile.summary(state.profile), state.wave, Run.WAVE_COUNT])
 	var film: Run.Catalog.Card = state.run.film
-	_caption("Gefahr   " + film.title + " · " + film.description, Rect2(22, 111, 596, 22), 12, INK)
+	_caption("Gefahr   " + film.display_name() + " · " + film.description, Rect2(22, 111, 596, 34), 12, INK)
 	for index: int in range(state.run.stunts.size()):
 		var stunt: Run.Catalog.Card = state.run.stunts[index]
-		var position := Vector2(22 + (index % 2) * 302, 136 + (index / 2.0 - (index % 2) * 0.5) * 30)
-		_caption(stunt.title + " · " + stunt.stunt, Rect2(position, Vector2(286, 28)), 10, MUTED)
+		var position := Vector2(22 + (index % 2) * 302, 151 + (index / 2.0 - (index % 2) * 0.5) * 51)
+		_caption(stunt.display_name() + "\n" + stunt.stunt, Rect2(position, Vector2(286, 46)), 11, MUTED)
 	_show_items(state.run, 286)
 	_button("Weiterspielen", 0, Rect2(22, 308, 176, 39))
 	_button("Werte und Ausrüstung", 5, Rect2(208, 308, 171, 39))
@@ -112,13 +112,19 @@ func show_phase(state: Director, offer_index: int = 0, return_from_stats: bool =
 			buttons[state.fighter].grab_focus()
 			return
 		Run.Phase.FILM:
-			_heading("Film wählen", "Welle %d / %d   ·   Gefahr nur in dieser Szene   ·   Stunt bis zum Ende" %
-				[run.wave + 1, Run.WAVE_COUNT])
+			_heading("Film wählen", "Welle %d / %d   ·   Filmreihen %d / %d   ·   Gefahr gilt eine Welle" %
+				[run.wave + 1, Run.WAVE_COUNT, run.stunts.size(), Run.FILM_SLOTS])
 			for index: int in range(run.offers.size()):
 				var card: Run.Catalog.Card = run.offers[index]
 				var y: float = 112 + index * 75
-				_button(card.title, index, Rect2(22, y, 195, 59))
-				_caption("Gefahr   " + card.description + "\nStunt      " + card.stunt, Rect2(229, y, 385, 62), 12, INK)
+				var action: String = "Encore" if card.is_encore else "Neue Reihe" if card.tier == 1 else "Stunt aufwerten"
+				var title: String = card.title if card.is_encore else card.display_name()
+				_button(title + "\n" + action, index, Rect2(22, y, 195, 59))
+				var reward: String = "Stunt   " + card.stunt if not card.is_encore else card.stunt
+				_caption("Gefahr   " + card.description + "\n" + reward, Rect2(229, y, 385, 62), 12, INK)
+			var active: PackedStringArray = _film_titles(run)
+			if not active.is_empty():
+				_caption("Aktiv   " + "  /  ".join(active), Rect2(22, 324, 596, 26), 11, MUTED)
 		Run.Phase.LEVEL, Run.Phase.SHOP:
 			_show_decision(state, offer_index, return_from_stats)
 			return
@@ -127,9 +133,7 @@ func show_phase(state: Director, offer_index: int = 0, return_from_stats: bool =
 				"%s   ·   %s   ·   Welle %d / %d   ·   Seed %d" % [Fighter.NAMES[state.fighter], Profile.summary(state.profile), run.wave, Run.WAVE_COUNT, run.seed_value])
 			_caption("%d Kills   ·   %d EP   ·   Level %d   ·   %d Credits" %
 				[state.kills, state.experience, run.level, run.credits], Rect2(22, 125, 596, 29), 17, INK)
-			var titles: PackedStringArray = []
-			for card: Run.Catalog.Card in run.stunts:
-				titles.append(card.title)
+			var titles: PackedStringArray = _film_titles(run)
 			_caption("Stunts   " + "  /  ".join(titles), Rect2(22, 173, 596, 64), 13, MUTED)
 			_show_items(run, 241)
 			_button("Neustart · gleicher Seed", 0, Rect2(22, 272, 225, 44))
@@ -139,6 +143,12 @@ func show_phase(state: Director, offer_index: int = 0, return_from_stats: bool =
 		if not button.disabled:
 			button.grab_focus()
 			break
+
+func _film_titles(run: Run) -> PackedStringArray:
+	var titles: PackedStringArray = []
+	for card: Run.Catalog.Card in run.stunts:
+		titles.append(card.display_name())
+	return titles
 
 func show_stats(state: Director) -> void:
 	_reset()

@@ -34,8 +34,8 @@ func _draw() -> void:
 	_label("Ausw. %d%%" % director.dodge_percent(), Vector2(86, 20), 10, MUTED)
 	_label("GRAND", Vector2(570, 20), 11, MUTED)
 	if run.film != null:
-		_label(run.film.title, Vector2(346, 21), 15, accent)
-		_label("Stunts %d/%d · Details in Pause" % [run.stunts.size(), Run.WAVE_COUNT], Vector2(346, 40), 10, INK)
+		_label(run.film.display_name(), Vector2(346, 21), 15, accent)
+		_label("Filmreihen %d/%d · Pause für Details" % [run.stunts.size(), Run.FILM_SLOTS], Vector2(346, 40), 10, INK)
 	var hint: String
 	match director.fighter:
 		Fighter.Kind.ECHO: hint = "Space / X halten · Überladen      Rote Spur · seitlich ausweichen"

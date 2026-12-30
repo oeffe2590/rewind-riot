@@ -26,6 +26,14 @@ Der Director’s Cut startet Grand. `ArenaProfile` liefert die Weltgrenzen und d
 
 `DirectorWarnings` liest aus der Simulation aktive Flugbahnen und angekündigte Angriffe. Sie betrachtet höchstens 0,9 Sekunden vorausschauend und prüft, ob die Bahn nahe genug an die aktuelle Spielerposition führt. Pro Seite bleibt der dringendste Treffer, davon erscheinen höchstens zwei. Film und Elite liefern für Prognose und tatsächlichen Angriff dieselben Geschwindigkeiten und Winkel.
 
+## Entwicklung v0.10 · Grundbalance und Filmreihen
+
+`DirectorRun` verwaltet bis zu vier Filmreihen. Beim Szenenstart ersetzt eine Fortsetzung die bisherige Karte der Reihe im selben Platz. Gleichzeitig bestimmt die gewählte Karte die Gefahr für die aktuelle Welle. `FilmEffects` liest die aktiven Stufen für die dauerhaften Stunts und die Stufe der Szenenkarte für die Gefahr. Eine Szenengefahr endet beim CUT. Encore übernimmt die Stufe-III-Gefahr einer vorhandenen Reihe und lässt die vier Stuntkarten unverändert. Für vier vollständige Reihen sind mindestens zwölf reguläre Szenen nötig. Der Zehn-Wellen-Director prüft Encore deshalb mit einem vollständig belegten Testzustand.
+
+`director-film-test.gd` prüft für alle zwölf Reihen die steigende Wirkung von Stunt und Gefahr. `director-run-test.gd` prüft die gemischte Auslage, die Platzgrenze, das letzte verfügbare Upgrade und Encore. `director-shop-test.gd` prüft den ersten CUT ohne Kills pro Figur mit 160 Seeds jeweils bei vollen und fehlenden LP. `director-risk-test.gd` prüft Roxys Zugschaden an beiden Ausrüstungsschwellen. Im X11-Test prüft der Vorschau-Modus die Filmwahl per Maus und die Pause nach einer Fortsetzung. Der grafische Kampagnenlauf prüft außerdem alle zehn Wellen und die grüne Zuganzeige im HUD.
+
+Die Tests stehen unter [Prüfen und exportieren](../README.md#prüfen-und-exportieren). Der Referenzvergleich auf Grand verwendet dieselben Seeds, Routen, Kaufstrategien und Starteingaben wie der v0.9-Balancetest. Aufwertungen ändern die angebotenen Filme und können spätere Level- und Kaufpfade verschieben. Die Läufe mit der festen Roxy-Eingabe messen den typischen Zugverlauf dieser Route. Die gezielte Freigabe an der aktuellen Zugschwelle wird separat geprüft.
+
 ## Abnahme v0.9
 
 Geprüfter Spielstand `2c51e5cfda6e86f82a0e07ae218af552f2fe2623` auf `v0.9.x` mit Godot 4.8 Standard.

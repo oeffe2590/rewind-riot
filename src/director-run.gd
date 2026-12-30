@@ -5,6 +5,8 @@ const LevelSet = preload("res://src/level-set.gd")
 const Fighter = preload("res://src/fighter.gd")
 const WAVE_TICKS: int = 30 * 60
 const WAVE_COUNT: int = 10
+const FILM_SLOTS: int = 4
+const MAX_FILM_RANK: int = 3
 const REROLL_PRICE: int = 4
 const LEVEL_XP: int = 5
 const KILLS_PER_PAY: int = 4
@@ -68,17 +70,43 @@ func prepare(kind: int, run_seed: int) -> void:
 
 func open_films() -> void:
 	phase = Phase.FILM
-	var pool: Array[Catalog.Card] = []
+	var premieres: Array[Catalog.Card] = []
+	var sequels: Array[Catalog.Card] = []
+	var encore: Array[Catalog.Card] = []
 	for card: Catalog.Card in Catalog.films():
-		if not has_stunt(card.id):
-			pool.append(card)
-	offers = _draw(pool)
+		var rank: int = stunt_rank(card.id)
+		if rank == 0:
+			if stunts.size() < FILM_SLOTS:
+				premieres.append(Catalog.film_variant(card, 1))
+		elif rank < MAX_FILM_RANK:
+			sequels.append(Catalog.film_variant(card, rank + 1))
+		else:
+			encore.append(Catalog.film_variant(card, MAX_FILM_RANK, true))
+	if premieres.is_empty():
+		offers = _draw(encore if sequels.is_empty() else sequels)
+	else:
+		offers = _draw(premieres)
+		if not sequels.is_empty():
+			offers[1] = _draw(sequels, [], rng, 1)[0]
+			if sequels.size() > 0 and stunts.size() >= FILM_SLOTS - 1:
+				offers[2] = _draw(sequels, [], rng, 1)[0]
 
 func begin_scene(index: int) -> bool:
 	if phase != Phase.FILM or not _has_offer(index) or wave >= WAVE_COUNT:
 		return false
-	film = offers[index]
-	stunts.append(film)
+	var selected: Catalog.Card = offers[index]
+	if not selected.is_encore and stunts.size() >= FILM_SLOTS and not has_stunt(selected.id):
+		return false
+	film = selected
+	if not film.is_encore:
+		var upgraded: bool = false
+		for slot: int in range(stunts.size()):
+			if stunts[slot].id == film.id:
+				stunts[slot] = film
+				upgraded = true
+				break
+		if not upgraded:
+			stunts.append(film)
 	offers.clear()
 	active_sets.assign(upcoming_sets)
 	upcoming_sets.clear()
@@ -193,10 +221,13 @@ func active_specials() -> PackedStringArray:
 	return names
 
 func has_stunt(id: StringName) -> bool:
+	return stunt_rank(id) > 0
+
+func stunt_rank(id: StringName) -> int:
 	for card: Catalog.Card in stunts:
 		if card.id == id:
-			return true
-	return false
+			return maxi(1, card.tier)
+	return 0
 
 func knox_impact_bonus() -> int:
 	return limit_knox_damage(rank(&"damage"))
@@ -311,10 +342,10 @@ func _for_fighter(cards: Array[Catalog.Card]) -> Array[Catalog.Card]:
 			pool.append(card)
 	return pool
 
-func _draw(pool: Array[Catalog.Card], previous: Array[Catalog.Card] = [], draw_rng: RandomNumberGenerator = null) -> Array[Catalog.Card]:
+func _draw(pool: Array[Catalog.Card], previous: Array[Catalog.Card] = [], draw_rng: RandomNumberGenerator = null, limit: int = 3) -> Array[Catalog.Card]:
 	var random_source: RandomNumberGenerator = rng if draw_rng == null else draw_rng
 	var result: Array[Catalog.Card] = []
-	while result.size() < 3 and not pool.is_empty():
+	while result.size() < limit and not pool.is_empty():
 		var fresh: Array[int] = []
 		for index: int in range(pool.size()):
 			var seen: bool = false

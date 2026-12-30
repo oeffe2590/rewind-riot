@@ -79,7 +79,7 @@ func begin_scene(index: int) -> bool:
 	risk.gravity_assist = run.has_stunt(&"gravity")
 	hit_ticks = 40
 	if run.has_stunt(&"backlot"):
-		shield_ticks = 240
+		shield_ticks = 60 * (run.stunt_rank(&"backlot") + 3)
 	return true
 
 func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_held: bool = false) -> void:
@@ -104,7 +104,7 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 	var set_movement: Vector2 = sets.step(self, run.active_sets, run.wave_tick, Run.WAVE_TICKS, movement)
 	var speed: float = settings.player_speed
 	if films.crosswind_boost > 0:
-		settings.player_speed *= 1.22
+		settings.player_speed *= 1.22 + 0.06 * (run.stunt_rank(&"crosswind") - 1)
 	if set_movement.length_squared() > movement.length_squared():
 		settings.player_speed *= 1.22
 	super.step(movement, aim, ability_pressed, ability_held and can_anchor)
@@ -315,7 +315,7 @@ func _collect_crystals() -> void:
 		if position.distance_squared_to(player_position) <= radius * radius:
 			experience += 1
 			if run.has_stunt(&"strobe"):
-				shield_ticks = maxi(shield_ticks, 13)
+				shield_ticks = maxi(shield_ticks, 13 + 6 * (run.stunt_rank(&"strobe") - 1))
 		else:
 			crystals[survivors] = position
 			survivors += 1

@@ -1,6 +1,6 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.9 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut der v0.10-Entwicklung führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
 
 ## Director’s Cut starten
 
@@ -12,7 +12,7 @@ Randpfeile zeigen drohende Treffer aus dem Bereich außerhalb des Ausschnitts. O
 
 **Neustart · gleicher Seed** im Abspann startet erneut mit derselben Figur und demselben Seed. Nach der Rückkehr zur Besetzung stehen die letzte Figur und der letzte Seed bereit. **Seed leeren** lässt die nächste Figurenauswahl einen Zufallsseed ziehen. Eine Eingabe mit bis zu neun Ziffern legt den Zufall für den nächsten Run fest.
 
-Jede Filmkarte nennt die Gefahr für die nächste Szene und den Stunt, der bis zum Run-Ende bleibt.
+Jede Filmkarte nennt die Gefahr für die nächste Welle und den Stunt für den Rest des Runs. Eine Premiere belegt einen von vier Filmplätzen. Eine Fortsetzung erhöht die eigene Reihe von I auf II oder von II auf III. Jede Stufe verstärkt den Stunt und die Gefahr für diese Welle. Die Filmwahl bietet bei freien Plätzen neue Reihen und verfügbare Fortsetzungen. Sind alle Plätze belegt, stehen nur Fortsetzungen der eigenen Reihen zur Wahl. Sind alle vier Reihen voll ausgebaut, spielt ein **Encore** eine weitere Szene mit Gefahr auf Stufe III. Die vier bisherigen Stunts behalten ihre Stufen.
 
 | Aktion | Tastatur / Maus | Gamepad |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Kills zahlen Credits aus. Blaue Kristalle liefern EP, wenn die Figur nah genug v
 
 Die erste überlebte Welle gibt fünf EP und öffnet die erste Levelwahl. Jede gewählte Levelkarte kombiniert ein dauerhaftes Upgrade mit einem Schauplatz für die nächste Welle. Mehrere gewählte Schauplätze teilen deren 30 Sekunden untereinander auf. Name und Vorteil stehen beim jeweiligen Aufbau unten in der Arena. Die Filmkarte bestimmt weiterhin die Gefahr für die gesamte Welle plus einen dauerhaften Stunt.
 
-Der Abstand des regulären Einzelnachschubs sinkt von 76 auf 17 Simulationsschritte. Ab 64 anwesenden Gegnern setzt dieser Nachschub aus. Ab Welle 4 zeigen orange Kreise zusätzliche Gruppen an. Gruppen, Filmgegner und Eliten haben eigene Auftrittsregeln. Reguläre Gegner werden pro Welle schneller und erhalten ab Welle 3, 6 und 9 je einen zusätzlichen LP. Die Pause zeigt die aktuelle Gefahr und alle aktiven Stunts. Zwölf Filme liefern bis zur letzten Szene jeweils drei noch ungewählte Angebote.
+Der Abstand des regulären Einzelnachschubs sinkt von 76 auf 17 Simulationsschritte. Ab 64 anwesenden Gegnern setzt dieser Nachschub aus. Ab Welle 4 zeigen orange Kreise zusätzliche Gruppen an. Gruppen, Filmgegner und Eliten haben eigene Auftrittsregeln. Reguläre Gegner werden pro Welle schneller und erhalten ab Welle 3, 6 und 9 je einen zusätzlichen LP. Die Pause zeigt die aktuelle Gefahr und alle aktiven Stunts. Der Katalog enthält zwölf Filmreihen. Beim letzten verfügbaren Upgrade kann die Filmwahl weniger als drei Karten zeigen.
 
 | Neu ab | Gegner | Hinweis und Konter |
 | --- | --- | --- |

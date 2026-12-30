@@ -9,6 +9,7 @@ var failures: int
 func _initialize() -> void:
 	for card: CATALOG.Card in CATALOG.films():
 		_test_film(card)
+		_test_film_ranks(card)
 	_test_combination()
 	_test_enemy_patterns()
 	_test_combat_order()
@@ -80,6 +81,88 @@ func _test_film(card: CATALOG.Card) -> void:
 			state.films.balls[0].position.x = State.FIELD.end.x - 8.0
 			state.step(Vector2.ZERO, Vector2.ZERO)
 			_check(state.films.balls[0].velocity.x < 0.0, "Pinball reflects from a wall")
+
+func _test_film_ranks(base: CATALOG.Card) -> void:
+	var stunts: Array[float] = []
+	var hazards: Array[float] = []
+	for rank: int in range(1, Run.MAX_FILM_RANK + 1):
+		var state := State.new()
+		state.prepare(State.Fighter.Kind.ROXY, 2590)
+		var card: CATALOG.Card = CATALOG.film_variant(base, rank)
+		state.run.offers = [card]
+		state.begin_scene(0)
+		state.spawns_enabled = false
+		var position: Vector2 = state.player_position
+		var enemy := State.Enemy.new()
+		enemy.position = position + Vector2(48, 0)
+		enemy.health = 20
+		match card.id:
+			&"gravity":
+				state.films.move_player(state, state.run, Vector2.ZERO)
+				state.films.manipulate_enemy(state, state.run, enemy, 55.0)
+				hazards.append(state.films.field_radius)
+				stunts.append(48.0 - enemy.position.distance_to(position))
+			&"frozen":
+				state.films.move_player(state, state.run, Vector2.ZERO)
+				state.films.wake.append(enemy.position)
+				hazards.append(state.films.field_radius)
+				stunts.append(55.0 - state.films.manipulate_enemy(state, state.run, enemy, 55.0))
+			&"crosswind":
+				state.player_position.x += 100.0
+				hazards.append(1.0 - state.films.move_player(state, state.run, Vector2.RIGHT).x)
+				state.films.crosswind_boost = 20
+				for frame: int in range(19):
+					state.step(Vector2.UP, Vector2.ZERO)
+				stunts.append(position.y - state.player_position.y)
+			&"canyon":
+				state.films.on_kill(state, state.run, enemy, 3)
+				stunts.append(state.projectiles.back().damage)
+			&"action", &"hot_set":
+				state.enemies.append(enemy)
+				state.films.on_kill(state, state.run, enemy, 5 if card.id == &"action" else 8)
+				stunts.append(20 - enemy.health)
+			&"midnight":
+				state.films.on_kill(state, state.run, enemy, 4)
+				stunts.append(state.films.allies.back().remaining)
+			&"pinball":
+				state.run.wave_tick = 65
+				state.films.step(state, state.run)
+				hazards.append(state.films.balls.back().velocity.length())
+				state.run.wave_tick = 75
+				state.films.step(state, state.run)
+				stunts.append(state.films.balls.back().damage)
+			&"blackout":
+				state.run.wave_tick = 65
+				state.films.step(state, state.run)
+				stunts.append(state.shield_ticks)
+			&"stampede":
+				enemy.position = position + Vector2(12, 0)
+				state.films.running_contact(state, state.run, position - Vector2(5, 0), enemy)
+				stunts.append(20 - enemy.health)
+			&"strobe":
+				state.crystals.append(position)
+				state._collect_crystals()
+				stunts.append(state.shield_ticks)
+			&"backlot":
+				stunts.append(state.shield_ticks)
+		var timing: Vector2i = {
+			&"canyon": Vector2i(225, 90), &"action": Vector2i(210, 85), &"blackout": Vector2i(200, 82),
+			&"stampede": Vector2i(230, 75), &"hot_set": Vector2i(275, 105), &"strobe": Vector2i(255, 78),
+			&"backlot": Vector2i(310, 110), &"midnight": Vector2i(148, 110),
+		}.get(card.id, Vector2i.ZERO)
+		if timing != Vector2i.ZERO:
+			var first_repeat: int = timing.y + timing.x - (rank - 1) * 16
+			for frame: int in [first_repeat - 1, first_repeat]:
+				var before: int = state.films.cues.size() + state.enemies.size()
+				state.run.wave_tick = frame
+				state.films.step(state, state.run)
+				_check((state.films.cues.size() + state.enemies.size() > before) == (frame == first_repeat),
+					card.display_name() + " triggers on its own intensified schedule")
+			hazards.append(-first_repeat)
+	_check(stunts.size() == 3 and stunts[0] < stunts[1] and stunts[1] < stunts[2],
+		base.title + " grants an increasingly strong stunt")
+	_check(hazards.size() == 3 and hazards[0] < hazards[1] and hazards[1] < hazards[2],
+		base.title + " grants an increasingly intense scene hazard")
 
 func _test_combination() -> void:
 	var state := State.new()
@@ -160,7 +243,7 @@ func _test_combat_order() -> void:
 		state.begin_scene(0)
 		state.spawns_enabled = false
 		state.kills = 4
-		state.run.kills_towards_pay = Run.KILLS_PER_PAY - 2
+		state.run.kills_towards_pay = Run.kills_per_pay(state.fighter) - 2
 		state.add_enemy(Vector2(160, 155), false)
 		state.add_enemy(Vector2(185, 155), false)
 		state.enemies.back().health = 3
