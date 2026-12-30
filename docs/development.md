@@ -26,6 +26,56 @@ Der Director’s Cut startet Grand. `ArenaProfile` liefert die Weltgrenzen und d
 
 `DirectorWarnings` liest aus der Simulation aktive Flugbahnen und angekündigte Angriffe. Sie betrachtet höchstens 0,9 Sekunden vorausschauend und prüft, ob die Bahn nahe genug an die aktuelle Spielerposition führt. Pro Seite bleibt der dringendste Treffer, davon erscheinen höchstens zwei. Film und Elite liefern für Prognose und tatsächlichen Angriff dieselben Geschwindigkeiten und Winkel.
 
+## Abnahme v0.9
+
+Geprüfter Spielstand `2c51e5cfda6e86f82a0e07ae218af552f2fe2623` auf `v0.9.x` mit Godot 4.8 Standard.
+
+### Vorschau und Spielregeln
+
+Der Director liest für die Vorschau einen separaten Stand der Figurenwerte und Ränge. Vorschau und tatsächliche Auswahl wenden dieselben Regeln für Karten, LP, Ausrüstung und Obergrenzen an. Der Vergleich zieht keine Angebote und verändert weder den Run noch dessen Zufallszustand. Schauplätze stehen getrennt unter **Nächste Welle**. Synergien beschreiben vorhandene Wechselwirkungen, ohne zusätzliche Boni zu gewähren.
+
+Alle **1.850 gezielten Headless-Prüfungen** bestanden. Davon vergleichen 209 die Vorschau mit Kauf bzw. Levelwahl aller drei Figuren, prüfen die Preis- und Zufallszustände, Heilung, Ausweich- und Wuchtgrenzen sowie kontextbezogene Synergien. Die sechs regulären Playthroughs und vier ergänzenden Grand-Läufe bestanden ebenfalls. Für die Grand-Läufe stimmen die Logs mit Gegenstücken aus v0.8 nach Ausblenden der Laufzeitmesswerte überein.
+
+| Figur / Seed | Ergebnis | Kills | LP am Ende |
+| --- | --- | ---: | ---: |
+| Echo 2590 | Sieg, W10 | 961 | 17 |
+| Knox 17 | Niederlage, W6 | 169 | 0 |
+| Knox 177245612 | Sieg, W10 | 445 | 7 |
+| Roxy 310 | Sieg, W10 | 882 | 27 |
+
+Die Rohdaten stehen in `build/*-test-v0.9.log` und `build/director-v0.9-grand-*.log`. Die Befehle für die Tests stehen im [README](../README.md#prüfen-und-exportieren). Die folgenden Befehle wiederholen die vier Grand-Läufe einzeln.
+
+```bash
+./run-local --headless --script res://tests/director-playthrough-test.gd -- 0 shop 2590 2
+./run-local --headless --script res://tests/director-playthrough-test.gd -- 1 shop 17 2
+./run-local --headless --script res://tests/director-playthrough-test.gd -- 1 shop 177245612 2
+./run-local --headless --script res://tests/director-playthrough-test.gd -- 2 shop 310 2
+```
+
+### Grafische Abnahme
+
+Unter X11 bei 640 × 360 Pixeln bestanden Maus-, Tastatur- und simulierte Gamepad-Eingaben. Geprüft wurden Vorschau vor Bestätigung, Kauf, nicht ausreichende Credits, Neuwürfeln, die Wahl eines Upgrades und seines Schauplatzes, langer scrollbarer Inhalt und die Rückkehr aus den Charakterwerten. Der Sichttest prüft außerdem Abstände der Karten und zum Scrollbalken, die sichtbare Kurzbeschreibung bei Echo und Knox, gekaufte Karten und den grünen Abwärtspfeil für Roxys Vorteil **55 % → 39 %**. Der grafische Echo-Lauf erreichte Welle 10 mit 937 Kills und 10 LP. Das grafische Labor bestand bei 640 × 360 und die bestehende Kameraprüfung im Standardfenster bei 1.280 × 720.
+
+Die folgenden Bilder liegen in `build/screenshots-v0.9/`.
+
+- `18-echo-kaufvorschau.png`, `19-echo-gekauft.png` und `20-credits-fehlen.png` zeigen die Kaufzustände.
+- `22-knox-level-up.png` zeigt den Vergleich von Wide Load, den nächsten Schauplatz und die Synergie mit Bowling Alley.
+- `25-roxy-zugschwelle.png`, `26-roxy-synergie-hinweis.png` und `27-roxy-synergien.png` zeigen den Zugschaden und die scrollbaren Synergien.
+- `21-echo-werte.png`, `23-knox-werte.png` und `28-roxy-werte.png` zeigen die Charakterwerte.
+
+Die grafischen Prüflogs liegen unter `build/director-preview-visual-v0.9.log`, `build/director-camera-visual-v0.9.log`, `build/director-visual-grand-v0.9.log` und `build/arena-visual-test-v0.9.log`.
+
+### Testbuilds
+
+Die x86_64-Testbuilds `build/linux/rewind-riot.x86_64` und `build/windows/Rewind Riot.exe` stammen aus dem oben genannten Spielstand und verwenden die Godot-4.8-Standard-Exportvorlagen. Linux bestand einen Starttest mit je 120 Frames headless und unter X11. Der Windows-Export bestand einen Starttest über 120 Frames unter Wine 10.0. Wine meldete die bekannten WinRT- und SDR-Einschränkungen. Natives Windows und ein physisches Gamepad bleiben offen.
+
+Die Prüfsummenliste für v0.9 steht in `build/sha256sums-v0.9.txt` und `build/sha256sums.txt`. Die zuvor aktiven v0.8-Exporte und ihre Prüfsummen stehen in `build/v0.8-original/`.
+
+```bash
+(cd build && sha256sum -c sha256sums-v0.9.txt)
+(cd build/v0.8-original && sha256sum -c sha256sums.txt)
+```
+
 ## Abnahme v0.8
 
 Geprüfter Spielstand `5592cf9` auf `v0.8.x`.

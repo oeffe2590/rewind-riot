@@ -1,6 +1,6 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.8 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.9 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
 
 ## Director’s Cut starten
 
@@ -27,7 +27,7 @@ Jede Filmkarte nennt die Gefahr für die nächste Szene und den Stunt, der bis z
 - **Knox – Controlled Chaos.** Mit Anlauf sammeln und scharf abbiegen. An die Flanke zum Umlenken, von hinten zum Beschleunigen. Die rote Front stößt Knox zurück. Zusammenstoßende Lawinen explodieren.
 - **Roxy – Breaking Point.** Die Fähigkeit halten, um die Kugel zu verankern. Unter hohem Zug loslassen, um den Angriff zu verstärken. Bei voller Spannung schießt die Kugel über Roxy hinaus.
 
-Kills zahlen Credits aus. Blaue Kristalle liefern EP, wenn die Figur nah genug vorbeiläuft. Der CUT stoppt den Kampf. Ab dem ersten CUT zeigt der Shop den Kontostand, die aktuellen Preise und den Preis des nächsten Neuwürfelns. Du kannst direkt zur Filmwahl weitergehen. Nach Welle 10 zeigt der Abspann den Run und seinen Seed.
+Kills zahlen Credits aus. Blaue Kristalle liefern EP, wenn die Figur nah genug vorbeiläuft. Der CUT stoppt den Kampf. Bei einem Level-Up und in der Videothek stehen die Angebote links und der Vergleich **Jetzt → Danach** rechts. Klicke eine Karte an oder bewege den Fokus mit Pfeiltasten bzw. Steuerkreuz. Erst **Kaufen** oder **Upgrade wählen** bestätigt die Entscheidung. Rechts vom Angebot erreichst du die Bestätigung. Rechts von der Bestätigung erreichst du den Vergleich zum Scrollen. Mit der Maus scrollst du direkt über dem Text. Über **Zur Filmwahl** kannst du den Shop jederzeit verlassen. Nach Welle 10 zeigt der Abspann den Run und seinen Seed.
 
 ### Schauplätze und Gegnerdruck
 
@@ -57,7 +57,7 @@ Je vier Kills bringen einen Credit. Abgeschlossene Szenen bringen vor dem nächs
 
 ### Ausrüstung und Kombinationen ausprobieren
 
-Die Videothek zieht drei Karten pro Auslage passend zur Figur und zum Seed. Spezialitems können in jedem Slot auftauchen. Mit zunehmender Welle steigen die Chancen auf hohe Stufen. Die Auswahl und der Zeitpunkt eines Kaufs bleiben Teil des Runs. Im Shop und in der Pause zeigt **Werte und Ausrüstung** die aktuellen Werte und die gekauften Stufen.
+Die Videothek zieht drei Karten pro Auslage passend zur Figur und zum Seed. Spezialitems können in jedem Slot auftauchen. Mit zunehmender Welle steigen die Chancen auf hohe Stufen. Die Auswahl und der Zeitpunkt eines Kaufs bleiben Teil des Runs. **Werte und Ausrüstung** zeigt in der Videothek, bei Level-Ups, in der Pause und im Abspann die aktuellen Figurenwerte und die gekauften Stufen. Die Vorschau berücksichtigt Heilung bis zum LP-Maximum, wirksame Obergrenzen, dauerhafte Nachteile und die Preise nach dem Kauf. Fehlen Credits, bleibt der mögliche Effekt sichtbar und die Bestätigung gesperrt. **Synergien ↓** kündigt im Vergleich eine Erklärung an, wenn die Karte mit deiner aktuellen Ausrüstung, einem Upgrade oder einem Stunt zusammenspielt.
 
 | Figur | Ausrüstung | So löst du die Kombination aus |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ Die Videothek zieht drei Karten pro Auslage passend zur Figur und zum Seed. Spez
 - **Überleben:** Stunt Vest gibt 1/2/3/4 maximale und aktuelle LP, First Aid heilt bis zu 3/4/5/7 LP. Second Wind gewinnt bei jedem späteren CUT 2 LP mehr zurück und kostet 6 Lauftempo.
 - **Offensive:** Reckless Cut stärkt die Hauptwaffe wie Hard Cut und kostet 2 maximale LP. Echos Basisschuss beginnt bei 0,78 LP. Jeder weitere Kopienplatz übernimmt 66 % des vorherigen. Knox hält Schwung durch Anlauf, Umlenken und Anschieben von hinten. Entkommene Gegner brauchen Abstand, bevor du sie wieder fangen kannst.
 
-Erprobte Grand-Seeds sind **Echo 2590**, **Knox 177245612** und **Roxy 310**. Die [Abnahme v0.8](docs/development.md#abnahme-v08) vergleicht dieselben Läufe mit der festen Grand-Ansicht aus v0.7.
+Erprobte Grand-Seeds sind **Echo 2590**, **Knox 177245612** und **Roxy 310**. Mit **Echo 2590** kannst du im ersten Shop **Reckless Cut** ansehen. Bei 10/10 LP ohne Schadens-Upgrade zeigt der Vergleich 0,78 → 1,02 LP pro Originalschuss, 0,51 → 0,67 und 0,34 → 0,44 für die beiden regulären Kopien sowie 10/10 → 8/8 LP. Kontostand und Kaufmöglichkeit hängen von deinem Lauf ab. Die [Abnahme v0.9](docs/development.md#abnahme-v09) dokumentiert die geprüften Abläufe.
 
 ## Figuren und Varianten im Labor vergleichen
 
@@ -135,11 +135,13 @@ Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle
 ./run-local --headless --script res://tests/director-risk-test.gd
 ./run-local --headless --script res://tests/director-film-test.gd
 ./run-local --headless --script res://tests/director-shop-test.gd
+./run-local --headless --script res://tests/director-preview-test.gd
 ./run-local --headless --script res://tests/director-set-test.gd
 ./run-local --headless --script res://tests/director-playthrough-test.gd
 ./run-local --headless --script res://tests/director-elite-test.gd
 ./run-local --headless --script res://tests/director-expansion-test.gd
 capture_directory="$(mktemp -d)"
+./run-local --display-driver x11 --resolution 640x360 --script res://tests/director-visual-test.gd -- "$capture_directory" preview
 ./run-local --display-driver x11 --script res://tests/director-visual-test.gd -- "$capture_directory" camera
 ./run-local --script res://tests/arena-visual-test.gd -- "$capture_directory"
 ./run-local --script res://tests/director-visual-test.gd -- "$capture_directory"
