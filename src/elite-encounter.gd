@@ -1,9 +1,11 @@
 extends RefCounted
 
+const Difficulty = preload("res://src/run-difficulty.gd")
 const Arena = preload("res://src/arena-state.gd")
 const ANNOUNCEMENT_TICKS: int = 72
 const BULL_TRAVEL_TICKS: int = 24
 const SWEEP_LANES: Array[int] = [-2, -1, 0, 1, 2]
+const VETERAN_LANES: Array[int] = [-3, -2, -1, 0, 1, 2, 3]
 const SWEEP_LANE_ANGLE: float = 0.24
 
 enum Style { BULL, SWEEPER }
@@ -13,6 +15,7 @@ class Arrival:
 	var tick: int
 	var style: Style
 	var gate: int
+	var is_finale: bool
 
 var schedule: Array[Arrival] = []
 var current: Arrival
@@ -22,8 +25,10 @@ var strike_tick: int
 var winding_up: bool
 var strike_direction: Vector2
 var gate_position: Vector2
+var difficulty: Difficulty.Tier
 
-func prepare(seed_value: int) -> void:
+func prepare(seed_value: int, tier: Difficulty.Tier = Difficulty.Tier.ORIGINAL) -> void:
+	difficulty = tier
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 4817
 	schedule.clear()
@@ -39,7 +44,37 @@ func prepare(seed_value: int) -> void:
 		arrival.gate = rng.randi_range(0, 3)
 		schedule.append(arrival)
 		style = Style.BULL if style == Style.SWEEPER else Style.SWEEPER
+	if difficulty == Difficulty.Tier.FINAL_CUT:
+		var finale: Arrival = schedule.back()
+		finale.is_finale = true
+		finale.wave = Difficulty.CAMPAIGN_WAVES
+		finale.tick = 300
 	reset_scene()
+
+func schedule_endless(run_seed: int, wave: int) -> void:
+	schedule.clear()
+	if wave % 2 == 0:
+		var arrival := Arrival.new()
+		arrival.wave = wave
+		arrival.tick = 420 + posmod(run_seed + wave * 67, 270)
+		arrival.gate = posmod(run_seed + wave, 4)
+		arrival.style = Style.BULL if wave % 4 == 0 else Style.SWEEPER
+		schedule.append(arrival)
+
+func has_defeated_finale() -> bool:
+	return current != null and current.is_finale and enemy != null and enemy.health <= 0
+
+func sweep_lanes() -> Array[int]:
+	return VETERAN_LANES if difficulty >= Difficulty.Tier.TRILOGY else SWEEP_LANES
+
+func current_bull_speed(wave: int) -> float:
+	return bull_speed(wave) * (1.0 + Difficulty.SPEED_PERCENT[difficulty] / 100.0) + elite_speed_bonus()
+
+func current_sweep_velocity(direction: Vector2, lane: int, wave: int) -> Vector2:
+	return sweep_velocity(direction, lane, wave) + direction.rotated(lane * SWEEP_LANE_ANGLE) * elite_speed_bonus()
+
+func elite_speed_bonus() -> float:
+	return 22.0 if difficulty >= Difficulty.Tier.TRILOGY else 0.0
 
 func reset_scene() -> void:
 	enemy = null
@@ -64,6 +99,11 @@ func update(arena: Arena, wave_tick: int) -> void:
 	enemy = arena.enemies.back()
 	enemy.pattern = Arena.EnemyPattern.ELITE
 	maximum_health = (9 if arena.fighter == Arena.Fighter.Kind.ECHO else 6) + mini(arena.wave - 2, 6)
+	maximum_health = roundi(maximum_health * (1.0 + Difficulty.HEALTH_PERCENT[difficulty] / 100.0))
+	if difficulty >= Difficulty.Tier.TRILOGY:
+		maximum_health += 2
+	if current.is_finale:
+		maximum_health += 6
 	enemy.health = maximum_health
 	strike_tick = arena.tick + 105
 
@@ -84,17 +124,19 @@ func move(arena: Arena, direction: Vector2, distance_squared: float, speed: floa
 		return
 	if current.style == Style.BULL:
 		if until_strike > -BULL_TRAVEL_TICKS:
-			enemy.position += strike_direction * bull_speed(arena.wave) * Arena.STEP_SECONDS
+			enemy.position += strike_direction * current_bull_speed(arena.wave) * Arena.STEP_SECONDS
 			return
 	else:
-		for lane: int in SWEEP_LANES:
-			arena.add_projectile(enemy.position, sweep_velocity(strike_direction, lane, arena.wave), Arena.Faction.HOSTILE, 1)
+		for lane: int in sweep_lanes():
+			arena.add_projectile(enemy.position, current_sweep_velocity(strike_direction, lane, arena.wave), Arena.Faction.HOSTILE, 1)
 		arena._show_effect(30.0, enemy.position)
+	if current.is_finale:
+		current.style = Style.BULL if current.style == Style.SWEEPER else Style.SWEEPER
 	winding_up = false
 	strike_tick = arena.tick + (97 if distance_squared < 120.0 * 120.0 else 128) - 5 * mini(arena.wave - 2, 5)
 
 static func bull_speed(wave: int) -> float:
-	return 199.0 + 5.0 * (wave - 2)
+	return 199.0 + 5.0 * mini(wave - 2, 12)
 
 static func sweep_velocity(direction: Vector2, lane: int, wave: int) -> Vector2:
 	return direction.rotated(lane * SWEEP_LANE_ANGLE) * (146.0 + 7.0 * mini(wave - 2, 5))
@@ -104,7 +146,10 @@ func capture(arena: Arena) -> void:
 	strike_tick = arena.tick + 105
 
 func title() -> String:
-	return "BULLDOZER" if current.style == Style.BULL else "SWEEPER"
+	if current.is_finale:
+		return "FINAL CUT"
+	var title_text: String = "BULLDOZER" if current.style == Style.BULL else "SWEEPER"
+	return title_text + " II" if difficulty >= Difficulty.Tier.TRILOGY else title_text
 
 func _gate(arena: Arena, preferred: int) -> Vector2:
 	var first: Vector2 = arena.field.position + Vector2(54, 13)

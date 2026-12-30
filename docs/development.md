@@ -34,6 +34,47 @@ Der Director’s Cut startet Grand. `ArenaProfile` liefert die Weltgrenzen und d
 
 Die Tests stehen unter [Prüfen und exportieren](../README.md#prüfen-und-exportieren). Der Referenzvergleich auf Grand verwendet dieselben Seeds, Routen, Kaufstrategien und Starteingaben wie der v0.9-Balancetest. Aufwertungen ändern die angebotenen Filme und können spätere Level- und Kaufpfade verschieben. Die Läufe mit der festen Roxy-Eingabe messen den typischen Zugverlauf dieser Route. Die gezielte Freigabe an der aktuellen Zugschwelle wird separat geprüft.
 
+### Grand-Seedvergleich zur ersten Etappe
+
+Verglichen wurden `18a91fe` (v0.9) und `f273c58` (v0.10, Etappe 1) mit Godot 4.8 Standard. Die 384 Läufe kombinierten 16 Seeds, zwei Routen, drei Figuren und vier Kauf- und Levelstrategien. Die Startfilm-ID stimmte in allen Paaren überein. Alle 3.336 betretenen Wellen der ersten Etappe lieferten einen gültigen Übergang oder einen regulären Run-Ausgang.
+
+| Siege je 32 Läufe | Ohne Shop | Defensiv | Offensiv | Synergie |
+| --- | ---: | ---: | ---: | ---: |
+| Echo | 25 → 19 | 30 → 28 | 28 → 27 | 31 → 31 |
+| Knox | 23 → 20 | 29 → 25 | 0 → 4 | 3 → 11 |
+| Roxy | 14 → 22 | 22 → 29 | 7 → 8 | 15 → 19 |
+
+Im ersten CUT hatte Echo vor Käufen im Mittel 10,31 statt 11,44 Credits. Roxys mittlerer LP-Verlust in Welle 1 sank von 4,56 auf 3,25. Die Niederlagen in W5–W8 sanken von 123 auf 107. Innerhalb des Blocks verschob sich der höchste Wert von W6 auf W7. Der auf 30 Spielsekunden normierte LP-Verlust in diesem Block sank von 5,52 auf 5,10. Bei Eintritt in W10 teilten Läufe unterschiedlicher Seeds im Mittel 1,72 statt 8,56 Filmreihen. Dieser Mengenvergleich berücksichtigt die Verkleinerung der belegten Plätze von zehn auf vier.
+
+Knox gewinnt mit den offensiven Strategien häufiger. In dieser Eingabematrix liegt die defensive Strategie weiter vorn. Die Ohne-Shop-Strategie von Echo verlor sechs ihrer früheren Siege netto. Die Messwerte gelten für die automatisierten Routen und Auswahlprioritäten.
+
+## Entwicklung v0.10 · Kampagnen und Fortschritt
+
+### Kampagnenregeln
+
+Der Director startet weiterhin auf Grand. Die zehn Wellen dauern je 30 Sekunden. Schwierigkeit und Filmrang sind getrennte Run-Werte. Die Prozente beziehen sich auf Gegnerwerte von **The Original**. Bruchteile bei Gegner-LP verteilen sich über aufeinanderfolgende Spawns. Bruchteile eingehender Treffer sammeln sich bis zum nächsten vollen LP. Ein eigenverursachter Figurenrückschlag behält seine eigenen Werte. Größere Gegnerzahl erhöht Nachschubrate und Bestandsgrenze.
+
+| Stufe | LP | Tempo | Zahl | Schaden | Verschiedene Sieger auf der Vorgängerstufe |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| I The Original | +0 % | +0 % | +0 % | +0 % | – |
+| II The Sequel | +10 % | +5 % | +5 % | +0 % | 1 |
+| III The Trilogy | +15 % | +10 % | +10 % | +5 % | 2 |
+| IV Reloaded | +25 % | +12 % | +15 % | +10 % | 2 |
+| V Director’s Cut | +35 % | +15 % | +20 % | +15 % | 3 |
+| VI Final Cut | +50 % | +20 % | +25 % | +20 % | 3 |
+
+Ab III treten Veteranen mit stärkerem Anlauf oder breiterer angekündigter Salve auf. Ab IV verstärkt die globale Stufe die temporäre Filmgefahr um einen Schritt. Ab V enthalten angekündigte Gruppen passende Kombinationen aus Magnet, Schild und Fallenleger. In VI muss der eigene Elitegegner Final Cut in W10 fallen. Er wechselt nach jedem Angriff zwischen den bekannten und vorab angezeigten Angriffsmustern.
+
+Das Spiel sichert den VI-Sieg vor der optionalen Weiterfahrt. Der Einstieg in Endless öffnet den W10-CUT regulär mit verfügbaren Levelwahlen und Videothek. W11 und folgende erhöhen Gegnerdruck und verwenden Encore-Gefahren vorhandener Reihen. Die Stuntstufen im Regal des Runs bleiben erhalten. Bei einer späteren Niederlage oder einem Abbruch fließen die zusätzlich gespielten Wellen und erzielten Kills in die Endless-Bestwerte ein.
+
+### Speicher und Anbindung
+
+`RunProgress` lädt `user://progression.json` mit Schema-Version 1. Es prüft Datenstruktur und Wertebereiche und ersetzt die Hauptdatei erst nach erfolgreichem Schreiben der neuen Fassung. Bei beschädigter Hauptdatei kann die letzte gültige Fassung aus `progression.json.bak` geladen werden. Eine neuere Version oder eine beschädigte Fassung ohne gültige Sicherung bleibt auf der Festplatte erhalten. Der Aufrufer erhält den Fehler über `last_error`.
+
+`DirectorCut.start_character_run()` prüft die Freigabe von Figur und Kampagne. `DirectorCut.continue_endless()` prüft den Abschluss, sichert ihn und öffnet die Fortsetzung. Die Oberfläche kann globale Freigaben, persönliche Abschlüsse, Fortschritt, Bestwerte und Entdeckungen über `RunProgress` lesen. `character_name()` liefert bei der gesperrten Besetzung **Mystery**. Das Labor verwendet einen eigenen Zustand. Der Spiellauf meldet einen Abschluss, eine Niederlage oder einen Abbruch nach Szenenbeginn einmal pro Run. Der Endless-Abschnitt meldet seinen eigenen zusätzlichen Fortschritt. Ein ausgewählter Film zählt beim Szenenbeginn als entdeckt, ein Shopartikel beim Kauf.
+
+`RunContent` definiert Besetzung, Anforderungen und Belohnungen. Eine frühe Leistung öffnet eine Figur mit bewegungsbasierter Schleuder und aktivem Rückruf. Weitere Bedingungen schalten eigene Filme und Artikel für die Auslagen frei. Figurenwerte ändern sich durch die Ausrüstung im jeweiligen Run. Der Test `director-progression-test.gd` nutzt ein isoliertes Profil und prüft sowohl die Datenlogik als auch den normalen Director-Einstieg, den Speicherneustart und den W10-Sieg mit Endless-Fortsetzung. Die Auswahl der Stufen, die Collection-Ansicht und die Präsentation des neuen Abspanns gehören zur nächsten Etappe.
+
 ## Abnahme v0.9
 
 Geprüfter Spielstand `2c51e5cfda6e86f82a0e07ae218af552f2fe2623` auf `v0.9.x` mit Godot 4.8 Standard.

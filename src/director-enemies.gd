@@ -37,6 +37,13 @@ func select_pattern(wave: int, wave_tick: int, roll: float) -> Pattern:
 		return Pattern.TRAPPER
 	return Pattern.STANDARD
 
+func featured_pack_role(wave: int, index: int) -> Pattern:
+	match index:
+		0: return Pattern.SHIELD_BEARER if wave >= 5 else Pattern.INTERCEPTOR
+		1: return Pattern.MAGNET
+		2: return Pattern.TRAPPER if wave >= 6 else Pattern.SPLITTER
+	return Pattern.STANDARD
+
 func configure(enemy: Arena.Enemy, pattern: Pattern, tick: int) -> void:
 	enemy.pattern = pattern
 	enemy.special_tick = tick + 38
@@ -68,7 +75,7 @@ func step(arena: Arena) -> void:
 				enemy.position = enemy.position.move_toward(magnet.position, 2.4)
 
 func move(arena: Arena, enemy: Arena.Enemy, direction: Vector2, distance_squared: float,
-		speed: float, travel: Vector2) -> bool:
+		speed: float, travel: Vector2, speed_factor: float = 1.0) -> bool:
 	match enemy.pattern:
 		Pattern.INTERCEPTOR:
 			if arena.tick >= enemy.special_tick and distance_squared < 178.0 * 178.0:
@@ -79,7 +86,7 @@ func move(arena: Arena, enemy: Arena.Enemy, direction: Vector2, distance_squared
 			if remaining > 108:
 				return true
 			if remaining > 70:
-				enemy.position = enemy.position.move_toward(enemy.special_target, 3.4)
+				enemy.position = enemy.position.move_toward(enemy.special_target, 3.4 * speed_factor)
 				return true
 			speed *= 0.84
 		Pattern.MAGNET:

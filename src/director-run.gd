@@ -2,9 +2,11 @@ extends RefCounted
 
 const Catalog = preload("res://src/run-catalog.gd")
 const LevelSet = preload("res://src/level-set.gd")
+const Difficulty = preload("res://src/run-difficulty.gd")
+const Content = preload("res://src/run-content.gd")
 const Fighter = preload("res://src/fighter.gd")
 const WAVE_TICKS: int = 30 * 60
-const WAVE_COUNT: int = 10
+const WAVE_COUNT: int = Difficulty.CAMPAIGN_WAVES
 const FILM_SLOTS: int = 4
 const MAX_FILM_RANK: int = 3
 const REROLL_PRICE: int = 4
@@ -21,6 +23,12 @@ var rng := RandomNumberGenerator.new()
 var shop_rng := RandomNumberGenerator.new()
 var seed_value: int
 var fighter: int
+var difficulty: Difficulty.Tier
+var character_id: StringName
+var content_rewards: Array[StringName] = []
+var earned_credits: int
+var is_endless: bool
+var has_started_endless: bool
 var wave: int
 var wave_tick: int
 var credits: int
@@ -42,8 +50,15 @@ var set_offers: Array[LevelSet.Set] = []
 var upcoming_sets: Array[LevelSet.Set] = []
 var active_sets: Array[LevelSet.Set] = []
 
-func prepare(kind: int, run_seed: int) -> void:
+func prepare(kind: int, run_seed: int, tier: Difficulty.Tier = Difficulty.Tier.ORIGINAL,
+		selected_id: StringName = &"", rewards: Array[StringName] = []) -> void:
 	fighter = kind
+	difficulty = tier
+	character_id = Content.STARTING_IDS[kind] if selected_id == &"" else selected_id
+	content_rewards.assign(rewards)
+	earned_credits = 0
+	is_endless = false
+	has_started_endless = false
 	seed_value = run_seed
 	rng.seed = run_seed
 	shop_rng.seed = run_seed + 2749
@@ -70,10 +85,17 @@ func prepare(kind: int, run_seed: int) -> void:
 
 func open_films() -> void:
 	phase = Phase.FILM
+	if is_endless:
+		var repeat_cards: Array[Catalog.Card] = []
+		for card: Catalog.Card in Catalog.films(content_rewards):
+			if has_stunt(card.id):
+				repeat_cards.append(Catalog.film_variant(card, MAX_FILM_RANK, true))
+		offers = _draw(repeat_cards)
+		return
 	var premieres: Array[Catalog.Card] = []
 	var sequels: Array[Catalog.Card] = []
 	var encore: Array[Catalog.Card] = []
-	for card: Catalog.Card in Catalog.films():
+	for card: Catalog.Card in Catalog.films(content_rewards):
 		var rank: int = stunt_rank(card.id)
 		if rank == 0:
 			if stunts.size() < FILM_SLOTS:
@@ -92,7 +114,7 @@ func open_films() -> void:
 				offers[2] = _draw(sequels, [], rng, 1)[0]
 
 func begin_scene(index: int) -> bool:
-	if phase != Phase.FILM or not _has_offer(index) or wave >= WAVE_COUNT:
+	if phase != Phase.FILM or not _has_offer(index) or (wave >= WAVE_COUNT and not is_endless):
 		return false
 	var selected: Catalog.Card = offers[index]
 	if not selected.is_encore and stunts.size() >= FILM_SLOTS and not has_stunt(selected.id):
@@ -115,21 +137,25 @@ func begin_scene(index: int) -> bool:
 	phase = Phase.PLAY
 	return true
 
+func grant_credits(amount: int) -> void:
+	credits += amount
+	earned_credits += amount
+
 func register_kills(count: int) -> void:
 	kills_towards_pay += count
 	var group_size: int = kills_per_pay(fighter)
 	while kills_towards_pay >= group_size:
 		kills_towards_pay -= group_size
-		credits += credits_per_group(rank(&"cash"))
+		grant_credits(credits_per_group(rank(&"cash")))
 
 func finish_scene(experience: int, can_heal: bool = true) -> void:
 	if phase != Phase.PLAY:
 		return
-	if wave == WAVE_COUNT:
+	if wave == WAVE_COUNT and not is_endless:
 		phase = Phase.WON
 		return
 	shop_can_heal = can_heal
-	credits += OPENING_CREDITS - (1 if fighter == Fighter.Kind.ECHO else 0) if wave == 1 else wave + 5
+	grant_credits(OPENING_CREDITS - (1 if fighter == Fighter.Kind.ECHO else 0) if wave == 1 else wave + 5)
 	while experience >= next_level_xp:
 		levels_due += 1
 		next_level_xp += LEVEL_XP + level + levels_due
@@ -137,6 +163,31 @@ func finish_scene(experience: int, can_heal: bool = true) -> void:
 		_offer_level()
 	else:
 		open_shop()
+
+func can_continue_endless() -> bool:
+	return difficulty == Difficulty.Tier.FINAL_CUT and phase == Phase.WON and not has_started_endless
+
+func continue_endless(experience: int, can_heal: bool) -> bool:
+	if not can_continue_endless():
+		return false
+	is_endless = true
+	has_started_endless = true
+	phase = Phase.PLAY
+	finish_scene(experience, can_heal)
+	return true
+
+func film_danger_rank() -> int:
+	return maxi(1, film.tier) + (1 if difficulty >= Difficulty.Tier.RELOADED else 0)
+
+func endless_pressure() -> int:
+	var extra_waves: int = maxi(wave - WAVE_COUNT, 0) if is_endless else 0
+	# Keep growing after the initial ramp without turning every late wave into a step change.
+	return mini(extra_waves, 30) + floori(log(float(maxi(1, extra_waves - 29))) / log(2.0))
+
+func wave_label(number: int = -1) -> String:
+	if number < 0:
+		number = wave
+	return "Endless · W%d" % number if is_endless else "%d / %d" % [number, WAVE_COUNT]
 
 func choose_upgrade(index: int) -> Catalog.Card:
 	var card: Catalog.Card = level_offer(index)
@@ -264,7 +315,7 @@ func _offer_level() -> void:
 			card.description = "+1 Credit je %d Kills" % kills_per_pay(fighter)
 	if not _weapon_upgrade_available():
 		pool = pool.filter(func(card: Catalog.Card) -> bool: return card.id != &"damage")
-	if wave == WAVE_COUNT - 1:
+	if wave == WAVE_COUNT - 1 and not is_endless:
 		pool = pool.filter(func(card: Catalog.Card) -> bool:
 			return card.id not in [&"cash", &"magnet", &"heal"])
 	offers = _draw(pool)
@@ -282,14 +333,14 @@ func _offer_level() -> void:
 		sets.erase(location)
 
 func _shop_pool(can_heal: bool) -> Array[Catalog.Card]:
-	return _for_fighter(Catalog.shop()).filter(func(card: Catalog.Card) -> bool:
+	return _for_fighter(Catalog.shop(content_rewards)).filter(func(card: Catalog.Card) -> bool:
 		return not purchased.has(card.id) and not bought_unique.has(card.id) and is_shop_offer_usable(card, can_heal))
 
 func is_shop_offer_usable(card: Catalog.Card, can_heal: bool) -> bool:
 	match card.id:
 		&"heal_now": return can_heal
 		&"dodge": return rank(&"dodge") < MAX_DODGE_PERCENT
-		&"second_wind": return wave < WAVE_COUNT - 1
+		&"second_wind": return is_endless or wave < WAVE_COUNT - 1
 		&"reckless": return _weapon_upgrade_available()
 	return true
 
@@ -297,7 +348,7 @@ func _draw_shop(pool: Array[Catalog.Card], previous: Array[Catalog.Card] = []) -
 	var draw: Array[Catalog.Card] = _draw(pool.duplicate(), previous, shop_rng)
 	for index: int in range(draw.size()):
 		var roll: int = shop_rng.randi_range(0, 99)
-		var stage: int = wave - 1
+		var stage: int = mini(wave - 1, WAVE_COUNT - 1)
 		var tier: int = 1
 		if roll < 1 + floori(stage * 0.65):
 			tier = 4
@@ -339,7 +390,8 @@ func _for_fighter(cards: Array[Catalog.Card]) -> Array[Catalog.Card]:
 	var pool: Array[Catalog.Card] = []
 	for card: Catalog.Card in cards:
 		if card.fighter == -1 or card.fighter == fighter:
-			pool.append(card)
+			if character_id != Content.GUEST_ID or card.id not in [&"reach", &"edge", &"stability", &"spiderweb", &"puppeteer"]:
+				pool.append(card)
 	return pool
 
 func _draw(pool: Array[Catalog.Card], previous: Array[Catalog.Card] = [], draw_rng: RandomNumberGenerator = null, limit: int = 3) -> Array[Catalog.Card]:

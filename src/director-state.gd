@@ -2,6 +2,9 @@ extends "res://src/arena-state.gd"
 
 const Run = preload("res://src/director-run.gd")
 const Catalog = Run.Catalog
+const Difficulty = Run.Difficulty
+const Content = Run.Content
+const Progress = preload("res://src/run-progress.gd")
 const Loadout = preload("res://src/director-loadout.gd")
 const Risk = preload("res://src/director-risk.gd")
 const Films = preload("res://src/film-effects.gd")
@@ -15,6 +18,18 @@ const OPENING_XP: int = 5
 const DAMAGE_UNITS_PER_HP: int = Loadout.DAMAGE_UNITS_PER_HP
 const DEFAULTS = preload("res://src/default-settings.tres")
 
+var character: Content.Character = Content.find_character(&"echo")
+var report_token: String
+var segment_kills: int
+var segment_credits: int
+var completed_waves: int
+var clean_waves: int
+var wave_took_damage: bool
+var run_metrics: Dictionary[StringName, int] = {}
+var discovered_films: PackedStringArray
+var discovered_items: PackedStringArray
+var surge_count_before: int
+var afterimages_before: int
 var profile: Profile.Kind = Profile.Kind.CLASSIC
 var run := Run.new()
 var risk := Risk.new()
@@ -29,23 +44,40 @@ var anchor_needs_release: bool
 var dodge_rng := RandomNumberGenerator.new()
 var dodge_count: int
 var dodge_flash_until: int
+var health_scale_remainder: int
+var damage_scale_remainder: int
+var enemy_count_factor: float
+var enemy_health_percent: int
+var enemy_speed_factor: float
+var enemy_damage_percent: int
 
-func prepare(kind: Fighter.Kind, run_seed: int, arena_profile: Profile.Kind = Profile.Kind.CLASSIC) -> void:
+func prepare(kind: Fighter.Kind, run_seed: int, arena_profile: Profile.Kind = Profile.Kind.CLASSIC,
+		tier: Difficulty.Tier = Difficulty.Tier.ORIGINAL, selected_id: StringName = &"",
+		rewards: Array[StringName] = []) -> void:
 	profile = arena_profile
+	character = Content.find_character(Content.STARTING_IDS[kind] if selected_id == &"" else selected_id)
+	report_token = ""
+	completed_waves = 0
+	damage_scale_remainder = 0
+	_reset_report_segment(0, 0)
 	_set_field(Profile.field(profile))
 	var rules: Settings = DEFAULTS.duplicate()
 	rules.seed_value = run_seed
 	rules.max_health = 12 if kind == Fighter.Kind.ROXY else 10
-	rules.player_speed = 143.0
+	if is_slingshot():
+		rules.max_health = 11
+	rules.player_speed = 149.0 if is_slingshot() else 143.0
 	rules.shots_per_second = 5.0
 	rules.delay_seconds = 0.85
 	var core: int = [Tape.Mode.ORIGINAL, Knox.PILE_UP, Roxy.Mode.CLOTHESLINE][kind]
-	run.prepare(kind, run_seed)
+	if is_slingshot():
+		core = Roxy.Mode.SLINGSHOT
+	run.prepare(kind, run_seed, tier, character.id, rewards)
 	dodge_rng.seed = run_seed + 81173
 	dodge_count = 0
 	dodge_flash_until = 0
 	films.reset_run(run_seed)
-	elite.prepare(run_seed)
+	elite.prepare(run_seed, tier)
 	enemy_roles.reset()
 	pending_kills.clear()
 	sets.reset()
@@ -58,6 +90,13 @@ func prepare(kind: Fighter.Kind, run_seed: int, arena_profile: Profile.Kind = Pr
 func begin_scene(index: int) -> bool:
 	if not run.begin_scene(index):
 		return false
+	if report_token.is_empty():
+		report_token = Crypto.new().generate_random_bytes(16).hex_encode()
+	wave_took_damage = false
+	afterimages_before = 0
+	surge_count_before = 0
+	if String(run.film.id) not in discovered_films:
+		discovered_films.append(String(run.film.id))
 	films.reset_scene()
 	elite.reset_scene()
 	enemy_roles.reset()
@@ -74,6 +113,14 @@ func begin_scene(index: int) -> bool:
 	player_position = field.get_center()
 	_reset_ability()
 	_start_wave(run.wave)
+	var pressure: int = run.endless_pressure()
+	enemy_count_factor = 1.0 + (Difficulty.COUNT_PERCENT[run.difficulty] + pressure * 3) / 100.0
+	enemy_health_percent = Difficulty.HEALTH_PERCENT[run.difficulty] + pressure * 6
+	enemy_speed_factor = 1.0 + (Difficulty.SPEED_PERCENT[run.difficulty] + pressure * 2) / 100.0
+	enemy_damage_percent = Difficulty.DAMAGE_PERCENT[run.difficulty] + pressure * 2
+	health_scale_remainder = 0
+	if run.is_endless:
+		elite.schedule_endless(run.seed_value, wave)
 	risk.bowling_alley = run.rank(&"bowling_alley") > 0
 	risk.critical_mass = run.rank(&"critical_mass") > 0
 	risk.gravity_assist = run.has_stunt(&"gravity")
@@ -86,6 +133,7 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 	if run.phase != Run.Phase.PLAY:
 		return
 	var before: int = kills
+	var before_health: int = health
 	enemy_roles.step(self)
 	var copy_count: int = settings.copy_count
 	if fighter == Fighter.Kind.ECHO:
@@ -121,15 +169,75 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 		_remove_defeated_enemies()
 	settings.copy_count = copy_count
 	run.register_kills(kills - before)
+	wave_took_damage = wave_took_damage or health < before_health
+	_update_risk_metrics()
 	run.wave_tick += 1
 	if is_dead:
 		run.phase = Run.Phase.LOST
 	elif run.wave_tick >= Run.WAVE_TICKS:
-		if wave < Run.WAVE_COUNT:
+		if wave == Run.WAVE_COUNT and run.difficulty == Difficulty.Tier.FINAL_CUT and not run.is_endless \
+				and not elite.has_defeated_finale():
+			run.phase = Run.Phase.LOST
+			return
+		completed_waves = wave
+		if not wave_took_damage:
+			clean_waves += 1
+		if wave < Run.WAVE_COUNT or run.is_endless:
 			health = mini(max_health, health + cut_recovery())
 		if wave == 1:
 			experience += OPENING_XP
 		run.finish_scene(experience, health < max_health)
+
+func continue_endless() -> bool:
+	if not run.can_continue_endless():
+		return false
+	health = mini(max_health, health + cut_recovery())
+	_reset_report_segment(kills, run.earned_credits)
+	return run.continue_endless(experience, health < max_health)
+
+func is_slingshot() -> bool:
+	return character.id == Content.GUEST_ID
+
+func _reset_report_segment(previous_kills: int, previous_credits: int) -> void:
+	segment_kills = previous_kills
+	segment_credits = previous_credits
+	clean_waves = 0
+	surge_count_before = 0
+	discovered_films.clear()
+	discovered_items.clear()
+	run_metrics.clear()
+
+func create_report(outcome: Progress.Outcome) -> Progress.Report:
+	if report_token.is_empty() or run.wave == 0 or (run.is_endless and run.wave <= Run.WAVE_COUNT):
+		return null
+	if (outcome == Progress.Outcome.WON and (run.phase != Run.Phase.WON or completed_waves != Run.WAVE_COUNT)) \
+			or (outcome == Progress.Outcome.LOST and run.phase != Run.Phase.LOST):
+		return null
+	var report := Progress.Report.new()
+	report.token = report_token + ("-endless" if run.is_endless else "")
+	report.character_id = character.id
+	report.difficulty = run.difficulty
+	report.outcome = Progress.Outcome.ENDLESS if run.is_endless else outcome
+	report.completed = completed_waves
+	report.wave = run.wave
+	report.kills = kills - segment_kills
+	report.credits = run.earned_credits - segment_credits
+	report.no_shop = run.purchases == 0 and run.paid_rerolls == 0
+	report.films = discovered_films.duplicate()
+	report.items = discovered_items.duplicate()
+	report.metrics = run_metrics.duplicate()
+	report.metrics[&"clean_waves"] = clean_waves
+	return report
+
+func _update_risk_metrics() -> void:
+	var afterimages: int = props.afterimage_count
+	var surges: int = risk.surge_count
+	if afterimages > afterimages_before:
+		run_metrics[&"afterimages"] = run_metrics.get(&"afterimages", 0) + afterimages - afterimages_before
+	afterimages_before = afterimages
+	if surges > surge_count_before:
+		run_metrics[&"surges"] = run_metrics.get(&"surges", 0) + surges - surge_count_before
+	surge_count_before = surges
 
 class OfferPreview:
 	var card: Catalog.Card
@@ -161,7 +269,7 @@ func preview_offer(index: int) -> OfferPreview:
 	var preview := OfferPreview.new()
 	preview.card = run.offers[index]
 	var loadout: Loadout = current_loadout()
-	preview.before = loadout.values(fighter)
+	preview.before = loadout.values(fighter, is_slingshot())
 	preview.balance = run.credits
 	preview.next_reroll_price = run.reroll_price()
 	var can_project: bool
@@ -191,13 +299,16 @@ func preview_offer(index: int) -> OfferPreview:
 		if preview.can_confirm and run.phase == Run.Phase.SHOP:
 			preview.balance -= preview.price
 			preview.next_reroll_price = run.reroll_price(1)
-	preview.after = loadout.values(fighter)
+	preview.after = loadout.values(fighter, is_slingshot())
 	preview.projected_ranks = loadout.ranks
 	return preview
 
 func apply_card(card: Catalog.Card) -> void:
 	if card == null:
 		return
+	if card.price > 0:
+		if String(card.id) not in discovered_items:
+			discovered_items.append(String(card.id))
 	var loadout: Loadout = current_loadout()
 	loadout.apply_physical_effect(card, fighter)
 	health = loadout.health
@@ -211,15 +322,12 @@ func _update_wave() -> void:
 	if spawns_enabled:
 		elite.update(self, run.wave_tick)
 	if spawns_enabled and wave >= 4:
-		if run.wave_tick == enemy_roles.next_pack - 52 and enemies.size() < Profile.PACK_LIMITS[profile]:
+		if run.wave_tick == enemy_roles.next_pack - 52 and enemies.size() < roundi(Profile.PACK_LIMITS[profile] * enemy_count_factor):
 			_warn_pack()
 		if run.wave_tick >= enemy_roles.next_pack:
-			enemy_roles.next_pack += Profile.PACK_INTERVALS[profile]
-			if not enemy_roles.pack_positions.is_empty():
-				for position: Vector2 in enemy_roles.pack_positions:
-					add_enemy(position, false)
-				enemy_roles.pack_positions.clear()
-	if not spawns_enabled or tick < next_spawn_tick or enemies.size() >= Profile.SPAWN_LIMITS[profile]:
+			enemy_roles.next_pack += roundi(Profile.PACK_INTERVALS[profile] / enemy_count_factor)
+			_spawn_pack()
+	if not spawns_enabled or tick < next_spawn_tick or enemies.size() >= roundi(Profile.SPAWN_LIMITS[profile] * enemy_count_factor):
 		return
 	var inset: Rect2 = field.grow(-8.0)
 	var side: int = rng.randi_range(0, 3)
@@ -238,13 +346,22 @@ func _update_wave() -> void:
 	add_enemy(spawn, ranged)
 	var enemy: Enemy = enemies.back()
 	if pattern != EnemyPattern.STANDARD:
-		enemy_roles.configure(enemy, pattern, tick)
+		_configure_enemy_role(enemy, pattern)
 	elif wave >= 3 and ranged and roll < 0.11:
 		enemy.pattern = EnemyPattern.STRAFER
 	elif wave >= 2 and roll >= (0.73 if wave < 5 else 0.59):
 		enemy.pattern = EnemyPattern.CHARGER
-		enemy.health += 1
-	next_spawn_tick = tick + Profile.spawn_interval(profile, wave)
+		enemy.health += _scaled_health(1)
+	next_spawn_tick = tick + maxi(8, roundi(Profile.spawn_interval(profile, wave) / enemy_count_factor))
+
+func _spawn_pack() -> void:
+	for index: int in range(enemy_roles.pack_positions.size()):
+		add_enemy(enemy_roles.pack_positions[index], false)
+		if run.difficulty >= Difficulty.Tier.DIRECTOR_CUT:
+			var pattern: EnemyPattern = enemy_roles.featured_pack_role(wave, index)
+			if pattern != EnemyPattern.STANDARD:
+				_configure_enemy_role(enemies.back(), pattern)
+	enemy_roles.pack_positions.clear()
 
 func _warn_pack() -> void:
 	var bounds: Rect2 = field.grow(-10.0)
@@ -269,7 +386,21 @@ func _warn_pack() -> void:
 
 func add_enemy(position: Vector2, is_ranged: bool) -> void:
 	super.add_enemy(position, is_ranged)
-	enemies.back().health = (2 if is_ranged else 1) + WAVE_HEALTH_BONUS[wave - 1]
+	var base_health: int = (2 if is_ranged else 1) + WAVE_HEALTH_BONUS[mini(wave, Run.WAVE_COUNT) - 1]
+	enemies.back().health = _scaled_health(base_health)
+
+func _scaled_health(base_health: int) -> int:
+	health_scale_remainder += base_health * enemy_health_percent
+	@warning_ignore("integer_division")
+	var result: int = base_health + health_scale_remainder / 100
+	health_scale_remainder %= 100
+	return result
+
+func _configure_enemy_role(enemy: Enemy, pattern: EnemyPattern) -> void:
+	var base_health: int = enemy.health
+	enemy_roles.configure(enemy, pattern, tick)
+	if enemy.health > base_health:
+		enemy.health = base_health + _scaled_health(enemy.health - base_health)
 
 func cut_recovery() -> int:
 	return Loadout.cut_recovery(run.rank(&"heal"), run.rank(&"second_wind"))
@@ -287,9 +418,13 @@ func _hurt_player(amount: int) -> void:
 		dodge_count += 1
 		return
 	var before: int = health
-	super._hurt_player(amount)
+	damage_scale_remainder += amount * enemy_damage_percent
+	@warning_ignore("integer_division")
+	var extra: int = damage_scale_remainder / 100
+	damage_scale_remainder %= 100
+	super._hurt_player(amount + extra)
 	if health < before:
-		hit_ticks += Loadout.hit_protection_bonus(run.rank(&"guard"))
+		hit_ticks += Loadout.hit_protection_bonus(run.rank(&"guard"), run.rank(&"footwork"))
 
 func _check_player_contacts() -> void:
 	if fighter == Fighter.Kind.ECHO:
@@ -309,7 +444,7 @@ func _check_player_contacts() -> void:
 			return
 
 func _collect_crystals() -> void:
-	var radius: float = Loadout.collection_radius(run.rank(&"magnet"))
+	var radius: float = Loadout.collection_radius(run.rank(&"magnet"), run.rank(&"pickup_kit"))
 	var survivors: int = 0
 	for position: Vector2 in crystals:
 		if position.distance_squared_to(player_position) <= radius * radius:
@@ -326,6 +461,11 @@ func _update_pile(old_position: Vector2, move: Vector2) -> void:
 		Loadout.blast_radius_bonus(run.rank(&"impact")), run.knox_impact_bonus())
 
 func _roxy_attacks(old_position: Vector2, move: Vector2, aim: Vector2, pressed: bool) -> void:
+	if is_slingshot():
+		super._roxy_attacks(old_position, move, aim, pressed)
+		if run.rank(&"double_trouble") > 0:
+			props.swing_small_ball(self, player_position - old_position)
+		return
 	if risk.snap_direction != Vector2.ZERO:
 		risk.step_snap(self)
 		props.step_roxy(self, run, false)
@@ -368,6 +508,12 @@ func _weapon_damage_units(faction: Faction, copy_slot: int) -> int:
 		return 0
 	return Loadout.echo_damage(run.rank(&"damage"), copy_slot)
 
+func _knock_enemy(enemy: Enemy, direction: Vector2, damage: int, force: float = 195.0,
+		protection: int = KNOX_SHIELD_TICKS) -> void:
+	if enemy.health > 0 and damage > run_metrics.get(&"hit", 0):
+		run_metrics[&"hit"] = damage
+	super._knock_enemy(enemy, direction, damage, force, protection)
+
 func _hit_enemy_with_projectile(enemy: Enemy, projectile: Projectile) -> void:
 	var travel: Vector2 = projectile.velocity.normalized()
 	var target: Enemy = enemy_roles.projectile_target(self, enemy, travel)
@@ -375,6 +521,8 @@ func _hit_enemy_with_projectile(enemy: Enemy, projectile: Projectile) -> void:
 		_show_effect(15.0, target.position)
 		return
 	if projectile.weapon_damage_units == 0:
+		if projectile.damage > run_metrics.get(&"hit", 0):
+			run_metrics[&"hit"] = projectile.damage
 		super._hit_enemy_with_projectile(target, projectile)
 		return
 	var accumulated: int = target.damage_remainder + projectile.weapon_damage_units
@@ -391,7 +539,7 @@ func _on_enemy_killed(enemy: Enemy) -> void:
 		return
 	pending_kills.append(enemy)
 	if enemy.pattern == EnemyPattern.ELITE:
-		run.credits += 3
+		run.grant_credits(3)
 		experience += 2
 		_show_effect(52.0, enemy.position)
 
@@ -405,6 +553,8 @@ func _chain_reel_damage(enemy: Enemy) -> int:
 
 func _capture(enemy: Enemy, captives: Array[Enemy]) -> void:
 	super._capture(enemy, captives)
+	if fighter == Fighter.Kind.KNOX and captives.size() > run_metrics.get(&"pile_size", 0):
+		run_metrics[&"pile_size"] = captives.size()
 	if enemy.pattern == EnemyPattern.ELITE:
 		elite.capture(self)
 
@@ -420,7 +570,7 @@ func _release_captives(captives: Array[Enemy]) -> void:
 	super._release_captives(captives)
 
 func _move_enemy(enemy: Enemy, direction: Vector2, distance_squared: float, speed: float) -> void:
-	speed = films.manipulate_enemy(self, run, enemy, speed + WAVE_SPEED_BONUS[wave - 1])
+	speed = films.manipulate_enemy(self, run, enemy, (speed + WAVE_SPEED_BONUS[mini(wave, Run.WAVE_COUNT) - 1]) * enemy_speed_factor)
 	speed = sets.adjust_speed(enemy, speed)
 	if props.entangles(enemy):
 		speed *= 0.57
@@ -448,6 +598,6 @@ func _move_enemy(enemy: Enemy, direction: Vector2, distance_squared: float, spee
 	elif enemy.pattern == EnemyPattern.REVENANT:
 		speed *= 1.38
 	films.running_contact(self, run, previous_player_position, enemy)
-	if enemy_roles.move(self, enemy, direction, distance_squared, speed, player_position - previous_player_position):
+	if enemy_roles.move(self, enemy, direction, distance_squared, speed, player_position - previous_player_position, enemy_speed_factor):
 		return
 	super._move_enemy(enemy, direction, distance_squared, speed)

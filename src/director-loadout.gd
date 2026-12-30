@@ -31,14 +31,14 @@ func apply_physical_effect(card: Run.Catalog.Card, fighter: int) -> void:
 func rank(id: StringName) -> int:
 	return ranks.get(id, 0)
 
-func values(fighter: int) -> Dictionary[StringName, float]:
+func values(fighter: int, is_slingshot: bool = false) -> Dictionary[StringName, float]:
 	var result: Dictionary[StringName, float] = {
 		&"health": health, &"max_health": max_health,
 		&"speed": speed * (Knox.SPEED_FACTOR if fighter == Run.Fighter.Kind.KNOX else 1.0),
 		&"dodge": dodge_percent(rank(&"dodge")),
 		&"heal": cut_recovery(rank(&"heal"), rank(&"second_wind")),
-		&"magnet": collection_radius(rank(&"magnet")),
-		&"guard": hit_protection_bonus(rank(&"guard")),
+		&"magnet": collection_radius(rank(&"magnet"), rank(&"pickup_kit")),
+		&"guard": hit_protection_bonus(rank(&"guard"), rank(&"footwork")),
 		&"cash": Run.credits_per_group(rank(&"cash")),
 	}
 	match fighter:
@@ -53,9 +53,11 @@ func values(fighter: int) -> Dictionary[StringName, float]:
 			result.merge({&"impact_damage": Run.limit_knox_damage(rank(&"damage")),
 				&"impact": blast_radius_bonus(rank(&"impact")), &"metal": rank(&"metal"), &"helmet": rank(&"helmet")})
 		Run.Fighter.Kind.ROXY:
-			result.merge({&"ball_damage": rank(&"damage"), &"reach": anchor_limit,
-				&"snap": snap_damage(rank(&"edge"), rank(&"damage")),
-				&"surge_threshold": surge_threshold(rank(&"edge")) * 100.0})
+			result[&"ball_damage"] = rank(&"damage")
+			if not is_slingshot:
+				result.merge({&"reach": anchor_limit,
+					&"snap": snap_damage(rank(&"edge"), rank(&"damage")),
+					&"surge_threshold": surge_threshold(rank(&"edge")) * 100.0})
 	return result
 
 static func echo_damage(damage_rank: int, slot: int) -> int:
@@ -70,11 +72,11 @@ static func dodge_percent(dodge_rank: int) -> int:
 static func cut_recovery(heal_rank: int, second_wind_rank: int) -> int:
 	return 3 + heal_rank + 2 * second_wind_rank
 
-static func collection_radius(magnet_rank: int) -> float:
-	return 46.0 + magnet_rank * 12.0
+static func collection_radius(magnet_rank: int, pickup_rank: int = 0) -> float:
+	return 46.0 + magnet_rank * 12.0 + pickup_rank * 20.0
 
-static func hit_protection_bonus(guard_rank: int) -> int:
-	return guard_rank * 7
+static func hit_protection_bonus(guard_rank: int, footwork_rank: int = 0) -> int:
+	return guard_rank * 7 + footwork_rank * 10
 
 static func blast_radius_bonus(impact_rank: int) -> int:
 	return impact_rank * 9

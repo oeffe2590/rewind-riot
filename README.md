@@ -130,6 +130,7 @@ Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle
 ./run-local --headless --script res://tests/knox-test.gd
 ./run-local --headless --script res://tests/roxy-test.gd
 ./run-local --headless --script res://tests/director-run-test.gd
+./run-local --headless --script res://tests/director-progression-test.gd
 ./run-local --headless --script res://tests/director-profile-test.gd
 ./run-local --headless --script res://tests/director-camera-test.gd
 ./run-local --headless --script res://tests/director-risk-test.gd

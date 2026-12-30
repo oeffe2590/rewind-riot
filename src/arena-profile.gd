@@ -16,8 +16,8 @@ static func field(kind: Kind) -> Rect2:
 	return Rect2(Arena.FIELD.position, SIZES[kind])
 
 static func spawn_interval(kind: Kind, wave: int) -> int:
-	var factor: float = lerpf(1.0 - 0.06 * kind, 1.0 - 0.15 * kind, (wave - 1) / 9.0)
-	return roundi(SPAWN_INTERVALS[wave - 1] * factor)
+	var factor: float = lerpf(1.0 - 0.06 * kind, 1.0 - 0.15 * kind, (mini(wave, SPAWN_INTERVALS.size()) - 1) / 9.0)
+	return roundi(SPAWN_INTERVALS[mini(wave, SPAWN_INTERVALS.size()) - 1] * factor)
 
 static func summary(kind: Kind) -> String:
 	return "%s   ·   %d × %d" % [NAMES[kind], SIZES[kind].x, SIZES[kind].y]

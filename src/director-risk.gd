@@ -47,6 +47,7 @@ var snap_hits: Dictionary[Arena.Enemy, bool] = {}
 var snap_hit_player: bool
 var pushback: Vector2
 var surge: float
+var surge_count: int
 var last_knox_danger_tick: int = -100
 var fracture_chase_ticks: int
 var bowling_alley: bool
@@ -73,6 +74,7 @@ func reset() -> void:
 	snap_hits.clear()
 	pushback = Vector2.ZERO
 	surge = 0.0
+	surge_count = 0
 	last_knox_danger_tick = -100
 	fracture_chase_ticks = 0
 	cannonball_ready_at = 0
@@ -415,6 +417,7 @@ func apply_surge(arena: Arena, edge: int, damage_bonus: int) -> void:
 	if not arena.roxy.chain_caught_up:
 		return
 	if surge >= Loadout.surge_threshold(edge):
+		surge_count += 1
 		var radius: float = 33.0 + surge * 28.0
 		for enemy: Arena.Enemy in arena.enemies:
 			if not enemy.is_captured and enemy.position.distance_squared_to(arena.player_position) <= radius * radius:

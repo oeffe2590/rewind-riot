@@ -39,7 +39,7 @@ static func upgrades() -> Array[Card]:
 		Card.new(&"reach", "Long Take", "+16 Reichweite für die Kette", 0, 2),
 	]
 
-static func shop() -> Array[Card]:
+static func shop(rewards: Array[StringName] = []) -> Array[Card]:
 	var cards: Array[Card] = [
 		Card.new(&"heal_now", "First Aid", "Heilt 3 LP", 6),
 		Card.new(&"health", "Stunt Vest", "+1 max. LP und +1 LP", 9),
@@ -59,6 +59,10 @@ static func shop() -> Array[Card]:
 	]
 
 	cards.append_array(specials())
+	if &"footwork" in rewards:
+		cards.append(Card.new(&"footwork", "Footwork", "+10 Schutzschritte nach einem Treffer", 8))
+	if &"pickup_kit" in rewards:
+		cards.append(Card.new(&"pickup_kit", "Pickup Kit", "+20 EP-Sammelradius", 9))
 	return cards
 
 static func shop_variant(card: Card, tier: int, dodge_remaining: int) -> Card:
@@ -104,8 +108,8 @@ static func specials() -> Array[Card]:
 		Card.new(&"double_trouble", "Double Trouble", "Eine kleine zweite Kugel trifft auch bei gespannter Leine.", 7, 2),
 	]
 
-static func films() -> Array[Card]:
-	return [
+static func films(rewards: Array[StringName] = []) -> Array[Card]:
+	var cards: Array[Card] = [
 		Card.new(&"canyon", "Dead Man’s Canyon", "Warnlinien kündigen horizontale Salven an.", 0, -1,
 			"Querschläger vom nächsten Rand am Schauplatz jedes dritten Kills."),
 		Card.new(&"gravity", "Beyond Gravity", "Violette Felder ziehen dich zur Mitte.", 0, -1,
@@ -131,6 +135,13 @@ static func films() -> Array[Card]:
 		Card.new(&"backlot", "Backlot Brawl", "Warnkreise markieren den Auftritt von Statisten.", 0, -1,
 			"Jede neue Szene beginnt mit vier Sekunden Schutzschild."),
 	]
+	if &"aftershock" in rewards:
+		cards.append(Card.new(&"aftershock", "Aftershock Avenue", "Zwei Druckfelder zünden nacheinander.",
+			0, -1, "Jeder sechste Kill gibt kurz Schutz."))
+	if &"second_unit" in rewards:
+		cards.append(Card.new(&"second_unit", "Second Unit", "Ein angekündigtes Duo schneidet dir den Weg ab.",
+			0, -1, "Jeder sechste Kill feuert zwei Querschläger."))
+	return cards
 
 static func film_variant(card: Card, tier: int, is_encore: bool = false) -> Card:
 	var description: String = card.description
@@ -162,4 +173,6 @@ static func _film_stunt(card: Card, tier: int) -> String:
 		&"hot_set": return "Jeder achte Kill erzeugt eine stärkere Hitzewelle mit %d LP Schaden." % tier
 		&"strobe": return "EP-Kugeln geben %d Schutzschritte." % (13 + 6 * (tier - 1))
 		&"backlot": return "Beim Szenenstart %.0f s Schutzschild." % (tier + 3.0)
+		&"aftershock": return "Jeder sechste Kill gibt %d Schutzschritte." % (18 + 7 * (tier - 1))
+		&"second_unit": return "Je sechs Kills zwei Querschläger mit %d LP Schaden." % tier
 	return card.stunt

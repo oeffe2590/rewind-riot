@@ -72,7 +72,7 @@ func _reset() -> void:
 
 func show_pause(state: Director) -> void:
 	_reset()
-	_heading("Pause", "%s   ·   %s   ·   Welle %d / %d" % [Fighter.NAMES[state.fighter], Profile.summary(state.profile), state.wave, Run.WAVE_COUNT])
+	_heading("Pause", "%s   ·   %s   ·   Welle %s" % [state.character.title, Profile.summary(state.profile), state.run.wave_label()])
 	var film: Run.Catalog.Card = state.run.film
 	_caption("Gefahr   " + film.display_name() + " · " + film.description, Rect2(22, 111, 596, 34), 12, INK)
 	for index: int in range(state.run.stunts.size()):
@@ -112,8 +112,8 @@ func show_phase(state: Director, offer_index: int = 0, return_from_stats: bool =
 			buttons[state.fighter].grab_focus()
 			return
 		Run.Phase.FILM:
-			_heading("Film wählen", "Welle %d / %d   ·   Filmreihen %d / %d   ·   Gefahr gilt eine Welle" %
-				[run.wave + 1, Run.WAVE_COUNT, run.stunts.size(), Run.FILM_SLOTS])
+			_heading("Film wählen", "Welle %s   ·   Filmreihen %d / %d   ·   Gefahr gilt eine Welle" %
+				[run.wave_label(run.wave + 1), run.stunts.size(), Run.FILM_SLOTS])
 			for index: int in range(run.offers.size()):
 				var card: Run.Catalog.Card = run.offers[index]
 				var y: float = 112 + index * 75
@@ -130,7 +130,7 @@ func show_phase(state: Director, offer_index: int = 0, return_from_stats: bool =
 			return
 		Run.Phase.WON, Run.Phase.LOST:
 			_heading("Im Kasten!" if run.phase == Run.Phase.WON else "Dreh abgebrochen",
-				"%s   ·   %s   ·   Welle %d / %d   ·   Seed %d" % [Fighter.NAMES[state.fighter], Profile.summary(state.profile), run.wave, Run.WAVE_COUNT, run.seed_value])
+				"%s   ·   %s   ·   Welle %s   ·   Seed %d" % [state.character.title, Profile.summary(state.profile), run.wave_label(), run.seed_value])
 			_caption("%d Kills   ·   %d EP   ·   Level %d   ·   %d Credits" %
 				[state.kills, state.experience, run.level, run.credits], Rect2(22, 125, 596, 29), 17, INK)
 			var titles: PackedStringArray = _film_titles(run)
@@ -153,10 +153,10 @@ func _film_titles(run: Run) -> PackedStringArray:
 func show_stats(state: Director) -> void:
 	_reset()
 	var run: Run = state.run
-	_heading("Werte und Ausrüstung", "%s  ·  Welle %d / %d  ·  Seed %d" %
-		[Fighter.NAMES[state.fighter], state.wave, Run.WAVE_COUNT, run.seed_value])
+	_heading("Werte und Ausrüstung", "%s  ·  Welle %s  ·  Seed %d" %
+		[state.character.title, run.wave_label(), run.seed_value])
 	_make_scroll(Rect2(22, 111, 596, 184))
-	var values: Dictionary[StringName, float] = state.current_loadout().values(state.fighter)
+	var values: Dictionary[StringName, float] = state.current_loadout().values(state.fighter, state.is_slingshot())
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override(&"separation", 18)
 	detail_content.add_child(columns)
@@ -166,15 +166,15 @@ func show_stats(state: Director) -> void:
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		columns.add_child(column)
 	_block("Figur", ACCENT, common, 14)
-	_block(["Echo · Zeitkopien", "Knox · Lawine", "Roxy · Kugel und Kette"][state.fighter], ACCENT, weapon, 14)
+	_block(state.character.title + " · " + ("Schleuder" if state.is_slingshot() else ["Zeitkopien", "Lawine", "Kugel und Kette"][state.fighter]), ACCENT, weapon, 14)
 	for key: StringName in values:
 		if key == &"max_health":
 			continue
 		var column: VBoxContainer = common if key in [&"health", &"speed", &"dodge", &"heal", &"magnet", &"guard", &"cash"] else weapon
 		_stat_row(column, Comparison.label(key), Comparison.value(key, values))
 	_block("%d Treffer ausgewichen" % state.dodge_count, MUTED, common)
-	_block([
-		"Kopienplätze übernehmen jeweils 66 % des vorherigen Schadens. Überladen bringt zeitweise zwei weitere Kopien.",
+	_block("Laufen lädt die Schleuder. Space / X wirft oder holt die Kugel zurück." if state.is_slingshot() else [
+		"Kopienplätze übernehmen jeweils 62 % des vorherigen Schadens. Überladen bringt zeitweise eine weitere Kopie.",
 		"Wucht und Radius hängen auch von Schwung und Größe der Lawine ab. Zusatzschutz gilt gegen Fronttreffer und Lawinenexplosionen.",
 		"Kugelschaden hängt auch vom Schwung ab. Zieh die Kette ein, um gefangene Standardgegner abzuräumen."
 	][state.fighter], MUTED, weapon)
@@ -215,7 +215,7 @@ func _show_items(run: Run, y: float) -> void:
 func _show_decision(state: Director, offer_index: int, return_from_stats: bool) -> void:
 	var run: Run = state.run
 	var shop: bool = run.phase == Run.Phase.SHOP
-	var identity: String = "%s  ·  Welle %d/%d  ·  Seed %d" % [Fighter.NAMES[state.fighter], run.wave, Run.WAVE_COUNT, run.seed_value]
+	var identity: String = "%s  ·  Welle %s  ·  Seed %d" % [state.character.title, run.wave_label(), run.seed_value]
 	var status: String = "%d Cr" % run.credits if shop else "Level %d · %d EP" % [run.level + 1, state.experience]
 	_heading("CUT!  /  Videothek" if shop else "CUT!  /  Level-Up", identity)
 	var balance: Label = _caption(status, Rect2(450, 49, 168, 28), 18, ACCENT)

@@ -56,7 +56,7 @@ func reset_scene() -> void:
 	crosswind_ready_at = 0
 
 func move_player(arena: Arena, run: Run, move: Vector2) -> Vector2:
-	var danger: int = maxi(run.film.tier - 1, 0)
+	var danger: int = run.film_danger_rank() - 1
 	if run.film.id == &"crosswind":
 		var wind: float = -1.0 if run.wave_tick % 480 < 240 else 1.0
 		field_id = &"crosswind"
@@ -103,7 +103,7 @@ func manipulate_enemy(arena: Arena, run: Run, enemy: Arena.Enemy, speed: float) 
 
 func step(arena: Arena, run: Run) -> void:
 	var frame: int = run.wave_tick
-	var danger: int = maxi(run.film.tier - 1, 0)
+	var danger: int = run.film_danger_rank() - 1
 	var interval_reduction: int = 16 * danger
 	match run.film.id:
 		&"canyon":
@@ -153,8 +153,22 @@ func step(arena: Arena, run: Run) -> void:
 				var entry: Vector2 = arena.player_position.lerp(arena.field.get_center(), 0.35)
 				for offset: Vector2 in [Vector2(-57, -22), Vector2(57, 22)]:
 					_cue(CueKind.EXTRA, entry + offset, Vector2.ZERO, frame + 53, 17.0)
+		&"aftershock":
+			if frame % (276 - interval_reduction) == 90:
+				var target: Vector2 = _target(arena)
+				var axis: Vector2 = arena.player_facing.orthogonal()
+				for side: int in [-1, 1]:
+					_cue(CueKind.BARREL, target + axis * side * 33.0, Vector2.ZERO,
+						frame + (53 if side == -1 else 77), 31.0)
+		&"second_unit":
+			if frame % (322 - interval_reduction) == 105:
+				var bounds: Rect2 = arena.field.grow(-27.0)
+				var center: Vector2 = arena.player_position.lerp(arena.field.get_center(), 0.4)
+				for side: int in [-1, 1]:
+					var position: Vector2 = (center + arena.player_facing * side * 66.0).clamp(bounds.position, bounds.end)
+					_cue(CueKind.EXTRA, position, Vector2.ZERO, frame + 58, 15.0)
 		&"midnight":
-			if not fallen.is_empty() and frame % (148 - interval_reduction) == 110:
+			if not fallen.is_empty() and frame % maxi(111, 148 - interval_reduction) == 110:
 				arena.add_enemy(fallen[0], false)
 				arena.enemies.back().health += 1
 				arena.enemies.back().pattern = Arena.EnemyPattern.REVENANT
@@ -204,6 +218,18 @@ func on_kill(arena: Arena, run: Run, enemy: Arena.Enemy, kill_number: int) -> vo
 		var rank: int = run.stunt_rank(&"action")
 		_blast(arena, origin, 47.0 + 6.0 * (rank - 1), 2 + rank, false)
 		_register(&"action")
+	if kill_number % 6 == 0:
+		var aftershock: int = run.stunt_rank(&"aftershock")
+		if aftershock > 0:
+			arena.shield_ticks = maxi(arena.shield_ticks, 18 + 7 * (aftershock - 1))
+			_register(&"aftershock")
+		var second_unit: int = run.stunt_rank(&"second_unit")
+		if second_unit > 0:
+			var y: float = clampf(origin.y + 14.0, arena.field.position.y + 7.0, arena.field.end.y - 7.0)
+			for x: float in [arena.field.position.x + 3.0, arena.field.end.x - 3.0]:
+				var entry := Vector2(x, y)
+				arena.add_projectile(entry, (origin - entry).normalized() * 260.0, Arena.Faction.ECHO, second_unit)
+			_register(&"second_unit")
 
 func running_contact(arena: Arena, run: Run, old_position: Vector2, enemy: Arena.Enemy) -> void:
 	if enemy.is_captured or arena.tick < enemy.next_ram_tick:

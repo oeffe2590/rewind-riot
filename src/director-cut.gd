@@ -3,6 +3,7 @@ extends Node2D
 const State = preload("res://src/director-state.gd")
 const Run = State.Run
 const Fighter = State.Fighter
+const Progress = State.Progress
 const Profile = State.Profile
 const Controls = preload("res://src/arena-input.gd")
 const View = preload("res://src/director-view.gd")
@@ -12,6 +13,8 @@ const Menu = preload("res://src/director-menu.gd")
 const LAB_SCENE = preload("res://arena.tscn")
 
 var state := State.new()
+var progress := Progress.new()
+var progression_path: String = Progress.DEFAULT_PATH
 var controls := Controls.new()
 var camera := Camera.new()
 var stage := Control.new()
@@ -26,6 +29,7 @@ var paused: bool
 var stats_open: bool
 
 func _ready() -> void:
+	progress.load_from(progression_path)
 	view.state = state
 	view.director = state
 	stage.position = Camera.VIEWPORT.position
@@ -59,6 +63,10 @@ func _physics_process(_delta: float) -> void:
 	ability_pending = false
 	if state.run.phase != Run.Phase.PLAY:
 		_interrupt_ability()
+		if state.run.phase == Run.Phase.WON:
+			_record_progress(Progress.Outcome.WON)
+		elif state.run.phase == Run.Phase.LOST:
+			_record_progress(Progress.Outcome.LOST)
 		_show_menu()
 
 func _process(_delta: float) -> void:
@@ -97,6 +105,7 @@ func _select(index: int) -> void:
 	if paused:
 		_set_paused(false)
 		if index == 1:
+			_record_progress(Progress.Outcome.ABORTED)
 			state.run.phase = Run.Phase.START
 			_show_menu()
 		return
@@ -130,14 +139,43 @@ func _select(index: int) -> void:
 					return
 		Run.Phase.WON, Run.Phase.LOST:
 			if index == 0:
-				_prepare_run(state.fighter, state.run.seed_value)
+				start_character_run(state.character.id, state.run.seed_value, state.run.difficulty)
 			else:
 				state.run.phase = Run.Phase.START
 	_show_menu()
 
 func _prepare_run(fighter: Fighter.Kind, run_seed: int) -> void:
-	state.prepare(fighter, run_seed, Profile.Kind.GRAND)
+	start_character_run(State.Content.STARTING_IDS[fighter], run_seed, Run.Difficulty.Tier.ORIGINAL)
+
+func start_character_run(id: StringName, run_seed: int, tier: Run.Difficulty.Tier) -> bool:
+	if not progress.is_character_unlocked(id) or not progress.is_difficulty_unlocked(tier):
+		return false
+	if state.run.phase not in [Run.Phase.START, Run.Phase.WON, Run.Phase.LOST]:
+		_record_progress(Progress.Outcome.ABORTED)
+	var character: State.Content.Character = State.Content.find_character(id)
+	state.prepare(character.archetype, run_seed, Profile.Kind.GRAND, tier, id, progress.unlocked_rewards())
 	_center_camera()
+	return true
+
+func continue_endless() -> bool:
+	if not state.run.can_continue_endless() or _record_progress(Progress.Outcome.WON) != OK:
+		return false
+	if not progress.is_endless_unlocked() or not state.continue_endless():
+		return false
+	_show_menu()
+	return true
+
+func _record_progress(outcome: Progress.Outcome) -> Error:
+	var report: Progress.Report = state.create_report(outcome)
+	return progress.record(report) if report != null else OK
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		var phase: Run.Phase = state.run.phase
+		if phase not in [Run.Phase.START, Run.Phase.WON, Run.Phase.LOST]:
+			_record_progress(Progress.Outcome.ABORTED)
+		else:
+			progress.save()
 
 func _center_camera() -> void:
 	camera.snap(state.field, state.player_position)

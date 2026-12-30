@@ -25,10 +25,10 @@ func _draw() -> void:
 	_draw_elite_hud()
 	_draw_warnings()
 	var run: Run = director.run
-	var accent: Color = Fighter.COLORS[director.fighter]
-	_label(Fighter.NAMES[director.fighter].to_upper(), Vector2(16, 20), 17, accent)
+	var accent: Color = director.character.color
+	_label(director.character.title.to_upper(), Vector2(16, 20), 17, accent)
 	_label("LP %d/%d   ·   Lv %d" % [director.health, director.max_health, run.level], Vector2(16, 39), 11, INK)
-	_label("WELLE %d / %d" % [run.wave, Run.WAVE_COUNT], Vector2(151, 20), 13, INK)
+	_label("WELLE " + run.wave_label(), Vector2(151, 20), 13, INK)
 	_label("%02d s   ·   %d Cr   ·   %d EP" % [ceili((Run.WAVE_TICKS - run.wave_tick) / 60.0),
 		run.credits, director.experience], Vector2(151, 39), 11, BLUE)
 	_label("Ausw. %d%%" % director.dodge_percent(), Vector2(86, 20), 10, MUTED)
@@ -41,6 +41,8 @@ func _draw() -> void:
 		Fighter.Kind.ECHO: hint = "Space / X halten · Überladen      Rote Spur · seitlich ausweichen"
 		Fighter.Kind.KNOX: hint = "Anlaufen und abbiegen · Flanke lenkt · Heck beschleunigt"
 		Fighter.Kind.ROXY: hint = "Space / X halten · Ankern      Bei Grün lösen · bei Rot quer ausweichen"
+	if director.is_slingshot():
+		hint = "Laufen lädt · Space / X wirft oder holt die Kugel zurück"
 	var items: PackedStringArray = run.active_specials()
 	if not items.is_empty():
 		hint = "  /  ".join(items)
@@ -50,6 +52,14 @@ func _draw() -> void:
 		_label(location.title + "   " + location.description, Vector2(16, 349), 10, location.color)
 
 func _draw_risk_hud() -> void:
+	if director.is_slingshot():
+		var charge: float = director.roxy.charge
+		var ready: bool = charge >= Director.Roxy.LAUNCH_CHARGE
+		var tone: Color = GREEN if ready else ORANGE
+		_label("Schleuder  %d%%" % roundi(charge * 100.0), Vector2(448, 327), 11, tone)
+		draw_rect(Rect2(448, 334, 172, 5), DIM)
+		draw_rect(Rect2(448, 334, 172 * charge, 5), tone)
+		return
 	var risk: Director.Risk = director.risk
 	var risk_label: String
 	match director.fighter:

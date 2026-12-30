@@ -57,12 +57,12 @@ func _collect_elite(state: State) -> void:
 	var windup: int = elite.strike_tick - state.tick
 	var wait: float = maxi(0, windup) * State.STEP_SECONDS
 	if elite.current.style == State.Elite.Style.BULL:
-		var speed: float = State.Elite.bull_speed(state.wave)
+		var speed: float = elite.current_bull_speed(state.wave)
 		var time_left: float = maxi(0, State.Elite.BULL_TRAVEL_TICKS + mini(0, windup)) * State.STEP_SECONDS
 		_trajectory(enemy.position, elite.strike_direction * speed, wait, time_left)
 	else:
-		for lane: int in State.Elite.SWEEP_LANES:
-			_trajectory(enemy.position, State.Elite.sweep_velocity(elite.strike_direction, lane, state.wave), wait)
+		for lane: int in elite.sweep_lanes():
+			_trajectory(enemy.position, elite.current_sweep_velocity(elite.strike_direction, lane, state.wave), wait)
 
 func _trajectory(source: Vector2, velocity: Vector2, wait: float = 0.0,
 		active_time: float = HORIZON, margin: float = WARNING_MARGIN) -> void:

@@ -197,7 +197,7 @@ func _draw_elite() -> void:
 		if elite.current.style == Director.Elite.Style.BULL:
 			draw_line(position, position + elite.strike_direction * 96.0, Color(RED, 0.83), 4.0)
 		else:
-			for lane: int in Director.Elite.SWEEP_LANES:
+			for lane: int in elite.sweep_lanes():
 				draw_dashed_line(position, position + elite.strike_direction.rotated(lane * Director.Elite.SWEEP_LANE_ANGLE) * 114.0, RED, 1.5, 6)
 	var body: Color = INK if enemy.hit_ticks > 0 else color
 	if enemy.is_captured:

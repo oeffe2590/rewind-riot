@@ -36,6 +36,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	game = SCENE.instantiate()
+	game.progression_path = ""
 	root.add_child(game)
 	await _focus_game()
 	if camera_only:
