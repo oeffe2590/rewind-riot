@@ -65,6 +65,11 @@ static func shop(rewards: Array[StringName] = []) -> Array[Card]:
 		cards.append(Card.new(&"pickup_kit", "Pickup Kit", "+20 EP-Sammelradius", 9))
 	return cards
 
+static func shop_discovery_id(card: Card) -> StringName:
+	if card.id == &"stability":
+		return &"time_stabilizer" if card.fighter == 0 else &"shock_absorber"
+	return card.id
+
 static func shop_variant(card: Card, tier: int, dodge_remaining: int) -> Card:
 	var amounts: Array[int]
 	var detail: String

@@ -17,6 +17,29 @@ var snares: Array[Snare] = []
 var next_pack: int
 var pack_positions: PackedVector2Array
 
+static func discovery_id(enemy: Arena.Enemy) -> String:
+	if enemy.pattern == Pattern.STANDARD:
+		return "shooter" if enemy.is_ranged else "extra"
+	return String(Pattern.keys()[enemy.pattern]).to_lower()
+
+static func collection_entries() -> Array[Dictionary]:
+	return [
+		{"id": "extra", "name": "Statist", "hint": "Verfolgt dich direkt und schadet im Kontakt."},
+		{"id": "shooter", "name": "Schütze", "hint": "Hält Abstand und schießt regelmäßige Einzelfeuer."},
+		{"id": "charger", "name": "Charger", "hint": "Zeigt den Anlauf an und stürmt auf gerader Bahn."},
+		{"id": "strafer", "name": "Strafer", "hint": "Umkreist dich beim Schießen."},
+		{"id": "revenant", "name": "Wiedergänger", "hint": "Kehrt bei Midnight Massacre an einer früheren Kampfposition zurück."},
+		{"id": "interceptor", "name": "Interceptor", "hint": "Markiert einen Punkt auf deinem Laufweg. Wechsle nach der Warnung die Richtung."},
+		{"id": "splitter", "name": "Splitter", "hint": "Zerfällt beim Tod in zwei schnelle Fragmente."},
+		{"id": "shard", "name": "Fragment", "hint": "Hat einen LP und bringt keine weiteren Credits oder EP."},
+		{"id": "magnet", "name": "Magnet", "hint": "Sein violetter Ring zieht die umliegende Gruppe zusammen."},
+		{"id": "shield_bearer", "name": "Shield Bearer", "hint": "Blockt Frontschüsse und deckt Verfolger in seinem Rücken."},
+		{"id": "trapper", "name": "Trapper", "hint": "Verlass orange markierte Fallen, bevor sie rot werden."},
+		{"id": "bulldozer", "name": "Bulldozer", "hint": "Weiche seitlich von der markierten Anlaufspur ab."},
+		{"id": "sweeper", "name": "Sweeper", "hint": "Zeichnet den Fächer vor dem Schuss. Laufe durch eine Lücke."},
+		{"id": "finale", "name": "Final Cut", "hint": "Wechselt zwischen Anlauf und Fächer. Sein Fall ist Pflicht für den VI-Sieg."},
+	]
+
 func reset() -> void:
 	snares.clear()
 	next_pack = 420

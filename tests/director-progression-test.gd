@@ -19,6 +19,7 @@ func _initialize() -> void:
 func _test_all() -> void:
 	_test_unlocks()
 	_test_persistence()
+	_test_collection_persistence()
 	_test_scaling()
 	_test_finale_and_endless()
 	await _test_controller()
@@ -101,6 +102,31 @@ func _test_persistence() -> void:
 	var malformed := Progress.new()
 	_check(malformed.load_from(test_path) == ERR_FILE_CORRUPT and malformed.record(victory) == ERR_FILE_CORRUPT
 		and FileAccess.get_file_as_string(test_path) == "not_json", "Unrecoverable data cannot be silently overwritten")
+
+func _test_collection_persistence() -> void:
+	var profile := Progress.new()
+	var clear: Progress.Report = _report("collection-win", &"echo", Tier.ORIGINAL, Progress.Outcome.WON)
+	clear.films = PackedStringArray(["action"])
+	clear.enemies = PackedStringArray(["extra", "trapper"])
+	profile.record(clear)
+	var previous: Dictionary = profile.snapshot()
+	previous["version"] = 1
+	for key: String in ["enemies", "castStats", "favorites"]:
+		previous.erase(key)
+	if FileAccess.file_exists(test_path + ".bak"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path + ".bak"))
+	_check(_write(test_path, JSON.stringify(previous)), "Write a version-one campaign profile")
+	_check(profile.load_from(test_path) == OK and profile.has_personal_clear(&"echo", Tier.ORIGINAL)
+		and profile.character_stats(&"echo")["wins"] == 1, "Version one migrates and retains personal clears")
+	_check(profile.toggle_favorite("cast", Content.GUEST_ID) == ERR_UNAUTHORIZED
+		and profile.toggle_favorite("films", &"action") == OK, "Only discovered or unlocked entries can be favorited")
+	var enemy_report: Progress.Report = _report("collection-loss", &"echo", Tier.ORIGINAL, Progress.Outcome.LOST)
+	enemy_report.enemies = PackedStringArray(["extra"])
+	_check(profile.record(enemy_report) == OK, "A new discovery is saved beside the existing collection")
+	var loaded := Progress.new()
+	_check(loaded.load_from(test_path) == OK and loaded.is_discovered("enemies", &"extra")
+		and loaded.is_favorite("films", &"action") and loaded.has_personal_clear(&"echo", Tier.ORIGINAL),
+		"Reload keeps discoveries and favorites alongside the migrated profile")
 
 func _test_scaling() -> void:
 	var stage := State.new()

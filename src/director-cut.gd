@@ -9,7 +9,7 @@ const Controls = preload("res://src/arena-input.gd")
 const View = preload("res://src/director-view.gd")
 const Camera = preload("res://src/director-camera.gd")
 const Hud = preload("res://src/director-hud.gd")
-const Menu = preload("res://src/director-menu.gd")
+const Menu = preload("res://src/director-front-menu.gd")
 const LAB_SCENE = preload("res://arena.tscn")
 
 var state := State.new()
@@ -42,7 +42,11 @@ func _ready() -> void:
 	hud.camera = camera
 	add_child(hud)
 	add_child(menu)
+	menu.progress = progress
 	menu.selected.connect(_select)
+	menu.run_requested.connect(_start_from_menu)
+	menu.lab_requested.connect(_open_lab)
+	menu.exit_requested.connect(_quit_game)
 	get_window().focus_exited.connect(_focus_changed.bind(false))
 	get_window().focus_entered.connect(_focus_changed.bind(true))
 	_show_menu()
@@ -83,6 +87,11 @@ func _input(event: InputEvent) -> void:
 			ability_pending = true
 			requires_release = false
 		return
+	var back_pressed: bool = event.is_action_pressed(&"ui_cancel") or (
+		event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B)
+	if lab == null and back_pressed and menu.back_from_front():
+		get_viewport().set_input_as_handled()
+		return
 	if lab != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5:
 		get_viewport().set_input_as_handled()
 		_close_lab()
@@ -98,7 +107,7 @@ func _select(index: int) -> void:
 		else:
 			_show_menu(menu.focused_offer, true)
 		return
-	if index == 5 and (paused or state.run.phase in [Run.Phase.SHOP, Run.Phase.LEVEL, Run.Phase.WON, Run.Phase.LOST]):
+	if index == 5 and (paused or state.run.phase in [Run.Phase.SHOP, Run.Phase.LEVEL, Run.Phase.WON, Run.Phase.LOST, Run.Phase.ABORTED]):
 		stats_open = true
 		menu.show_stats(state)
 		return
@@ -106,19 +115,12 @@ func _select(index: int) -> void:
 		_set_paused(false)
 		if index == 1:
 			_record_progress(Progress.Outcome.ABORTED)
-			state.run.phase = Run.Phase.START
+			state.run.phase = Run.Phase.ABORTED
 			_show_menu()
 		return
 	match state.run.phase:
 		Run.Phase.START:
-			if index == 3:
-				_open_lab()
-				return
-			var run_seed: int = menu.get_run_seed()
-			if run_seed < 0:
-				return
-			menu.seed_text = str(run_seed)
-			_prepare_run(index as Fighter.Kind, run_seed)
+			return
 		Run.Phase.FILM:
 			if state.begin_scene(index):
 				_center_camera()
@@ -137,11 +139,19 @@ func _select(index: int) -> void:
 					state.apply_card(state.run.buy(index, state.health < state.max_health))
 					_show_menu(index)
 					return
-		Run.Phase.WON, Run.Phase.LOST:
-			if index == 0:
-				start_character_run(state.character.id, state.run.seed_value, state.run.difficulty)
-			else:
-				state.run.phase = Run.Phase.START
+		Run.Phase.WON, Run.Phase.LOST, Run.Phase.ABORTED:
+			match index:
+				0:
+					if state.run.standalone_tape:
+						start_endless_tape(state.character.id, state.run.seed_value)
+					else:
+						start_character_run(state.character.id, state.run.seed_value, state.run.difficulty)
+				6:
+					if continue_endless():
+						return
+				_:
+					state.run.phase = Run.Phase.START
+					menu.reset_front()
 	_show_menu()
 
 func _prepare_run(fighter: Fighter.Kind, run_seed: int) -> void:
@@ -150,12 +160,30 @@ func _prepare_run(fighter: Fighter.Kind, run_seed: int) -> void:
 func start_character_run(id: StringName, run_seed: int, tier: Run.Difficulty.Tier) -> bool:
 	if not progress.is_character_unlocked(id) or not progress.is_difficulty_unlocked(tier):
 		return false
-	if state.run.phase not in [Run.Phase.START, Run.Phase.WON, Run.Phase.LOST]:
+	if state.run.phase not in [Run.Phase.START, Run.Phase.WON, Run.Phase.LOST, Run.Phase.ABORTED]:
 		_record_progress(Progress.Outcome.ABORTED)
 	var character: State.Content.Character = State.Content.find_character(id)
+	progress.newly_earned.clear()
 	state.prepare(character.archetype, run_seed, Profile.Kind.GRAND, tier, id, progress.unlocked_rewards())
 	_center_camera()
 	return true
+
+func start_endless_tape(id: StringName, run_seed: int) -> bool:
+	if not progress.is_endless_unlocked() or not start_character_run(id, run_seed, Run.Difficulty.Tier.FINAL_CUT):
+		return false
+	state.run.enable_standalone_tape()
+	return true
+
+func _start_from_menu(id: StringName, seed_value: int, tier: Run.Difficulty.Tier, tape: bool) -> void:
+	if (start_endless_tape(id, seed_value) if tape else start_character_run(id, seed_value, tier)):
+		menu.seed_text = str(seed_value)
+		_show_menu()
+
+func _quit_game(force: bool) -> void:
+	if force or progress.save() == OK:
+		get_tree().quit()
+	else:
+		_show_menu()
 
 func continue_endless() -> bool:
 	if not state.run.can_continue_endless() or _record_progress(Progress.Outcome.WON) != OK:
@@ -172,7 +200,7 @@ func _record_progress(outcome: Progress.Outcome) -> Error:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		var phase: Run.Phase = state.run.phase
-		if phase not in [Run.Phase.START, Run.Phase.WON, Run.Phase.LOST]:
+		if phase not in [Run.Phase.START, Run.Phase.WON, Run.Phase.LOST, Run.Phase.ABORTED]:
 			_record_progress(Progress.Outcome.ABORTED)
 		else:
 			progress.save()
@@ -190,7 +218,7 @@ func _show_menu(offer_index: int = 0, return_from_stats: bool = false) -> void:
 	menu.show_phase(state, offer_index, return_from_stats)
 
 func _open_lab() -> void:
-	menu.seed_text = menu.seed_field.text
+	menu.remember_seed()
 	menu.hide()
 	lab = LAB_SCENE.instantiate()
 	add_child(lab)

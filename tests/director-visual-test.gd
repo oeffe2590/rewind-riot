@@ -14,6 +14,7 @@ var game: Director
 var capture_directory: String
 var camera_only: bool
 var preview_only: bool
+var front_only: bool
 var failures: int
 var held: Dictionary[Key, bool] = {}
 var captured_elite: bool
@@ -24,21 +25,27 @@ var final_wave_peak: Vector2i
 
 func _initialize() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
-	if DisplayServer.get_name() == "headless" or arguments.size() not in [1, 2] or (arguments.size() == 2 and arguments[1] not in ["camera", "preview"]):
-		printerr("Usage: graphical Godot --script res://tests/director-visual-test.gd -- OUTPUT_DIR [camera|preview]")
+	if DisplayServer.get_name() == "headless" or arguments.size() not in [1, 2] or (arguments.size() == 2 and arguments[1] not in ["camera", "preview", "front"]):
+		printerr("Usage: graphical Godot --script res://tests/director-visual-test.gd -- OUTPUT_DIR [camera|preview|front]")
 		quit(2)
 		return
 	capture_directory = arguments[0]
 	camera_only = arguments.size() == 2 and arguments[1] == "camera"
 	preview_only = arguments.size() == 2 and arguments[1] == "preview"
+	front_only = arguments.size() == 2 and arguments[1] == "front"
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	call_deferred("_run")
 
 func _run() -> void:
 	game = SCENE.instantiate()
-	game.progression_path = ""
+	game.progression_path = "user://visual-%s.json" % Crypto.new().generate_random_bytes(8).hex_encode() if front_only else ""
 	root.add_child(game)
 	await _focus_game()
+	if front_only:
+		await _test_front_menu()
+		print("Director graphical front menu: %d failures." % failures)
+		quit(1 if failures else 0)
+		return
 	if camera_only:
 		await _test_camera()
 		print("Director graphical camera acceptance: %d failures." % failures)
@@ -57,11 +64,12 @@ func _run() -> void:
 	_press(KEY_F5)
 	await process_frame
 	_check(game.lab == null and game.menu.visible, "F5 returns to the cast menu")
+	await _open_echo_form()
 	game.menu.seed_field.text = "xyz"
-	await _click(game.menu.buttons[0])
+	await _click(_button_named("Run starten"))
 	_check(game.state.run.phase == Run.Phase.START and game.menu.seed_error.visible, "Invalid nonempty seed stays visible")
 	game.menu.seed_field.text = "2590"
-	await _click(game.menu.buttons[0])
+	await _click(_button_named("Run starten"))
 	_check(game.state.run.seed_value == 2590 and game.state.profile == Profile.Kind.GRAND, "Mouse confirms Echo and exact Grand seed")
 	await _capture("02-filmwahl.png")
 	await _click(game.menu.buttons[_film()])
@@ -379,16 +387,208 @@ func _find_label(node: Node, value: String) -> Label:
 			return label
 	return null
 
+func _button_named(text: String) -> Button:
+	for button: Button in game.menu.buttons:
+		if button.text == text:
+			return button
+	_check(false, "Menu button exists: " + text)
+	return game.menu.buttons[0]
+
+func _open_echo_form() -> void:
+	await _click(_button_named("Spielen"))
+	await _click(game.menu.buttons[0])
+	await _click(_button_named("Kampagne wählen"))
+
+func _test_front_menu() -> void:
+	var state: State = game.state
+	var profile_path: String = game.progression_path
+	_check(not game.progress.is_character_unlocked(State.Content.GUEST_ID), "A fresh display profile keeps the mystery locked")
+	await _capture("32-hauptmenue.png")
+	await _click(_button_named("Spielen"))
+	_check(game.menu.buttons.size() >= 5 and not _has_text(game.menu.surface, "Vera")
+		and not _has_text(game.menu.surface, "Slingshot"), "Cast contains the black VHS without a name or skill")
+	await _capture("33-besetzung-mystery.png")
+	await _click(game.menu.buttons[3])
+	_check(_has_text(game.menu.surface, "Fortschritt 0 / 25") and not _has_text(game.menu.surface, "Vera"),
+		"Locked detail only shows the requirement and progress")
+	await _capture("34-mystery-bedingung.png")
+	await _joy(JOY_BUTTON_B)
+	await _click(game.menu.buttons[0])
+	await _click(_button_named("Kampagne wählen"))
+	await _click(game.menu.buttons[1])
+	_check(_button_named("Run starten").disabled and _has_text(game.menu.surface, "Sieger auf I: 0 / 1"),
+		"Locked difficulty details are inspectable without allowing a run")
+	await _capture("35-stufenwahl-gesperrt.png")
+	await _click(game.menu.buttons[0])
+	game.menu.seed_field.text = "2590"
+	await _click(_button_named("Run starten"))
+	await _click(game.menu.buttons[0])
+	game.set_physics_process(false)
+	var opening_title: String = state.run.film.title
+	var waypoint: int
+	while state.run.phase == Run.Phase.PLAY and state.kills < 25:
+		var offset: Vector2 = _route_point(waypoint) - state.player_position
+		if offset.length() < 23:
+			waypoint = (waypoint + 1) % ROUTE.size()
+			offset = _route_point(waypoint) - state.player_position
+		state.step(Vector2(signf(offset.x) if absf(offset.x) > 15.0 else 0.0,
+			signf(offset.y) if absf(offset.y) > 15.0 else 0.0).limit_length(), Vector2.ZERO)
+	if state.run.phase != Run.Phase.PLAY and state.kills < 25:
+		game._show_menu()
+		while state.run.phase == Run.Phase.LEVEL:
+			await _click(game.menu.offer_buttons[0])
+			await _click(game.menu.confirm_button)
+		await _click(game.menu.footer_buttons[2])
+		await _click(game.menu.buttons[0])
+		waypoint = 0
+		while state.run.phase == Run.Phase.PLAY and state.kills < 25:
+			var offset: Vector2 = _route_point(waypoint) - state.player_position
+			if offset.length() < 23:
+				waypoint = (waypoint + 1) % ROUTE.size()
+			state.step(offset.normalized(), Vector2.ZERO)
+	_check(state.kills >= 25 and state.run.phase == Run.Phase.PLAY, "Normal Grand combat earns the mystery unlock")
+	_press(KEY_ESCAPE)
+	await _click(game.menu.buttons[2])
+	_check(state.run.phase == Run.Phase.ABORTED and _has_text(game.menu.surface, "Neue VHS"),
+		"Returning from combat reveals the earned VHS on its own summary")
+	await _capture("36-vhs-enthuellung.png")
+	root.remove_child(game)
+	game.queue_free()
+	game = SCENE.instantiate()
+	game.progression_path = profile_path
+	root.add_child(game)
+	await _focus_game()
+	state = game.state
+	game.set_physics_process(false)
+	_check(game.progress.is_character_unlocked(State.Content.GUEST_ID) and game.progress.snapshot()["stats"]["runs"] == 1,
+		"Game reload reads the legitimately unlocked guest and does not repeat the run")
+	await _click(_button_named("Collection"))
+	await _click(game.menu.buttons[11])
+	_check(game.menu.front_page == Director.Menu.Page.CHARACTER and _has_text(game.menu.surface, "Slingshot"),
+		"Collection opens the newly discovered character and personal VHS shelf")
+	await _capture("37-collection-regal.png")
+	await _click(_button_named("Als Favorit merken"))
+	await _click(_button_named("Zurück"))
+	await _click(_button_named("Favoriten"))
+	_check(_has_text(game.menu.surface, "Vera"), "Favorites filter shows the selected unlocked VHS")
+	await _capture("38-collection-favorit.png")
+	await _click(_button_named("Movies"))
+	await _click(_button_named("Alle"))
+	await _capture("39-collection-movies.png")
+	await _click(_button_named(opening_title + "\nEntdeckt"))
+	_check(game.menu.front_page == Director.Menu.Page.ENTRY and _has_text(game.menu.surface, "Stunt auf Stufe I"),
+		"An actual discovered film opens a separate detail card")
+	await _capture("39b-collection-film-detail.png")
+	await _click(_button_named("Collection"))
+	await _click(_button_named("Enemies"))
+	await _capture("40-collection-enemies.png")
+	await _click(_button_named("Items"))
+	await _capture("41-collection-items.png")
+	await _click(_button_named("Hauptmenü"))
+	await _click(_button_named("Erfolge"))
+	_check(_has_text(game.menu.surface, "First Blood   25/25"), "Achievements render saved progress")
+	await _capture("42-erfolge.png")
+	await _click(_button_named("Hauptmenü"))
+	await _click(_button_named("Statistiken"))
+	await _capture("43-statistiken.png")
+	await _click(_button_named("Hauptmenü"))
+	await _click(_button_named("Spielen"))
+	await _click(game.menu.buttons[3])
+	await _click(_button_named("Kampagne wählen"))
+	game.menu.seed_field.text = "310"
+	await _click(_button_named("Run starten"))
+	await _click(game.menu.buttons[0])
+	_check(state.is_slingshot() and state.run.seed_value == 310, "Unlocked guest starts a seeded run through the normal controls")
+	await _capture("44-mystery-spielbar.png")
+	await _test_front_finale()
+
+func _test_front_finale() -> void:
+	var state: State = game.state
+	for tier: int in range(Run.Difficulty.Tier.FINAL_CUT):
+		for index: int in range(Run.Difficulty.REQUIRED_WINNERS[tier + 1]):
+			var report := State.Progress.Report.new()
+			report.token = "visual-tier-%d-cast-%d" % [tier, index]
+			report.character_id = State.Content.STARTING_IDS[index]
+			report.difficulty = tier as Run.Difficulty.Tier
+			report.outcome = State.Progress.Outcome.WON
+			report.completed = Run.WAVE_COUNT
+			report.wave = Run.WAVE_COUNT
+			game.progress.record(report)
+	_press(KEY_ESCAPE)
+	await _click(game.menu.buttons[2])
+	await _click(_button_named("Hauptmenü"))
+	await _open_echo_form()
+	await _click(game.menu.buttons[5])
+	_check(_has_text(game.menu.surface, "Final Cut in W10 besiegen") and not _button_named("Run starten").disabled,
+		"Final Cut shows its required objective before starting")
+	await _capture("45-final-cut-pflichtziel.png")
+	game.menu.seed_field.text = "2590"
+	await _click(_button_named("Run starten"))
+	state.run.wave = Run.WAVE_COUNT - 1
+	await _click(game.menu.buttons[0])
+	state.spawns_enabled = false
+	state.run.wave_tick = 300
+	state.elite.update(state, state.run.wave_tick)
+	state.elite.enemy.position = state.player_position + Vector2(192, -49)
+	state.elite.winding_up = true
+	state.elite.strike_tick = state.tick + 36
+	state.elite.strike_direction = Vector2.LEFT
+	await _capture("46-final-cut-arena.png")
+	state.run.wave_tick = Run.WAVE_TICKS - 1
+	game._physics_process(State.STEP_SECONDS)
+	_check(_has_text(game.menu.surface, "Das Finale blieb unbezwungen."), "Timer loss explains the unfinished finale")
+	await _capture("47-final-cut-niederlage.png")
+	await _click(game.menu.buttons[0])
+	state.run.wave = Run.WAVE_COUNT - 1
+	await _click(game.menu.buttons[0])
+	state.spawns_enabled = false
+	state.run.wave_tick = 300
+	state.elite.update(state, state.run.wave_tick)
+	state._knock_enemy(state.elite.enemy, Vector2.ZERO, state.elite.enemy.health)
+	state.run.wave_tick = Run.WAVE_TICKS - 1
+	game._physics_process(State.STEP_SECONDS)
+	_check(game.progress.is_endless_unlocked() and state.run.phase == Run.Phase.WON,
+		"Winning W10 saves the result and shows the new Tape action")
+	await _capture("48-final-cut-sieg.png")
+	await _click(_button_named("Endless Tape"))
+	while state.run.phase == Run.Phase.LEVEL:
+		await _click(game.menu.offer_buttons[0])
+		await _click(game.menu.confirm_button)
+	await _click(game.menu.footer_buttons[2])
+	await _capture("49-endless-encore.png")
+	await _click(game.menu.buttons[0])
+	_check(state.wave == 11 and state.run.is_endless, "Continuing from the result really starts W11")
+	_press(KEY_ESCAPE)
+	await _click(game.menu.buttons[2])
+	await _click(_button_named("Hauptmenü"))
+	await _open_echo_form()
+	await _click(_button_named("Endless Tape"))
+	_check(state.run.standalone_tape and state.run.phase == Run.Phase.FILM,
+		"An already unlocked tape is reachable from later new runs")
+
+func _has_text(node: Node, fragment: String) -> bool:
+	if (node is Label or node is Button) and fragment in node.text:
+		return true
+	for child: Node in node.get_children():
+		if _has_text(child, fragment):
+			return true
+	return false
+
 func _test_camera() -> void:
 	var state: State = game.state
 	var viewport: Rect2 = Camera.VIEWPORT
 	_check(root.size == Vector2i(1280, 720), "The unchanged 2× window is used")
-	_check(game.menu.buttons.size() == 5 and game.menu.buttons[0].has_focus(), "Cast has focus and no map controls")
-	await _capture("01-besetzung.png")
+	_check(game.menu.buttons[0].has_focus(), "Main menu initially focuses Play")
+	await _joy(JOY_BUTTON_A)
+	await _capture("01-besetzung-2x.png")
 	await _joy(JOY_BUTTON_DPAD_RIGHT)
 	_check(game.menu.buttons[1].has_focus(), "Gamepad D-pad reaches Knox")
 	await _joy(JOY_BUTTON_DPAD_LEFT)
+	await _joy(JOY_BUTTON_A)
+	_check(game.menu.front_page == Director.Menu.Page.CHARACTER, "Gamepad opens personal VHS details")
+	await _joy(JOY_BUTTON_A)
 	game.menu.seed_field.text = "2590"
+	_button_named("Run starten").grab_focus()
 	await _joy(JOY_BUTTON_A)
 	_check(state.profile == Profile.Kind.GRAND and state.run.seed_value == 2590, "Gamepad A starts the selected cast on Grand")
 	var offers: Array[Run.Catalog.Card] = state.run.offers.duplicate()
@@ -469,13 +669,16 @@ func _test_camera() -> void:
 		"Replay starts at the same camera origin")
 	_press(KEY_ESCAPE)
 	await _click(game.menu.buttons[2])
-	_check(game.menu.seed_field.text == "2590" and game.menu.buttons[0].has_focus(), "Same figure and seed return to cast")
+	_check(state.run.phase == Run.Phase.ABORTED, "Abort opens the run summary")
+	await _click(_button_named("Hauptmenü"))
+	_check(game.menu.seed_text == "2590" and game.menu.buttons[0].has_focus(), "Home retains the last seed")
 	_press(KEY_F1)
 	_check(game.lab != null and not game.stage.visible and not game.hud.visible, "F1 opens the isolated lab")
 	_press(KEY_F5)
-	_check(game.lab == null and game.menu.visible and game.menu.seed_field.text == "2590", "F5 returns to the same cast form")
-	await _click(game.menu.buttons[3])
-	await _click(game.menu.buttons[0])
+	_check(game.lab == null and game.menu.visible and game.menu.seed_text == "2590", "F5 returns without changing the seed")
+	await _open_echo_form()
+	await _click(_button_named("Seed leeren"))
+	await _click(_button_named("Run starten"))
 	_check(state.run.seed_value > 0 and game.menu.seed_text == str(state.run.seed_value), "Clear seed starts a fresh random run")
 
 func _drive(key: Key, steps: int) -> void:

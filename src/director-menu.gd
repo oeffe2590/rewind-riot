@@ -89,28 +89,6 @@ func show_phase(state: Director, offer_index: int = 0, return_from_stats: bool =
 	_reset()
 	var run: Run = state.run
 	match run.phase:
-		Run.Phase.START:
-			_heading("Besetzung wählen", Profile.summary(Profile.Kind.GRAND) + "   /   Zehn Wellen à 30 Sekunden")
-			_button("Echo\nTime Fracture\n\nKopien überladen", 0, Rect2(22, 126, 190, 123))
-			_button("Knox\nControlled Chaos\n\nLawinen schieben", 1, Rect2(225, 126, 190, 123))
-			_button("Roxy\nBreaking Point\n\nLeine unter Zug halten", 2, Rect2(428, 126, 190, 123))
-			seed_field = LineEdit.new()
-			seed_field.position = Vector2(22, 282)
-			seed_field.size = Vector2(219, 36)
-			seed_field.placeholder_text = "Seed (leer = zufällig)"
-			seed_field.text = seed_text
-			seed_field.max_length = 9
-			surface.add_child(seed_field)
-			seed_error = _caption("Seed muss aus Ziffern bestehen.", Rect2(22, 321, 300, 24), 12, Color("#f07079"))
-			seed_error.hide()
-			seed_field.text_changed.connect(func(_value: String) -> void: seed_error.hide())
-			var random_seed: Button = _button("Seed leeren", -1, Rect2(252, 282, 163, 36))
-			random_seed.pressed.connect(func() -> void:
-				seed_field.clear()
-				buttons[state.fighter].grab_focus())
-			_button("F1 · Variantenlabor", 3, Rect2(429, 282, 189, 36))
-			buttons[state.fighter].grab_focus()
-			return
 		Run.Phase.FILM:
 			_heading("Film wählen", "Welle %s   ·   Filmreihen %d / %d   ·   Gefahr gilt eine Welle" %
 				[run.wave_label(run.wave + 1), run.stunts.size(), Run.FILM_SLOTS])
@@ -128,17 +106,6 @@ func show_phase(state: Director, offer_index: int = 0, return_from_stats: bool =
 		Run.Phase.LEVEL, Run.Phase.SHOP:
 			_show_decision(state, offer_index, return_from_stats)
 			return
-		Run.Phase.WON, Run.Phase.LOST:
-			_heading("Im Kasten!" if run.phase == Run.Phase.WON else "Dreh abgebrochen",
-				"%s   ·   %s   ·   Welle %s   ·   Seed %d" % [state.character.title, Profile.summary(state.profile), run.wave_label(), run.seed_value])
-			_caption("%d Kills   ·   %d EP   ·   Level %d   ·   %d Credits" %
-				[state.kills, state.experience, run.level, run.credits], Rect2(22, 125, 596, 29), 17, INK)
-			var titles: PackedStringArray = _film_titles(run)
-			_caption("Stunts   " + "  /  ".join(titles), Rect2(22, 173, 596, 64), 13, MUTED)
-			_show_items(run, 241)
-			_button("Neustart · gleicher Seed", 0, Rect2(22, 272, 225, 44))
-			_button("Werte und Ausrüstung", 5, Rect2(253, 272, 166, 44))
-			_button("Besetzung wählen", 1, Rect2(425, 272, 193, 44))
 	for button: Button in buttons:
 		if not button.disabled:
 			button.grab_focus()

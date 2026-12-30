@@ -1,16 +1,16 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut der v0.10-Entwicklung führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.10 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
 
 ## Director’s Cut starten
 
 Unter Linux im Projektordner `./run-local` ausführen. Alternativ den passenden x86_64-Export öffnen. Der Starter verwendet Godot 4.8 Standard. In einem frischen Checkout kann `REWIND_GODOT` auf die [offizielle portable Godot-4.8-Binärdatei](https://godotengine.org/download/archive/4.8-stable/) zeigen. Im Godot-Editor startet F5 den Director’s Cut.
 
-Wähle eine Figur und einen der drei Startfilme. Der Director’s Cut spielt auf **Grand (864 × 432)**. Der 608 × 258 Welteinheiten große Ausschnitt folgt der Figur mit leichtem Vorlauf und hält an den Außenwänden. Das HUD bleibt am Bildschirmrand stehen.
+Öffne **Spielen**, wähle eine Figur und danach **Kampagne wählen**. Starte mit **I · The Original** und wähle einen der drei Startfilme. Ein leeres Seed-Feld erzeugt einen Zufallsseed. Die folgenden Stufen werden nach Siegen mit verschiedenen Figuren auf der direkten Vorgängerstufe global frei. Das persönliche VHS-Regal zeigt nur deine tatsächlichen Abschlüsse für diese Figur. Der Director’s Cut spielt auf **Grand (864 × 432)**. Der 608 × 258 Welteinheiten große Ausschnitt folgt der Figur mit leichtem Vorlauf und hält an den Außenwänden. Das HUD bleibt am Bildschirmrand stehen.
 
 Randpfeile zeigen drohende Treffer aus dem Bereich außerhalb des Ausschnitts. Orange markiert angekündigte Angriffe, Rot bereits aktive Gefahren. Pro Rand wird die dringendste Gefahr angezeigt, insgesamt höchstens zwei.
 
-**Neustart · gleicher Seed** im Abspann startet erneut mit derselben Figur und demselben Seed. Nach der Rückkehr zur Besetzung stehen die letzte Figur und der letzte Seed bereit. **Seed leeren** lässt die nächste Figurenauswahl einen Zufallsseed ziehen. Eine Eingabe mit bis zu neun Ziffern legt den Zufall für den nächsten Run fest.
+**Neustart · gleicher Seed** im Abspann startet erneut mit derselben Figur und demselben Seed. Bei der nächsten Figurenauswahl stehen die letzte Figur und der letzte Seed bereit. **Seed leeren** lässt die nächste Figurenauswahl einen Zufallsseed ziehen. Eine Eingabe mit bis zu neun Ziffern legt den Zufall für den nächsten Run fest.
 
 Jede Filmkarte nennt die Gefahr für die nächste Welle und den Stunt für den Rest des Runs. Eine Premiere belegt einen von vier Filmplätzen. Eine Fortsetzung erhöht die eigene Reihe von I auf II oder von II auf III. Jede Stufe verstärkt den Stunt und die Gefahr für diese Welle. Die Filmwahl bietet bei freien Plätzen neue Reihen und verfügbare Fortsetzungen. Sind alle Plätze belegt, stehen nur Fortsetzungen der eigenen Reihen zur Wahl. Sind alle vier Reihen voll ausgebaut, spielt ein **Encore** eine weitere Szene mit Gefahr auf Stufe III. Die vier bisherigen Stunts behalten ihre Stufen.
 
@@ -26,6 +26,10 @@ Jede Filmkarte nennt die Gefahr für die nächste Welle und den Stunt für den R
 - **Echo – Time Fracture.** Überladen liefert zusätzliche Zeitkopien. An der roten Spur Schaden austeilen und quer zu ihr ausweichen.
 - **Knox – Controlled Chaos.** Mit Anlauf sammeln und scharf abbiegen. An die Flanke zum Umlenken, von hinten zum Beschleunigen. Die rote Front stößt Knox zurück. Zusammenstoßende Lawinen explodieren.
 - **Roxy – Breaking Point.** Die Fähigkeit halten, um die Kugel zu verankern. Wenn die Anzeige grün wird, loslassen, um den Angriff zu verstärken. Die Markierung zeigt die aktuelle Zugschwelle. On the Edge senkt sie von 48 % auf 32 %. Bei voller Spannung schießt die Kugel über Roxy hinaus.
+
+**Collection** zeigt Besetzung, Filme, Items und Gegner. Erobere neue Einträge durch Spielen der Filme, Käufe und besiegte Gegner. Favoriten lassen sich auf den jeweiligen Karten merken. **Erfolge** zeigt Bedingungen, Fortschritt und Belohnungen. Eine Mystery-VHS bleibt bis zur Enthüllung anonym. **Statistiken** zeigt Runs, Siege, Kills und die höchste erreichte Endless-Welle. Fortschritt wird auch bei Niederlage oder Abbruch im lokalen Benutzerprofil gespeichert.
+
+**Final Cut** verlangt den Sieg über die Finale-Elite in W10 und das Überleben der Welle. Nach dem ersten VI-Sieg kannst du mit deinem Build ab W11 weiterspielen oder später **Endless Tape** von Beginn an mit Final-Cut-Druck starten.
 
 Kills zahlen Credits aus. Blaue Kristalle liefern EP, wenn die Figur nah genug vorbeiläuft. Der CUT stoppt den Kampf. Bei einem Level-Up und in der Videothek stehen die Angebote links und der Vergleich **Jetzt → Danach** rechts. Klicke eine Karte an oder bewege den Fokus mit Pfeiltasten bzw. Steuerkreuz. Erst **Kaufen** oder **Upgrade wählen** bestätigt die Entscheidung. Rechts vom Angebot erreichst du die Bestätigung. Rechts von der Bestätigung erreichst du den Vergleich zum Scrollen. Mit der Maus scrollst du direkt über dem Text. Über **Zur Filmwahl** kannst du den Shop jederzeit verlassen. Nach Welle 10 zeigt der Abspann den Run und seinen Seed.
 
@@ -69,11 +73,11 @@ Die Videothek zieht drei Karten pro Auslage passend zur Figur und zum Seed. Spez
 - **Überleben:** Stunt Vest gibt 1/2/3/4 maximale und aktuelle LP, First Aid heilt bis zu 3/4/5/7 LP. Second Wind gewinnt bei jedem späteren CUT 2 LP mehr zurück und kostet 6 Lauftempo.
 - **Offensive:** Reckless Cut stärkt die Hauptwaffe wie Hard Cut und kostet Knox einen maximalen LP, Echo und Roxy zwei. Echos Basisschuss beginnt bei 0,72 LP, jeder Kopienplatz übernimmt 62 % des vorherigen. Überladen bringt vorübergehend eine zusätzliche Kopie. Knox hält Schwung durch Anlauf, Umlenken und Anschieben von hinten. Schwung vergrößert den Explosionsradius. Erfolgreiches Umlenken oder Anschieben schützt kurz. Mit Hard Cut oder Reckless Cut schützt auch ein schwungvoller Aufprall mit Gefangenen. Entkommene Gegner brauchen Abstand, bevor du sie wieder fangen kannst.
 
-Erprobte Grand-Seeds sind **Echo 2590**, **Knox 177245612** und **Roxy 310**. Mit **Echo 2590** kannst du im ersten Shop **Reckless Cut** ansehen. Bei 10/10 LP ohne Schadens-Upgrade zeigt der Vergleich 0,72 → 0,96 LP pro Originalschuss, 0,45 → 0,60 und 0,28 → 0,37 für die beiden regulären Kopien sowie 10/10 → 8/8 LP. Kontostand und Kaufmöglichkeit hängen von deinem Lauf ab. Die [Abnahme v0.9](docs/development.md#abnahme-v09) dokumentiert die geprüften Abläufe.
+Erprobte Grand-Seeds sind **Echo 2590**, **Knox 177245612** und **Roxy 310**. Mit **Echo 2590** kannst du im ersten Shop **Reckless Cut** ansehen. Bei 10/10 LP ohne Schadens-Upgrade zeigt der Vergleich 0,72 → 0,96 LP pro Originalschuss, 0,45 → 0,60 und 0,28 → 0,37 für die beiden regulären Kopien sowie 10/10 → 8/8 LP. Kontostand und Kaufmöglichkeit hängen von deinem Lauf ab. Die [Abnahme v0.10](docs/development.md#abnahme-v010) dokumentiert die aktuellen Prüfungen.
 
 ## Figuren und Varianten im Labor vergleichen
 
-F1 auf der Besetzung öffnet das separate v0.4-Variantenlabor. F5 oder der Button am unteren Rand wechselt aus dem Labor zur Besetzung.
+F1 im Hauptmenü oder in der Besetzung öffnet das separate v0.4-Variantenlabor. F5 oder der Button am unteren Rand wechselt aus dem Labor zur Besetzung.
 
 F3 und F4 starten die neuen Varianten direkt mit demselben Seed und den aktuellen Laborwerten. F2 kehrt zur gewählten Echo-Variante zurück. Das Labor bleibt bei der Figurenauswahl pausiert und merkt sich die zuletzt ausgewählte Variante jeder Figur. 1–5 öffnen die Vergleichsvarianten, 6 wählt Pile-Up oder Clothesline. Ein Variantenwechsel setzt den Spezialzustand zurück. Beim Eingeben eines Laborwerts gehören die Ziffern dem Eingabefeld.
 
@@ -153,7 +157,7 @@ capture_directory="$(mktemp -d)"
 Der grafische Test braucht eine lokale Anzeige. Geprüfte Plattformen und Lastmessungen stehen im [Prüfprotokoll](docs/development.md). Die Exportvorgaben sind für Linux und Windows x86_64 ausgelegt. Mit den passenden Standard-Exportvorlagen im Godot-Datenpfad bauen sie Einzeldateien mit eingebetteten Spieldaten.
 
 ```bash
-mkdir -p build/linux build/windows
-./run-local --headless --export-release "Linux x86_64" build/linux/rewind-riot.x86_64
-./run-local --headless --export-release "Windows x86_64" "build/windows/Rewind Riot.exe"
+mkdir -p build/v0.10-test/linux build/v0.10-test/windows
+./run-local --headless --export-release "Linux x86_64" build/v0.10-test/linux/rewind-riot.x86_64
+./run-local --headless --export-release "Windows x86_64" "build/v0.10-test/windows/Rewind Riot.exe"
 ```

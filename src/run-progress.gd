@@ -3,7 +3,7 @@ extends RefCounted
 const Content = preload("res://src/run-content.gd")
 const Difficulty = preload("res://src/run-difficulty.gd")
 const DEFAULT_PATH: String = "user://progression.json"
-const VERSION: int = 1
+const VERSION: int = 2
 const MAX_FILE_BYTES: int = 1024 * 1024
 const REPORT_HISTORY: int = 96
 
@@ -19,8 +19,10 @@ class Report:
 	var kills: int
 	var credits: int
 	var no_shop: bool
+	var standalone_tape: bool
 	var films: PackedStringArray
 	var items: PackedStringArray
+	var enemies: PackedStringArray
 	var metrics: Dictionary[StringName, int] = {}
 
 var data: Dictionary = _fresh()
@@ -50,11 +52,13 @@ func load_from(path: String = DEFAULT_PATH) -> Error:
 		may_save = false
 		last_error = ERR_UNAVAILABLE
 		return last_error
-	if _is_valid(primary):
+	var previous_version: Variant = primary.get("version")
+	if _is_valid(_upgrade(primary)):
 		data = primary
+		needs_save = previous_version != VERSION
 		return OK
 	var backup: Dictionary = _read(path + ".bak") if backup_exists else {}
-	if _is_valid(backup):
+	if _is_valid(_upgrade(backup)):
 		data = backup
 		using_backup = true
 		needs_save = true
@@ -68,6 +72,7 @@ func save() -> Error:
 		return last_error
 	if save_path.is_empty() or not needs_save:
 		needs_save = false
+		last_error = OK
 		return OK
 	var temporary: String = save_path + ".new"
 	var pending: FileAccess = FileAccess.open(temporary, FileAccess.WRITE)
@@ -109,11 +114,22 @@ func record(report: Report) -> Error:
 		seen.pop_front()
 	var stats: Dictionary = data["stats"]
 	stats["kills"] = int(stats.get("kills", 0)) + report.kills
-	if report.outcome != Outcome.ENDLESS:
+	var character_key: String = String(report.character_id)
+	var roster_stats: Dictionary = data["castStats"]
+	var individual: Dictionary = roster_stats.get(character_key, {})
+	if report.outcome != Outcome.ENDLESS or report.standalone_tape:
 		stats["runs"] = int(stats.get("runs", 0)) + 1
+		individual["runs"] = int(individual.get("runs", 0)) + 1
+	if report.outcome != Outcome.ENDLESS:
 		var results: Array[String] = ["wins", "losses", "abandoned"]
 		var key: String = results[report.outcome]
 		stats[key] = int(stats.get(key, 0)) + 1
+		individual[key] = int(individual.get(key, 0)) + 1
+	elif report.standalone_tape:
+		stats["tapes"] = int(stats.get("tapes", 0)) + 1
+		individual["tapes"] = int(individual.get("tapes", 0)) + 1
+	individual["kills"] = int(individual.get("kills", 0)) + report.kills
+	roster_stats[character_key] = individual
 	var character_records: Dictionary = data["records"]
 	var name_key: String = String(report.character_id)
 	var record_data: Dictionary = character_records.get(name_key, {})
@@ -129,6 +145,8 @@ func record(report: Report) -> Error:
 		data["films"][id] = true
 	for id: String in report.items:
 		data["items"][id] = true
+	for id: String in report.enemies:
+		data["enemies"][id] = true
 	if report.outcome == Outcome.WON:
 		var shelf: Dictionary = data["shelf"]
 		var tier_key: String = str(report.difficulty)
@@ -180,6 +198,29 @@ func has_achievement(id: StringName) -> bool:
 func achievement_progress(id: StringName) -> int:
 	return int(data["progress"].get(String(id), 0))
 
+func character_stats(id: StringName) -> Dictionary:
+	return data["castStats"].get(String(id), {}).duplicate()
+
+func is_discovered(category: String, id: StringName) -> bool:
+	if category == "items" and id in [&"time_stabilizer", &"shock_absorber"] and data["items"].has("stability"):
+		return true
+	return category in ["films", "items", "enemies"] and data[category].has(String(id))
+
+func is_favorite(category: String, id: StringName) -> bool:
+	return data["favorites"].has(category + "/" + String(id))
+
+func toggle_favorite(category: String, id: StringName) -> Error:
+	var allowed: bool = is_character_unlocked(id) if category == "cast" else is_discovered(category, id)
+	if not allowed:
+		return ERR_UNAUTHORIZED
+	var key: String = category + "/" + String(id)
+	if is_favorite(category, id):
+		data["favorites"].erase(key)
+	else:
+		data["favorites"][key] = true
+	needs_save = true
+	return save()
+
 func snapshot() -> Dictionary:
 	return data.duplicate(true)
 
@@ -210,7 +251,27 @@ func _update_achievements(report: Report) -> void:
 
 static func _fresh() -> Dictionary:
 	return {"version": VERSION, "stats": {}, "records": {}, "shelf": {}, "films": {}, "items": {},
-		"earned": {}, "progress": {}, "reports": []}
+		"earned": {}, "progress": {}, "reports": [], "castStats": {}, "enemies": {}, "favorites": {}}
+
+static func _upgrade(candidate: Dictionary) -> Dictionary:
+	if candidate.get("version") == 1:
+		candidate["version"] = VERSION
+		candidate["castStats"] = {}
+		candidate["enemies"] = {}
+		candidate["favorites"] = {}
+		# Older files saved successful difficulty marks but not aggregate runs per character.
+		if candidate.get("shelf") is Dictionary:
+			var roster_stats: Dictionary = candidate["castStats"]
+			for shelf: Variant in candidate["shelf"].values():
+				if not shelf is Array:
+					continue
+				for id: Variant in shelf:
+					if id is String:
+						var known: Dictionary = roster_stats.get(id, {})
+						known["wins"] = int(known.get("wins", 0)) + 1
+						known["runs"] = known["wins"]
+						roster_stats[id] = known
+	return candidate
 
 static func _read(path: String) -> Dictionary:
 	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
@@ -229,10 +290,10 @@ static func _is_valid(candidate: Dictionary) -> bool:
 	for token: Variant in candidate["reports"]:
 		if not token is String or token.is_empty() or token.length() > 96:
 			return false
-	for name: String in ["stats", "records", "shelf", "films", "items", "earned", "progress"]:
+	for name: String in ["stats", "records", "shelf", "films", "items", "earned", "progress", "castStats", "enemies", "favorites"]:
 		if not candidate.get(name) is Dictionary:
 			return false
-	for name: String in ["films", "items", "earned"]:
+	for name: String in ["films", "items", "earned", "enemies", "favorites"]:
 		for value: Variant in candidate[name].values():
 			if value != true:
 				return false
@@ -251,6 +312,9 @@ static func _is_valid(candidate: Dictionary) -> bool:
 			if not id is String or unique.has(id) or Content.find_character(StringName(id)) == null:
 				return false
 			unique[id] = true
+	for track: Variant in candidate["castStats"].values():
+		if not track is Dictionary or not track.values().all(_is_count):
+			return false
 	for file_records: Variant in candidate["records"].values():
 		if not file_records is Dictionary:
 			return false

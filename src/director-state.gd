@@ -28,6 +28,7 @@ var wave_took_damage: bool
 var run_metrics: Dictionary[StringName, int] = {}
 var discovered_films: PackedStringArray
 var discovered_items: PackedStringArray
+var discovered_enemies: PackedStringArray
 var surge_count_before: int
 var afterimages_before: int
 var profile: Profile.Kind = Profile.Kind.CLASSIC
@@ -205,10 +206,11 @@ func _reset_report_segment(previous_kills: int, previous_credits: int) -> void:
 	surge_count_before = 0
 	discovered_films.clear()
 	discovered_items.clear()
+	discovered_enemies.clear()
 	run_metrics.clear()
 
 func create_report(outcome: Progress.Outcome) -> Progress.Report:
-	if report_token.is_empty() or run.wave == 0 or (run.is_endless and run.wave <= Run.WAVE_COUNT):
+	if report_token.is_empty() or run.wave == 0 or (run.is_endless and not run.standalone_tape and run.wave <= Run.WAVE_COUNT):
 		return null
 	if (outcome == Progress.Outcome.WON and (run.phase != Run.Phase.WON or completed_waves != Run.WAVE_COUNT)) \
 			or (outcome == Progress.Outcome.LOST and run.phase != Run.Phase.LOST):
@@ -225,6 +227,8 @@ func create_report(outcome: Progress.Outcome) -> Progress.Report:
 	report.no_shop = run.purchases == 0 and run.paid_rerolls == 0
 	report.films = discovered_films.duplicate()
 	report.items = discovered_items.duplicate()
+	report.enemies = discovered_enemies.duplicate()
+	report.standalone_tape = run.standalone_tape
 	report.metrics = run_metrics.duplicate()
 	report.metrics[&"clean_waves"] = clean_waves
 	return report
@@ -307,8 +311,9 @@ func apply_card(card: Catalog.Card) -> void:
 	if card == null:
 		return
 	if card.price > 0:
-		if String(card.id) not in discovered_items:
-			discovered_items.append(String(card.id))
+		var discovery: String = String(Catalog.shop_discovery_id(card))
+		if discovery not in discovered_items:
+			discovered_items.append(discovery)
 	var loadout: Loadout = current_loadout()
 	loadout.apply_physical_effect(card, fighter)
 	health = loadout.health
@@ -535,6 +540,11 @@ func _grants_kill_reward(enemy: Enemy) -> bool:
 	return enemy.pattern != EnemyPattern.SHARD
 
 func _on_enemy_killed(enemy: Enemy) -> void:
+	var discovery: String = Enemies.discovery_id(enemy)
+	if enemy.pattern == EnemyPattern.ELITE and elite.current != null:
+		discovery = "finale" if elite.current.is_finale else ("bulldozer" if elite.current.style == Elite.Style.BULL else "sweeper")
+	if not discovery.is_empty() and discovery not in discovered_enemies:
+		discovered_enemies.append(discovery)
 	if not _grants_kill_reward(enemy):
 		return
 	pending_kills.append(enemy)

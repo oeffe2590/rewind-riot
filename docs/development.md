@@ -26,7 +26,9 @@ Der Director’s Cut startet Grand. `ArenaProfile` liefert die Weltgrenzen und d
 
 `DirectorWarnings` liest aus der Simulation aktive Flugbahnen und angekündigte Angriffe. Sie betrachtet höchstens 0,9 Sekunden vorausschauend und prüft, ob die Bahn nahe genug an die aktuelle Spielerposition führt. Pro Seite bleibt der dringendste Treffer, davon erscheinen höchstens zwei. Film und Elite liefern für Prognose und tatsächlichen Angriff dieselben Geschwindigkeiten und Winkel.
 
-## Entwicklung v0.10 · Grundbalance und Filmreihen
+## Abnahme v0.10
+
+### Grundbalance und Filmreihen
 
 `DirectorRun` verwaltet bis zu vier Filmreihen. Beim Szenenstart ersetzt eine Fortsetzung die bisherige Karte der Reihe im selben Platz. Gleichzeitig bestimmt die gewählte Karte die Gefahr für die aktuelle Welle. `FilmEffects` liest die aktiven Stufen für die dauerhaften Stunts und die Stufe der Szenenkarte für die Gefahr. Eine Szenengefahr endet beim CUT. Encore übernimmt die Stufe-III-Gefahr einer vorhandenen Reihe und lässt die vier Stuntkarten unverändert. Für vier vollständige Reihen sind mindestens zwölf reguläre Szenen nötig. Der Zehn-Wellen-Director prüft Encore deshalb mit einem vollständig belegten Testzustand.
 
@@ -48,9 +50,9 @@ Im ersten CUT hatte Echo vor Käufen im Mittel 10,31 statt 11,44 Credits. Roxys 
 
 Knox gewinnt mit den offensiven Strategien häufiger. In dieser Eingabematrix liegt die defensive Strategie weiter vorn. Die Ohne-Shop-Strategie von Echo verlor sechs ihrer früheren Siege netto. Die Messwerte gelten für die automatisierten Routen und Auswahlprioritäten.
 
-## Entwicklung v0.10 · Kampagnen und Fortschritt
+### Kampagnen und Fortschritt
 
-### Kampagnenregeln
+#### Kampagnenregeln
 
 Der Director startet weiterhin auf Grand. Die zehn Wellen dauern je 30 Sekunden. Schwierigkeit und Filmrang sind getrennte Run-Werte. Die Prozente beziehen sich auf Gegnerwerte von **The Original**. Bruchteile bei Gegner-LP verteilen sich über aufeinanderfolgende Spawns. Bruchteile eingehender Treffer sammeln sich bis zum nächsten vollen LP. Ein eigenverursachter Figurenrückschlag behält seine eigenen Werte. Größere Gegnerzahl erhöht Nachschubrate und Bestandsgrenze.
 
@@ -67,13 +69,28 @@ Ab III treten Veteranen mit stärkerem Anlauf oder breiterer angekündigter Salv
 
 Das Spiel sichert den VI-Sieg vor der optionalen Weiterfahrt. Der Einstieg in Endless öffnet den W10-CUT regulär mit verfügbaren Levelwahlen und Videothek. W11 und folgende erhöhen Gegnerdruck und verwenden Encore-Gefahren vorhandener Reihen. Die Stuntstufen im Regal des Runs bleiben erhalten. Bei einer späteren Niederlage oder einem Abbruch fließen die zusätzlich gespielten Wellen und erzielten Kills in die Endless-Bestwerte ein.
 
-### Speicher und Anbindung
+#### Speicher und Anbindung
 
-`RunProgress` lädt `user://progression.json` mit Schema-Version 1. Es prüft Datenstruktur und Wertebereiche und ersetzt die Hauptdatei erst nach erfolgreichem Schreiben der neuen Fassung. Bei beschädigter Hauptdatei kann die letzte gültige Fassung aus `progression.json.bak` geladen werden. Eine neuere Version oder eine beschädigte Fassung ohne gültige Sicherung bleibt auf der Festplatte erhalten. Der Aufrufer erhält den Fehler über `last_error`.
+`RunProgress` lädt `user://progression.json` mit Schema-Version 2. Bestehende Dateien der Version 1 werden übernommen. Persönliche Altsiege bleiben im Regal erhalten. Die früheren Zähler pro Figur waren in Version 1 nur aus den tatsächlichen Stufenabschlüssen ableitbar. Es prüft Datenstruktur und Wertebereiche und ersetzt die Hauptdatei erst nach erfolgreichem Schreiben der neuen Fassung. Bei beschädigter Hauptdatei kann die letzte gültige Fassung aus `progression.json.bak` geladen werden. Eine neuere Version oder eine beschädigte Fassung ohne gültige Sicherung bleibt auf der Festplatte erhalten. Der Aufrufer erhält den Fehler über `last_error`.
 
 `DirectorCut.start_character_run()` prüft die Freigabe von Figur und Kampagne. `DirectorCut.continue_endless()` prüft den Abschluss, sichert ihn und öffnet die Fortsetzung. Die Oberfläche kann globale Freigaben, persönliche Abschlüsse, Fortschritt, Bestwerte und Entdeckungen über `RunProgress` lesen. `character_name()` liefert bei der gesperrten Besetzung **Mystery**. Das Labor verwendet einen eigenen Zustand. Der Spiellauf meldet einen Abschluss, eine Niederlage oder einen Abbruch nach Szenenbeginn einmal pro Run. Der Endless-Abschnitt meldet seinen eigenen zusätzlichen Fortschritt. Ein ausgewählter Film zählt beim Szenenbeginn als entdeckt, ein Shopartikel beim Kauf.
 
-`RunContent` definiert Besetzung, Anforderungen und Belohnungen. Eine frühe Leistung öffnet eine Figur mit bewegungsbasierter Schleuder und aktivem Rückruf. Weitere Bedingungen schalten eigene Filme und Artikel für die Auslagen frei. Figurenwerte ändern sich durch die Ausrüstung im jeweiligen Run. Der Test `director-progression-test.gd` nutzt ein isoliertes Profil und prüft sowohl die Datenlogik als auch den normalen Director-Einstieg, den Speicherneustart und den W10-Sieg mit Endless-Fortsetzung. Die Auswahl der Stufen, die Collection-Ansicht und die Präsentation des neuen Abspanns gehören zur nächsten Etappe.
+`RunContent` definiert Besetzung, Anforderungen und Belohnungen. Eine frühe Leistung öffnet eine Figur mit bewegungsbasierter Schleuder und aktivem Rückruf. Weitere Bedingungen schalten eigene Filme und Artikel für die Auslagen frei. Figurenwerte ändern sich durch die Ausrüstung im jeweiligen Run. Der Test `director-progression-test.gd` nutzt ein isoliertes Profil und prüft sowohl die Datenlogik als auch den normalen Director-Einstieg, den Speicherneustart und den W10-Sieg mit Endless-Fortsetzung. Hauptmenü, Besetzung, Stufenwahl und Collection verwenden dieselbe lokale Freigabe. Die Collection filtert nach freien, gesperrten und favorisierten Karten. Ein Gegner wird nach seiner Niederlage entdeckt. Der Abspann zeigt neue Erfolge und gegebenenfalls die enthüllte VHS. Laden und Speichern melden Fehler im Hauptmenü und im Abspann. Ein bereits entsperrtes Endless Tape lässt sich in der Stufenwahl als frischer Run mit Final-Cut-Druck starten.
+
+### Lokale Abnahme und Testbuilds
+
+Die 3.098 Headless-Prüfungen und sechs Standard-Playthroughs bestanden. Davon decken 114 Fortschrittsprüfungen globale Freischaltungen, persönliche Lücken, aktuelle und alte Profile, Sicherungsdateien, Favoriten, die Konsequenzen des Finales und den getrennt gezählten Endless-Abschnitt ab. Die bestehende Headless-Suite und die sechs Standard-Playthroughs prüfen weiterhin die Grundkampagne und das Labor.
+
+Bei 640 × 360 und im Standardfenster mit 1.280 × 720 wurde der Menüpfad vom anonymen Mystery-Platz über die im Kampf erworbene Freischaltung bis zum Neustart des Spiels und zum Start mit der freigeschalteten Figur geprüft. Die Abnahme verwendet ein isoliertes Profil. Der kurze grafische Finale-Test stellt das Pflichtziel, beide Ausgänge von W10 und den Übergang in W11 gezielt her. Alle 24 Kombinationen aus sechs Stufen und vier Figuren haben je zwei Grand-Wellen regulär gespielt. Sieben vollständige Seed-Läufe prüfen die Erreichbarkeit von V und VI getrennt. Siege auf V gelangen mit Echo, Knox und der freischaltbaren Figur. Auf VI gelangen Siege mit Echo, Roxy und der freischaltbaren Figur. Knox erreichte VI mit Seed 38 bis W10 und hatte am Limit noch 16 LP. Die Finale-Elite blieb in diesem Lauf aktiv.
+
+Der grafische Grand-Lauf auf I endete in W10 mit 926 Kills und 7 LP. Die letzten 360 Schritte mit höchstens 21 Gegnern und 29 Projektilen lagen auf dem geprüften X11-System im p95 bei 7,05 ms. In der separaten Headless-Probe mit 40 Gegnern in W9 lagen die p95-Werte von v0.9 bei 1,08 / 1,04 / 1,00 ms und nach Etappe 2 bei 1,15 / 1,16 / 1,19 ms für Echo, Knox und Roxy. Die Stichproben messen diese Spielzustände auf der lokalen Hardware.
+
+Die Screenshots liegen in `build/screenshots-v0.10/640/`, `build/screenshots-v0.10/1280/` und `build/screenshots-v0.10/lab/`. Die Menüaufnahmen zeigen den 640 × 360 großen Spielviewport. Im Standardfenster skaliert Godot ihn ganzzahlig auf 1.280 × 720. Der Menütest lässt sich mit dem Argument `front` aufrufen. Die x86_64-Testbuilds und ihr Prüfsummenmanifest liegen unter `build/v0.10-test/`. Die Abnahmedatei im selben Verzeichnis nennt den Commit und die getesteten Startmodi.
+
+```bash
+./run-local --display-driver x11 --resolution 640x360 --script res://tests/director-visual-test.gd -- "$capture_directory" front
+(cd build/v0.10-test && sha256sum -c sha256sums.txt)
+```
 
 ## Abnahme v0.9
 

@@ -16,7 +16,7 @@ const OPENING_CREDITS: int = 8
 const MAX_DODGE_PERCENT: int = 32
 const MAX_KNOX_IMPACT_BONUS: int = 3
 
-enum Phase { START, FILM, PLAY, LEVEL, SHOP, WON, LOST }
+enum Phase { START, FILM, PLAY, LEVEL, SHOP, WON, LOST, ABORTED }
 
 var phase: Phase = Phase.START
 var rng := RandomNumberGenerator.new()
@@ -29,6 +29,7 @@ var content_rewards: Array[StringName] = []
 var earned_credits: int
 var is_endless: bool
 var has_started_endless: bool
+var standalone_tape: bool
 var wave: int
 var wave_tick: int
 var credits: int
@@ -59,6 +60,7 @@ func prepare(kind: int, run_seed: int, tier: Difficulty.Tier = Difficulty.Tier.O
 	earned_credits = 0
 	is_endless = false
 	has_started_endless = false
+	standalone_tape = false
 	seed_value = run_seed
 	rng.seed = run_seed
 	shop_rng.seed = run_seed + 2749
@@ -85,7 +87,7 @@ func prepare(kind: int, run_seed: int, tier: Difficulty.Tier = Difficulty.Tier.O
 
 func open_films() -> void:
 	phase = Phase.FILM
-	if is_endless:
+	if is_endless and wave >= WAVE_COUNT:
 		var repeat_cards: Array[Catalog.Card] = []
 		for card: Catalog.Card in Catalog.films(content_rewards):
 			if has_stunt(card.id):
@@ -164,6 +166,11 @@ func finish_scene(experience: int, can_heal: bool = true) -> void:
 	else:
 		open_shop()
 
+func enable_standalone_tape() -> void:
+	is_endless = true
+	has_started_endless = true
+	standalone_tape = true
+
 func can_continue_endless() -> bool:
 	return difficulty == Difficulty.Tier.FINAL_CUT and phase == Phase.WON and not has_started_endless
 
@@ -187,7 +194,7 @@ func endless_pressure() -> int:
 func wave_label(number: int = -1) -> String:
 	if number < 0:
 		number = wave
-	return "Endless · W%d" % number if is_endless else "%d / %d" % [number, WAVE_COUNT]
+	return "%d · Endless" % number if is_endless else "%d / %d" % [number, WAVE_COUNT]
 
 func choose_upgrade(index: int) -> Catalog.Card:
 	var card: Catalog.Card = level_offer(index)
