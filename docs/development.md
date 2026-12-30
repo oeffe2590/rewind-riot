@@ -18,13 +18,36 @@ Clothesline verankert die aktuelle Kugelposition und begrenzt Roxys Laufweg rela
 
 Das räumliche Raster aus 32-Pixel-Zellen begrenzt die Gegnerkandidaten bei schnellen Angriffen und Projektilen. Eine Hüllbox verwirft weitere Projektilkandidaten vor der exakten Prüfung. Die Darstellung bündelt Projektile pro Farbe und Form.
 
-### Kartenprofile im Director’s Cut
+### Spielwelt, Kamera und Warnungen
 
-`ArenaProfile` legt Feldgröße, Nachschublimit sowie Abstände und Breite angekündigter Gruppen fest. `DirectorState.prepare()` übernimmt das Profil für den gesamten Run. `ArenaState` führt die Feldgrenzen und leitet daraus die Maße des 32-Pixel-Rasters ab. Bewegung, Kollisionen, Projektile, Abpraller und Spezialangriffe arbeiten weiter in Weltkoordinaten. Das Labor verwendet die bestehenden Grenzen von Classic.
+Der Director’s Cut startet Grand. `ArenaProfile` liefert die Weltgrenzen und den Grand-Nachschub. Classic und Wide sind in den Vergleichstests für frühere Spielstände erreichbar. Das separate F1-Labor verwendet seine bisherigen Feldgrenzen. Das 32-Pixel-Raster, Treffer, Filmgefahren, Schauplätze und Eliten verwenden Weltkoordinaten.
 
-Filmgefahren beziehen Randpositionen und Zielbereiche aus dem aktiven Feld. Elite-Eingänge haben weiterhin ihren Abstand zur zugehörigen Ecke. Schauplätze setzen ihre Mittelpunkte relativ zur Feldgröße, ihre Wirkradien bleiben konstant. Das Profil ändert keine Film-, Shop- oder Elite-Seeds. Andere Spielverläufe können die Anzahl der gezogenen Upgrades und Folgeangebote verändern.
+`DirectorCamera` berechnet nach jedem Simulationsschritt einen sichtbaren Ausschnitt von 608 × 258 Welteinheiten. Die Kamera glättet den Vorlauf aus der tatsächlich zurückgelegten Strecke und klemmt den Ausschnitt an Grand. Neue Runs und Szenen zentrieren die Kamera, Rückkehr aus der Pause setzt an derselben Stelle fort. Die Ansicht übersetzt die Arena in den beschnittenen Bildschirmbereich. Das HUD liegt außerhalb dieser Transformation. Die Mausposition kommt über dieselbe Welttransformation in die Eingabe. Klicks im HUD-Bereich lösen kein manuelles Zielen aus.
 
-`DirectorView` passt das Spielfeld mit einem einheitlichen Maßstab in das feste Kampffenster. Der HUD-Aufbau läuft in logischen Bildschirmkoordinaten. Die Eingabe wendet die inverse Projektion auf die Mausposition an und prüft das Ergebnis gegen dasselbe Feld wie die Simulation.
+`DirectorWarnings` liest aus der Simulation aktive Flugbahnen und angekündigte Angriffe. Sie betrachtet höchstens 0,9 Sekunden vorausschauend und prüft, ob die Bahn nahe genug an die aktuelle Spielerposition führt. Pro Seite bleibt der dringendste Treffer, davon erscheinen höchstens zwei. Film und Elite liefern für Prognose und tatsächlichen Angriff dieselben Geschwindigkeiten und Winkel.
+
+## Abnahme v0.8
+
+### Simulation auf Grand
+
+Die Abnahme verwendet Godot 4.8 Standard. Grand behält 864 × 432 Welteinheiten und die Spawnregeln aus v0.7. Die vier wiederholten Grand-Läufe stimmen mit den archivierten v0.7-Läufen bei Wellenverlauf, Gesundheit, Kills, EP, Film- und Kaufreihenfolge sowie den Spitzenbeständen überein. Für den Vergleich der Rohlogs wurde nur der gemessene p95-Wert ausgeblendet.
+
+| Figur / Seed | Ergebnis in v0.7 und v0.8 | Kills | LP am Ende | p95 W10 v0.7 → v0.8 (ms) |
+| --- | --- | ---: | ---: | ---: |
+| Echo 2590 | Sieg, W10 | 961 | 17 | 1,033 → 1,028 |
+| Knox 17 | Niederlage, W6 | 169 | 0 | – |
+| Knox 177245612 | Sieg, W10 | 445 | 7 | 1,253 → 1,220 |
+| Roxy 310 | Sieg, W10 | 882 | 27 | 1,382 → 1,416 |
+
+Die Rohdaten stehen in `build/director-v0.8-grand-*.log`. Die 1.641 gezielten Headless-Prüfungen umfassen 23 neue Prüfungen zu Kamera und Warnungen. Die sechs regulären Referenzkampagnen aus der bestehenden Suite bestanden ebenfalls.
+
+### X11 und Bildzeit
+
+Im 1.280 × 720 großen Fenster wurden Kamerazentrierung, Vorlauf, Richtungswechsel, Stillstand, Clipping und Randbegrenzung geprüft. Eingabetests bestätigten die reale Cursorposition im Fenster vor Menüklicks und die Weltposition beim Zielen während der Bewegung und am unteren rechten Rand. Geprüft wurden auch Pause, Wellenwechsel, Neustart mit Seed, Menü und F1-Labor. Der Warnungstest platzierte zwei feindliche Geschosse außerhalb des Bildausschnitts und prüfte den sichtbaren gemeinsamen Pfeil per Pixelprobe.
+
+Echo mit Seed 2590 durchlief auf dem gleichen Grand-Feld beide X11-Kampagnen mit 937 Kills und 10 LP am Ende. Die Messung umfasst einen Simulationsschritt bis zum Ende des Bildaufbaus bei deaktiviertem VSync. Die letzten 360 Schritte der zehnten Welle hatten in beiden Testständen Spitzenbestände von 43 Gegnern und 49 Projektilen. Die p95-Bildzeit lag bei **5,341 ms** mit der festen Grand-Ansicht in v0.7 und bei **5,324 ms** mit der Verfolgungskamera in v0.8. Das sind einzelne Vergleichsläufe.
+
+Bilder der Kameraprobe und der Wellen liegen in `build/screenshots-v0.8/`. Die X11-Rohdaten stehen in `build/director-camera-visual-v0.8.log`, `build/director-visual-grand-v0.8.log` und `build/arena-visual-test-v0.8.log`.
 
 ## Abnahme v0.7
 

@@ -11,7 +11,6 @@ const PACK_LIMITS: Array[int] = [24, 32, 40]
 const PACK_INTERVALS: Array[int] = [580, 530, 475]
 const PACK_HALF_WIDTHS: Array[int] = [2, 3, 4]
 const SPAWN_INTERVALS: Array[int] = [86, 74, 63, 53, 43, 38, 34, 30, 27, 24]
-const PRESSURE: Array[String] = ["Normal", "Mehr", "Viel"]
 
 static func field(kind: Kind) -> Rect2:
 	return Rect2(Arena.FIELD.position, SIZES[kind])

@@ -2,49 +2,11 @@ extends "res://src/arena-view.gd"
 
 const Director = preload("res://src/director-state.gd")
 const Run = Director.Run
-const STAGE_VIEW := Rect2(16, 46, 608, 266)
 var director: Director
 
-func world_transform() -> Transform2D:
-	if director.profile == Director.Profile.Kind.CLASSIC:
-		return Transform2D.IDENTITY
-	var field: Rect2 = state.field
-	var zoom: float = minf(STAGE_VIEW.size.x / field.size.x, STAGE_VIEW.size.y / field.size.y)
-	return Transform2D(0.0, Vector2.ONE * zoom, 0.0, STAGE_VIEW.get_center() - field.get_center() * zoom)
-
-func _draw_hud() -> void:
-	var visible_field: Rect2 = (world_transform() * state.field).grow(1.0)
-	var background := Color("#0a0f14")
-	draw_rect(Rect2(0, 0, 640, visible_field.position.y), background)
-	draw_rect(Rect2(0, visible_field.end.y, 640, 360 - visible_field.end.y), background)
-	draw_rect(Rect2(0, visible_field.position.y, visible_field.position.x, visible_field.size.y), background)
-	draw_rect(Rect2(visible_field.end.x, visible_field.position.y, 640 - visible_field.end.x, visible_field.size.y), background)
-	_draw_risk_hud()
-	_draw_elite_hud()
-	var run: Run = director.run
-	var accent: Color = Fighter.COLORS[state.fighter]
-	_label(Fighter.NAMES[state.fighter].to_upper(), Vector2(16, 20), 17, accent)
-	_label("LP %d/%d   ·   Lv %d" % [state.health, state.max_health, run.level], Vector2(16, 39), 11, INK)
-	_label("WELLE %d / %d" % [run.wave, Run.WAVE_COUNT], Vector2(151, 20), 13, INK)
-	_label("%02d s   ·   %d Cr   ·   %d EP" % [ceili((Run.WAVE_TICKS - run.wave_tick) / 60.0),
-		run.credits, state.experience], Vector2(151, 39), 11, BLUE)
-	_label("Ausw. %d%%" % director.dodge_percent(), Vector2(86, 20), 10, MUTED)
-	_label(Director.Profile.summary(director.profile), Vector2(512, 20), 11, INK)
-	if run.film != null:
-		_label(run.film.title, Vector2(346, 21), 15, accent)
-		_label("Stunts %d/%d · Details in Pause" % [run.stunts.size(), Run.WAVE_COUNT], Vector2(346, 40), 10, INK)
-	var hint: String
-	match director.fighter:
-		Fighter.Kind.ECHO: hint = "Space / X halten · Überladen      Rote Spur · seitlich ausweichen"
-		Fighter.Kind.KNOX: hint = "Anlaufen und abbiegen · Flanke lenkt · Heck beschleunigt"
-		Fighter.Kind.ROXY: hint = "Space / X halten · Ankern      Vor 100 % lösen · quer ausweichen"
-	var items: PackedStringArray = run.active_specials()
-	if not items.is_empty():
-		hint = "  /  ".join(items)
-	_label(hint, Vector2(16, 330), 11, MUTED)
-	if director.sets.active != null:
-		var location: Run.LevelSet.Set = director.sets.active
-		_label(location.title + "   " + location.description, Vector2(16, 349), 10, location.color)
+func _draw() -> void:
+	if director != null:
+		_draw_world()
 
 func _draw_combat_overlays() -> void:
 	if director == null or director.run.phase == Run.Phase.START:
@@ -79,29 +41,6 @@ func _draw_combat_overlays() -> void:
 		var end: Vector2 = risk.snap_position + risk.snap_direction * risk.snap_travel
 		draw_dashed_line(risk.snap_position, end, RED, 2.0, 6.0)
 		draw_circle(risk.snap_position, 10.0, RED)
-
-func _draw_risk_hud() -> void:
-	var risk: Director.Risk = director.risk
-	var risk_label: String
-	match director.fighter:
-		Fighter.Kind.ECHO: risk_label = "Instabilität"
-		Fighter.Kind.KNOX: risk_label = "Lawinen  %d" % risk.piles.size()
-		Fighter.Kind.ROXY: risk_label = "Seilspannung"
-	if risk.fracture_warning > 0:
-		risk_label = "SPUR VERLASSEN"
-	elif risk.recovery > 0:
-		risk_label = "Zeitbruch / Erholung" if director.fighter == Fighter.Kind.ECHO else "Rückschlag / Erholung"
-	elif risk.meter >= 0.72:
-		risk_label += "  !"
-	var color: Color = RED if risk.meter >= 0.72 or risk.recovery > 0 else ORANGE
-	if director.fighter != Fighter.Kind.KNOX:
-		risk_label += "  %d%%" % roundi(risk.meter * 100.0)
-	_label(risk_label, Vector2(448, 327), 11, color)
-	draw_rect(Rect2(448, 334, 172, 5), DIM)
-	draw_rect(Rect2(448, 334, 172 * risk.meter, 5), color)
-	if director.run.rank(&"human_cannonball") > 0:
-		var launch: String = "Space / X · Katapult an der Flanke" if state.tick >= risk.cannonball_ready_at else "Katapult lädt"
-		_label(launch, Vector2(448, 352), 9, MUTED)
 
 func _draw_enemy_pattern(enemy: State.Enemy, color: Color) -> void:
 	var p: Vector2 = enemy.position
@@ -258,8 +197,8 @@ func _draw_elite() -> void:
 		if elite.current.style == Director.Elite.Style.BULL:
 			draw_line(position, position + elite.strike_direction * 96.0, Color(RED, 0.83), 4.0)
 		else:
-			for lane: int in [-2, -1, 0, 1, 2]:
-				draw_dashed_line(position, position + elite.strike_direction.rotated(lane * 0.24) * 114.0, RED, 1.5, 6)
+			for lane: int in Director.Elite.SWEEP_LANES:
+				draw_dashed_line(position, position + elite.strike_direction.rotated(lane * Director.Elite.SWEEP_LANE_ANGLE) * 114.0, RED, 1.5, 6)
 	var body: Color = INK if enemy.hit_ticks > 0 else color
 	if enemy.is_captured:
 		body = Fighter.COLORS[director.fighter]
@@ -272,16 +211,3 @@ func _draw_elite() -> void:
 	var bar: Vector2 = position - Vector2(17, 18)
 	draw_rect(Rect2(bar, Vector2(34, 3)), PANEL)
 	draw_rect(Rect2(bar, Vector2(34.0 * enemy.health / elite.maximum_health, 3)), body)
-func _draw_elite_hud() -> void:
-	var elite: Director.Elite = director.elite
-	if elite.current == null:
-		return
-	var color := Color("#ffc887")
-	if elite.enemy == null:
-		_center("ELITE IM ANMARSCH  ·  " + elite.title(), 67.0, 12, color)
-		return
-	var enemy: State.Enemy = elite.enemy
-	if enemy.health <= 0:
-		return
-	var status: String = "  ·  Fangsicher" if state.tick < enemy.capture_protected_until else ""
-	_center(elite.title() + "   %d/%d LP" % [enemy.health, elite.maximum_health] + status, 67.0, 11, color)

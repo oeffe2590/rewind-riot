@@ -6,12 +6,17 @@ const Fighter = State.Fighter
 const Profile = State.Profile
 const Controls = preload("res://src/arena-input.gd")
 const View = preload("res://src/director-view.gd")
+const Camera = preload("res://src/director-camera.gd")
+const Hud = preload("res://src/director-hud.gd")
 const Menu = preload("res://src/director-menu.gd")
 const LAB_SCENE = preload("res://arena.tscn")
 
 var state := State.new()
 var controls := Controls.new()
+var camera := Camera.new()
+var stage := Control.new()
 var view := View.new()
+var hud := Hud.new()
 var menu := Menu.new()
 var lab: Node2D
 var ability_pending: bool
@@ -23,8 +28,15 @@ var stats_open: bool
 func _ready() -> void:
 	view.state = state
 	view.director = state
-	add_child(view)
-	view.hide()
+	stage.position = Camera.VIEWPORT.position
+	stage.size = Camera.VIEWPORT.size
+	stage.clip_contents = true
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stage)
+	stage.add_child(view)
+	hud.director = state
+	hud.camera = camera
+	add_child(hud)
 	add_child(menu)
 	menu.selected.connect(_select)
 	get_window().focus_exited.connect(_focus_changed.bind(false))
@@ -37,17 +49,22 @@ func _physics_process(_delta: float) -> void:
 	var held: bool = Input.is_action_pressed(&"ability")
 	if not held and not ability_pending:
 		requires_release = false
-	var cursor: Vector2 = view.world_transform().affine_inverse() * view.get_local_mouse_position()
-	state.step(controls.movement(), controls.aim(cursor - state.player_position, state.field.has_point(cursor)),
+	var player_before: Vector2 = state.player_position
+	var cursor: Vector2 = view.get_local_mouse_position()
+	var can_aim: bool = Camera.VIEWPORT.has_point(get_local_mouse_position()) and state.field.has_point(cursor)
+	state.step(controls.movement(), controls.aim(cursor - player_before, can_aim),
 		ability_pending, not requires_release and (held or ability_pending))
+	camera.follow(state.field, state.player_position, state.player_position - player_before)
+	_position_camera()
 	ability_pending = false
 	if state.run.phase != Run.Phase.PLAY:
 		_interrupt_ability()
 		_show_menu()
 
 func _process(_delta: float) -> void:
-	if view.visible:
+	if stage.visible and not paused:
 		view.queue_redraw()
+		hud.queue_redraw()
 
 func _input(event: InputEvent) -> void:
 	if state.run.phase == Run.Phase.PLAY:
@@ -92,11 +109,13 @@ func _select(index: int) -> void:
 			if run_seed < 0:
 				return
 			menu.seed_text = str(run_seed)
-			state.prepare(index as Fighter.Kind, run_seed, menu.selected_profile)
+			_prepare_run(index as Fighter.Kind, run_seed)
 		Run.Phase.FILM:
 			if state.begin_scene(index):
+				_center_camera()
 				menu.hide()
-				view.show()
+				stage.show()
+				hud.show()
 				_interrupt_ability()
 				return
 		Run.Phase.LEVEL:
@@ -108,19 +127,30 @@ func _select(index: int) -> void:
 				_: state.apply_card(state.run.buy(index, state.health < state.max_health))
 		Run.Phase.WON, Run.Phase.LOST:
 			if index == 0:
-				state.prepare(state.fighter, state.run.seed_value, state.profile)
+				_prepare_run(state.fighter, state.run.seed_value)
 			else:
 				state.run.phase = Run.Phase.START
 	_show_menu()
 
+func _prepare_run(fighter: Fighter.Kind, run_seed: int) -> void:
+	state.prepare(fighter, run_seed, Profile.Kind.GRAND)
+	_center_camera()
+
+func _center_camera() -> void:
+	camera.snap(state.field, state.player_position)
+	_position_camera()
+
+func _position_camera() -> void:
+	view.position = -camera.visible_world().position
+
 func _show_menu() -> void:
-	view.visible = state.run.phase != Run.Phase.START
+	stage.hide()
+	hud.hide()
 	menu.show_phase(state)
 
 func _open_lab() -> void:
 	menu.seed_text = menu.seed_field.text
 	menu.hide()
-	view.hide()
 	lab = LAB_SCENE.instantiate()
 	add_child(lab)
 	var exit := Button.new()

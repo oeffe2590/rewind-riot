@@ -216,10 +216,13 @@ func _cue(kind: CueKind, position: Vector2, direction: Vector2, due: int, radius
 	cue.radius = radius
 	cues.append(cue)
 
+static func lane_speed(kind: CueKind) -> float:
+	return 242.0 if kind == CueKind.SALVO else 310.0
+
 func _fire_cue(arena: Arena, cue: Cue) -> void:
 	match cue.kind:
 		CueKind.SALVO, CueKind.STAMPEDE:
-			arena.add_projectile(cue.position, cue.direction * (242.0 if cue.kind == CueKind.SALVO else 310.0),
+			arena.add_projectile(cue.position, cue.direction * lane_speed(cue.kind),
 				Arena.Faction.HOSTILE, 1)
 		CueKind.BARREL:
 			_blast(arena, cue.position, cue.radius, 4, true)

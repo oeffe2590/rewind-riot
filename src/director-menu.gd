@@ -14,7 +14,6 @@ var surface := Control.new()
 var seed_field: LineEdit
 var seed_error: Label
 var seed_text: String
-var selected_profile: Profile.Kind = Profile.Kind.WIDE
 var buttons: Array[Button] = []
 
 func _ready() -> void:
@@ -68,24 +67,10 @@ func show_phase(state: Director) -> void:
 	var run: Run = state.run
 	match run.phase:
 		Run.Phase.START:
-			_heading("Arena und Besetzung", "Karte einstellen und Figur wählen · Zehn Wellen à 30 Sekunden")
-			_button("Echo · Time Fracture\nKopien überladen", 0, Rect2(22, 197, 190, 64))
-			_button("Knox · Controlled Chaos\nLawinen schieben", 1, Rect2(225, 197, 190, 64))
-			_button("Roxy · Breaking Point\nLeine unter Zug halten", 2, Rect2(428, 197, 190, 64))
-			var group := ButtonGroup.new()
-			for index: int in range(Profile.SIZES.size()):
-				var kind: Profile.Kind = index as Profile.Kind
-				var caption: String = "%s\n%s · Limit %d" % [
-					Profile.summary(kind), Profile.PRESSURE[kind], Profile.SPAWN_LIMITS[kind]]
-				var choice: Button = _button(caption, -1, Rect2(22 + index * 203, 111, 190, 70))
-				choice.toggle_mode = true
-				choice.button_group = group
-				choice.set_pressed_no_signal(kind == selected_profile)
-				_mark_profile(choice, caption, choice.button_pressed)
-				choice.toggled.connect(func(active: bool) -> void:
-					_mark_profile(choice, caption, active)
-					if active:
-						selected_profile = kind)
+			_heading("Besetzung wählen", Profile.summary(Profile.Kind.GRAND) + "   /   Zehn Wellen à 30 Sekunden")
+			_button("Echo\nTime Fracture\n\nKopien überladen", 0, Rect2(22, 126, 190, 123))
+			_button("Knox\nControlled Chaos\n\nLawinen schieben", 1, Rect2(225, 126, 190, 123))
+			_button("Roxy\nBreaking Point\n\nLeine unter Zug halten", 2, Rect2(428, 126, 190, 123))
 			seed_field = LineEdit.new()
 			seed_field.position = Vector2(22, 282)
 			seed_field.size = Vector2(219, 36)
@@ -210,11 +195,6 @@ func _offer_rows(run: Run, state: Director, shop: bool) -> void:
 		var disabled: bool = shop and not run.can_buy(card, state.health < state.max_health)
 		_button(text, index, Rect2(22, y, 218, 45), disabled)
 		_caption(card.description, Rect2(254, y, 364, 44), 13, INK)
-
-func _mark_profile(button: Button, caption: String, active: bool) -> void:
-	button.text = "✓ " + caption if active else caption
-	for property: StringName in [&"font_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color"]:
-		button.add_theme_color_override(property, ACCENT if active else INK)
 
 func _heading(title: String, detail: String) -> void:
 	_caption(title, Rect2(22, 40, 596, 40), 28, INK)

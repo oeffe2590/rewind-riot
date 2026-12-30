@@ -21,8 +21,17 @@ var menu_visible: bool
 func _draw() -> void:
 	if state == null:
 		return
-	var camera: Transform2D = world_transform()
-	draw_set_transform_matrix(camera)
+	_draw_world()
+	_draw_hud()
+	if state.is_dead and not menu_visible:
+		draw_rect(State.FIELD, Color(0.02, 0.04, 0.06, 0.72))
+		draw_rect(Rect2(168, 128, 304, 106), PANEL)
+		draw_rect(Rect2(168, 128, 304, 106), RED, false)
+		_center("RUN BEENDET", 159, 21, RED)
+		_center("Welle %d  ·  %d Gegner erledigt  ·  %d EP" % [state.wave, state.kills, state.experience], 184, 12, INK)
+		_center("R / Start  ·  Sofort neu beginnen", 211, 13, GREEN)
+
+func _draw_world() -> void:
 	_draw_field()
 
 	for crystal: Vector2 in state.crystals:
@@ -78,18 +87,6 @@ func _draw() -> void:
 		draw_circle(state.player_position, 8, player_color)
 		draw_line(state.player_position, state.player_position + state.player_facing * 12, player_color, 2)
 	_draw_combat_overlays()
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-	_draw_hud()
-	if state.is_dead and not menu_visible:
-		draw_rect(Rect2(16, 52, 608, 258), Color(0.02, 0.04, 0.06, 0.72))
-		draw_rect(Rect2(168, 128, 304, 106), PANEL)
-		draw_rect(Rect2(168, 128, 304, 106), RED, false)
-		_center("RUN BEENDET", 159, 21, RED)
-		_center("Welle %d  ·  %d Gegner erledigt  ·  %d EP" % [state.wave, state.kills, state.experience], 184, 12, INK)
-		_center("R / Start  ·  Sofort neu beginnen", 211, 13, GREEN)
-
-func world_transform() -> Transform2D:
-	return Transform2D.IDENTITY
 
 func _draw_field() -> void:
 	var field: Rect2 = state.field

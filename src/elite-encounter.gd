@@ -2,6 +2,9 @@ extends RefCounted
 
 const Arena = preload("res://src/arena-state.gd")
 const ANNOUNCEMENT_TICKS: int = 72
+const BULL_TRAVEL_TICKS: int = 24
+const SWEEP_LANES: Array[int] = [-2, -1, 0, 1, 2]
+const SWEEP_LANE_ANGLE: float = 0.24
 
 enum Style { BULL, SWEEPER }
 
@@ -80,17 +83,21 @@ func move(arena: Arena, direction: Vector2, distance_squared: float, speed: floa
 	if until_strike > 0:
 		return
 	if current.style == Style.BULL:
-		if until_strike > -24:
-			var stride: float = 199.0 + 5.0 * (arena.wave - 2)
-			enemy.position += strike_direction * stride * Arena.STEP_SECONDS
+		if until_strike > -BULL_TRAVEL_TICKS:
+			enemy.position += strike_direction * bull_speed(arena.wave) * Arena.STEP_SECONDS
 			return
 	else:
-		for lane: int in [-2, -1, 0, 1, 2]:
-			var velocity: Vector2 = strike_direction.rotated(lane * 0.24) * (146.0 + 7.0 * mini(arena.wave - 2, 5))
-			arena.add_projectile(enemy.position, velocity, Arena.Faction.HOSTILE, 1)
+		for lane: int in SWEEP_LANES:
+			arena.add_projectile(enemy.position, sweep_velocity(strike_direction, lane, arena.wave), Arena.Faction.HOSTILE, 1)
 		arena._show_effect(30.0, enemy.position)
 	winding_up = false
 	strike_tick = arena.tick + (97 if distance_squared < 120.0 * 120.0 else 128) - 5 * mini(arena.wave - 2, 5)
+
+static func bull_speed(wave: int) -> float:
+	return 199.0 + 5.0 * (wave - 2)
+
+static func sweep_velocity(direction: Vector2, lane: int, wave: int) -> Vector2:
+	return direction.rotated(lane * SWEEP_LANE_ANGLE) * (146.0 + 7.0 * mini(wave - 2, 5))
 
 func capture(arena: Arena) -> void:
 	winding_up = false
