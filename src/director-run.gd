@@ -90,7 +90,7 @@ func register_kills(count: int) -> void:
 	kills_towards_pay += count
 	while kills_towards_pay >= KILLS_PER_PAY:
 		kills_towards_pay -= KILLS_PER_PAY
-		credits += 1 + rank(&"cash")
+		credits += credits_per_group(rank(&"cash"))
 
 func finish_scene(experience: int, can_heal: bool = true) -> void:
 	if phase != Phase.PLAY:
@@ -109,9 +109,9 @@ func finish_scene(experience: int, can_heal: bool = true) -> void:
 		open_shop()
 
 func choose_upgrade(index: int) -> Catalog.Card:
-	if phase != Phase.LEVEL or not _has_offer(index):
+	var card: Catalog.Card = level_offer(index)
+	if card == null:
 		return null
-	var card: Catalog.Card = offers[index]
 	upcoming_sets.append(set_offers[index])
 	_grant(card)
 	level += 1
@@ -120,6 +120,14 @@ func choose_upgrade(index: int) -> Catalog.Card:
 		_offer_level()
 	else:
 		open_shop()
+	return card
+
+func level_offer(index: int) -> Catalog.Card:
+	if phase != Phase.LEVEL or not _has_offer(index) or index >= set_offers.size():
+		return null
+	var card: Catalog.Card = offers[index]
+	if card.id == &"damage" and not _weapon_upgrade_available():
+		return null
 	return card
 
 func open_shop() -> void:
@@ -141,19 +149,17 @@ func buy(index: int, can_heal: bool) -> Catalog.Card:
 	if card.id != &"heal_now":
 		equipment.append(card)
 		_grant(card)
-	if card.id == &"reckless":
-		upgrades[&"damage"] = rank(&"damage") + 1
 	return card
 
 func item_price(card: Catalog.Card) -> int:
 	return ceili(card.price * (1.0 + 0.25 * maxi(wave - 1, 0))) + purchases + paid_rerolls
 
-func reroll_price() -> int:
-	return REROLL_PRICE + 2 * maxi(wave - 1, 0) + purchases + 2 * paid_rerolls
+func reroll_price(additional_purchases: int = 0) -> int:
+	return REROLL_PRICE + 2 * maxi(wave - 1, 0) + purchases + additional_purchases + 2 * paid_rerolls
 
 func can_buy(card: Catalog.Card, can_heal: bool) -> bool:
 	return phase == Phase.SHOP and credits >= item_price(card) and not purchased.has(card.id) \
-		and _is_usable(card, can_heal)
+		and is_shop_offer_usable(card, can_heal)
 
 func can_reroll(can_heal: bool) -> bool:
 	if phase != Phase.SHOP or credits < reroll_price():
@@ -191,7 +197,13 @@ func has_stunt(id: StringName) -> bool:
 	return false
 
 func knox_impact_bonus() -> int:
-	return mini(MAX_KNOX_IMPACT_BONUS, rank(&"damage"))
+	return limit_knox_damage(rank(&"damage"))
+
+static func limit_knox_damage(damage_rank: int) -> int:
+	return mini(MAX_KNOX_IMPACT_BONUS, damage_rank)
+
+static func credits_per_group(cash_rank: int) -> int:
+	return 1 + cash_rank
 
 func _weapon_upgrade_available() -> bool:
 	return fighter != Fighter.Kind.KNOX or knox_impact_bonus() < MAX_KNOX_IMPACT_BONUS
@@ -230,9 +242,9 @@ func _offer_level() -> void:
 
 func _shop_pool(can_heal: bool) -> Array[Catalog.Card]:
 	return _for_fighter(Catalog.shop()).filter(func(card: Catalog.Card) -> bool:
-		return not purchased.has(card.id) and not bought_unique.has(card.id) and _is_usable(card, can_heal))
+		return not purchased.has(card.id) and not bought_unique.has(card.id) and is_shop_offer_usable(card, can_heal))
 
-func _is_usable(card: Catalog.Card, can_heal: bool) -> bool:
+func is_shop_offer_usable(card: Catalog.Card, can_heal: bool) -> bool:
 	match card.id:
 		&"heal_now": return can_heal
 		&"dodge": return rank(&"dodge") < MAX_DODGE_PERCENT
@@ -258,7 +270,14 @@ func _draw_shop(pool: Array[Catalog.Card], previous: Array[Catalog.Card] = []) -
 	return draw
 
 func _grant(card: Catalog.Card) -> void:
-	upgrades[card.id] = rank(card.id) + card.amount
+	grant_rank(upgrades, card)
+
+static func grant_rank(ranks: Dictionary[StringName, int], card: Catalog.Card) -> void:
+	if card.id == &"heal_now":
+		return
+	ranks[card.id] = ranks.get(card.id, 0) + card.amount
+	if card.id == &"reckless":
+		ranks[&"damage"] = ranks.get(&"damage", 0) + 1
 
 func _for_fighter(cards: Array[Catalog.Card]) -> Array[Catalog.Card]:
 	var pool: Array[Catalog.Card] = []

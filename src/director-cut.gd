@@ -88,9 +88,9 @@ func _select(index: int) -> void:
 		if paused:
 			menu.show_pause(state)
 		else:
-			_show_menu()
+			_show_menu(menu.focused_offer, true)
 		return
-	if index == 5 and (paused or state.run.phase in [Run.Phase.SHOP, Run.Phase.WON, Run.Phase.LOST]):
+	if index == 5 and (paused or state.run.phase in [Run.Phase.SHOP, Run.Phase.LEVEL, Run.Phase.WON, Run.Phase.LOST]):
 		stats_open = true
 		menu.show_stats(state)
 		return
@@ -124,7 +124,10 @@ func _select(index: int) -> void:
 			match index:
 				3: state.run.reroll(state.health < state.max_health)
 				4: state.run.open_films()
-				_: state.apply_card(state.run.buy(index, state.health < state.max_health))
+				_:
+					state.apply_card(state.run.buy(index, state.health < state.max_health))
+					_show_menu(index)
+					return
 		Run.Phase.WON, Run.Phase.LOST:
 			if index == 0:
 				_prepare_run(state.fighter, state.run.seed_value)
@@ -143,10 +146,10 @@ func _center_camera() -> void:
 func _position_camera() -> void:
 	view.position = -camera.visible_world().position
 
-func _show_menu() -> void:
+func _show_menu(offer_index: int = 0, return_from_stats: bool = false) -> void:
 	stage.hide()
 	hud.hide()
-	menu.show_phase(state)
+	menu.show_phase(state, offer_index, return_from_stats)
 
 func _open_lab() -> void:
 	menu.seed_text = menu.seed_field.text

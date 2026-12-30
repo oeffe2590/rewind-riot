@@ -13,6 +13,7 @@ const ROUTE: Array[Vector2] = [Vector2(535, 185), Vector2(535, 245), Vector2(105
 var game: Director
 var capture_directory: String
 var camera_only: bool
+var preview_only: bool
 var failures: int
 var held: Dictionary[Key, bool] = {}
 var captured_elite: bool
@@ -23,12 +24,13 @@ var final_wave_peak: Vector2i
 
 func _initialize() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
-	if DisplayServer.get_name() == "headless" or arguments.size() not in [1, 2] or (arguments.size() == 2 and arguments[1] != "camera"):
-		printerr("Usage: graphical Godot --script res://tests/director-visual-test.gd -- OUTPUT_DIR [camera]")
+	if DisplayServer.get_name() == "headless" or arguments.size() not in [1, 2] or (arguments.size() == 2 and arguments[1] not in ["camera", "preview"]):
+		printerr("Usage: graphical Godot --script res://tests/director-visual-test.gd -- OUTPUT_DIR [camera|preview]")
 		quit(2)
 		return
 	capture_directory = arguments[0]
-	camera_only = arguments.size() == 2
+	camera_only = arguments.size() == 2 and arguments[1] == "camera"
+	preview_only = arguments.size() == 2 and arguments[1] == "preview"
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	call_deferred("_run")
 
@@ -39,6 +41,11 @@ func _run() -> void:
 	if camera_only:
 		await _test_camera()
 		print("Director graphical camera acceptance: %d failures." % failures)
+		quit(1 if failures else 0)
+		return
+	if preview_only:
+		await _test_preview()
+		print("Director graphical preview acceptance: %d failures." % failures)
 		quit(1 if failures else 0)
 		return
 	await _capture("01-besetzung.png")
@@ -134,7 +141,10 @@ func _run() -> void:
 		while game.state.run.phase == Run.Phase.LEVEL:
 			if wave == 1:
 				await _capture("05-level-schauplaetze.png")
-			await _click(game.menu.buttons[0])
+			var level: int = game.state.run.level
+			await _click(game.menu.offer_buttons[0])
+			_check(game.state.run.level == level, "Inspecting a level offer does not choose it")
+			await _click(game.menu.confirm_button)
 		_check(game.state.run.phase == Run.Phase.SHOP, "CUT transitions into the shop after W%d" % wave)
 		if game.state.run.phase != Run.Phase.SHOP:
 			break
@@ -152,22 +162,25 @@ func _run() -> void:
 				if index != dodge_index:
 					order.append(index)
 			for index: int in order:
-				if game.menu.buttons[index].disabled or game.state.run.offers[index].id == &"heal_now":
+				if not game.state.preview_offer(index).can_confirm or game.state.run.offers[index].id == &"heal_now":
 					continue
 				var price: int = game.state.run.item_price(game.state.run.offers[index])
 				var balance: int = game.state.run.credits
-				await _click(game.menu.buttons[index])
+				await _click(game.menu.offer_buttons[index])
+				_check(game.state.run.credits == balance, "Inspecting a shop offer does not spend credits")
+				await _click(game.menu.confirm_button)
 				bought = game.state.run.credits == balance - price
 				_check(bought, "Real mouse purchase deducts the price on the selected button")
 				await _capture("06-videothek-nach-kauf.png")
 				break
 		if not captured_stats and bought:
 			captured_stats = true
-			await _click(game.menu.buttons[game.state.run.offers.size() + 1])
+			await _click(game.menu.stats_button)
 			_check(game.stats_open and not game.state.run.equipment.is_empty(), "Shop stats show the real purchased item")
 			await _capture("17-werte-ausruestung.png")
 			await _click(game.menu.buttons[0])
-		await _click(game.menu.buttons.back())
+		var film_button: Button = game.menu.footer_buttons[2]
+		await _click(film_button)
 		_check(game.state.run.phase == Run.Phase.FILM, "Next film opens after W%d" % wave)
 		if game.state.run.phase != Run.Phase.FILM:
 			break
@@ -190,6 +203,157 @@ func _run() -> void:
 			[final_wave_frame_ms.size(), final_wave_peak, p95])
 	print("Director graphical acceptance: %d failures." % failures)
 	quit(1 if failures else 0)
+
+func _test_preview() -> void:
+	_check(DisplayServer.get_name() == "X11" and DisplayServer.window_get_size() == Vector2i(640, 360)
+		and root.get_visible_rect().size == Vector2(640, 360), "The preview runs under X11 at physical and logical 640 × 360")
+	var state: State = game.state
+	var run: Run = state.run
+	var menu: Director.Menu = game.menu
+	game.set_physics_process(false)
+	game._prepare_run(State.Fighter.Kind.ECHO, 2590)
+	state.begin_scene(0)
+	run.finish_scene(0, false)
+	run.credits = 11
+	game._show_menu()
+	var reckless: int = run.offers.find_custom(func(card: Run.Catalog.Card) -> bool: return card.id == &"reckless")
+	_check(reckless == 1, "Echo seed 2590 has Reckless Cut in slot two")
+	if reckless != 1:
+		return
+	_press(KEY_DOWN)
+	await process_frame
+	_check(menu.offer_buttons[reckless].has_focus() and menu.focused_offer == reckless, "Keyboard focus changes the purchase preview")
+	_press(KEY_ENTER)
+	await process_frame
+	_check(run.credits == 11 and state.health == 10 and run.purchases == 0, "Enter on an offer inspects it")
+	_check(_has_label("↑ 1,02 LP", Director.Menu.GAIN) and _has_label("↓ 8/8 LP", Director.Menu.LOSS)
+		and _has_label("↑ 0,67 LP", Director.Menu.GAIN) and _has_label("↑ 0,44 LP", Director.Menu.GAIN),
+		"Visible labels show Echo's exact improvement and HP loss")
+	_check_cards_and_gutter()
+	_check(_fits_scroll("Schaden je Treffer. Dauerhaft −2 maximale LP."), "Short Echo explanation is visible without scrolling")
+	await _capture("18-echo-kaufvorschau.png")
+	_press(KEY_RIGHT)
+	_check(menu.confirm_button.has_focus(), "Right reaches the separate confirmation")
+	_press(KEY_ENTER)
+	await process_frame
+	_check(run.credits == 3 and state.health == 8 and run.purchases == 1
+		and menu.confirm_button.disabled and menu.confirm_button.text == "Gekauft", "Confirmed purchase updates state and sold label")
+	await _capture("19-echo-gekauft.png")
+	await _click(menu.offer_buttons[0])
+	_check(menu.confirm_button.disabled and _has_label("Es fehlen 8 Cr", Director.Menu.LOSS)
+		and _has_label("Wert", Director.Menu.MUTED), "Unaffordable numeric offer remains inspectable")
+	await _capture("20-credits-fehlen.png")
+	await _click(menu.stats_button)
+	_check(game.stats_open and _has_label("Kopie 2", Director.Menu.INK), "Shop opens current Echo copy values")
+	_check_cards_and_gutter()
+	await _capture("21-echo-werte.png")
+	await _click(menu.buttons[0])
+	_check(not game.stats_open and menu.focused_offer == 0 and menu.stats_button.has_focus(), "Returning from stats preserves the inspected offer")
+
+	game._prepare_run(State.Fighter.Kind.KNOX, 177245612)
+	state.begin_scene(0)
+	run.finish_scene(Run.LEVEL_XP)
+	run.upgrades[&"bowling_alley"] = 1
+	run.offers[1] = Run.Catalog.upgrades()[8]
+	game._show_menu()
+	await _joy(JOY_BUTTON_DPAD_DOWN)
+	await _joy(JOY_BUTTON_A)
+	_check(menu.focused_offer == 1 and run.level == 1 and run.upcoming_sets.is_empty()
+		and menu.synergy_hint.text == "Synergien ↓", "Pad inspects a level with a visible synergy indicator")
+	_check_cards_and_gutter()
+	_check(_fits_scroll("Bowling Alley: Auch beide Teilgruppen explodieren mit größerem Radius."),
+		"Short Knox synergy is visible without scrolling")
+	await _capture("22-knox-level-up.png")
+	await _click(menu.stats_button)
+	_check(game.stats_open and _has_label("Lawinen-Wuchtbonus", Director.Menu.INK), "Level Up opens current Knox values")
+	_check_cards_and_gutter()
+	await _capture("23-knox-werte.png")
+	await _click(menu.buttons[0])
+	await _click(menu.offer_buttons[1])
+	await _joy(JOY_BUTTON_DPAD_RIGHT)
+	_check(menu.confirm_button.has_focus(), "Pad reaches level confirmation")
+	await _joy(JOY_BUTTON_A)
+	_check(run.level == 2 and run.rank(&"impact") == 1 and run.upcoming_sets.size() == 1 and run.phase == Run.Phase.SHOP,
+		"Pad confirms one upgrade and queues its location")
+	var cash: int = run.credits
+	run.credits = cash + 40
+	game._show_menu()
+	var price: int = run.reroll_price()
+	var old_card: Run.Catalog.Card = run.offers[0]
+	await _click(menu.footer_buttons[0])
+	_check(run.credits == cash + 40 - price and run.reroll_price() == price + 2
+		and run.offers[0] != old_card and menu.focused_offer == 0
+		and run.offers[0].display_name() in menu.detail_title.text, "Mouse reroll immediately refreshes the comparison")
+	run.credits = 0
+	run.upgrades.erase(&"bowling_alley")
+	run.offers = [Run.Catalog.specials()[3]]
+	game._show_menu()
+	_check(not _has_label("Wert", Director.Menu.MUTED) and not _has_label("Jetzt", Director.Menu.MUTED)
+		and menu.synergy_hint.text.is_empty(), "Qualitative unavailable card has neither an empty table nor a synergy hint")
+	await _capture("24-qualitativ-ohne-tabelle.png")
+
+	game._prepare_run(State.Fighter.Kind.ROXY, 310)
+	state.begin_scene(0)
+	run.finish_scene(0)
+	run.credits = 50
+	run.offers = [Run.Catalog.shop()[13], Run.Catalog.shop()[5], Run.Catalog.specials()[6]]
+	run.upgrades[&"double_trouble"] = 1
+	run.upgrades[&"puppeteer"] = 1
+	game._show_menu()
+	_check(_has_label("↓ 39 %", Director.Menu.GAIN) and _has_label("↑ 7 LP", Director.Menu.GAIN),
+		"On the Edge uses a green down arrow for the lower threshold")
+	await _capture("25-roxy-zugschwelle.png")
+	await _click(menu.offer_buttons[1])
+	_check(menu.synergy_hint.text == "Synergien ↓" and menu.detail_scroll.scroll_vertical == 0,
+		"Both Roxy synergies are announced before scrolling")
+	await _capture("26-roxy-synergie-hinweis.png")
+	await _joy(JOY_BUTTON_DPAD_RIGHT)
+	await _joy(JOY_BUTTON_DPAD_RIGHT)
+	_check(menu.detail_scroll.has_focus(), "Pad can focus the scrollable preview")
+	for index: int in range(6):
+		await _joy(JOY_BUTTON_DPAD_DOWN)
+		if menu.detail_scroll.scroll_vertical > 0 and not menu.detail_scroll.has_focus():
+			break
+	_check(menu.detail_scroll.scroll_vertical > 0 and _has_label("Synergien", Director.Menu.ACCENT),
+		"Long comparison scrolls by pad to both synergy descriptions")
+	await _capture("27-roxy-synergien.png")
+	await _click(menu.stats_button)
+	_check(game.stats_open and _has_label("Kettenreichweite", Director.Menu.INK), "Roxy stats list the ball and chain")
+	_check_cards_and_gutter()
+	await _capture("28-roxy-werte.png")
+	_press(KEY_UP)
+	_press(KEY_DOWN)
+	await process_frame
+	_check(menu.detail_scroll.scroll_vertical > 0, "Keyboard scrolls long stats")
+	await _click(menu.buttons[0])
+
+func _check_cards_and_gutter() -> void:
+	var menu: Director.Menu = game.menu
+	for index: int in range(1, menu.offer_buttons.size()):
+		var first: Rect2 = menu.offer_buttons[index - 1].get_global_rect()
+		var second: Rect2 = menu.offer_buttons[index].get_global_rect()
+		_check(second.position.y - first.end.y >= 5.0, "Offer focus frames have clear vertical spacing: %s to %s" % [first, second])
+	var bar: VScrollBar = menu.detail_scroll.get_v_scroll_bar()
+	if bar.is_visible_in_tree():
+		_check(bar.get_global_rect().position.x - menu.detail_content.get_global_rect().end.x >= 8.0,
+			"Readable right gutter before the scrollbar")
+
+func _fits_scroll(value: String) -> bool:
+	var label: Label = _find_label(game.menu.detail_content, value)
+	return label != null and game.menu.detail_scroll.get_global_rect().encloses(label.get_global_rect())
+
+func _has_label(value: String, tone: Color) -> bool:
+	var label: Label = _find_label(game.menu.surface, value)
+	return label != null and label.get_theme_color(&"font_color").is_equal_approx(tone)
+
+func _find_label(node: Node, value: String) -> Label:
+	if node is Label and node.text == value:
+		return node
+	for child: Node in node.get_children():
+		var label: Label = _find_label(child, value)
+		if label != null:
+			return label
+	return null
 
 func _test_camera() -> void:
 	var state: State = game.state

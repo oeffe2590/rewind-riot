@@ -2,6 +2,7 @@ extends "res://src/arena-state.gd"
 
 const Run = preload("res://src/director-run.gd")
 const Catalog = Run.Catalog
+const Loadout = preload("res://src/director-loadout.gd")
 const Risk = preload("res://src/director-risk.gd")
 const Films = preload("res://src/film-effects.gd")
 const Props = preload("res://src/director-props.gd")
@@ -11,7 +12,7 @@ const Profile = preload("res://src/arena-profile.gd")
 const WAVE_SPEED_BONUS: Array[float] = [0.0, 3.0, 6.0, 9.0, 13.0, 15.0, 17.0, 19.0, 21.0, 23.0]
 const WAVE_HEALTH_BONUS: Array[int] = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3]
 const OPENING_XP: int = 5
-const DAMAGE_UNITS_PER_HP: int = 10000
+const DAMAGE_UNITS_PER_HP: int = Loadout.DAMAGE_UNITS_PER_HP
 const DEFAULTS = preload("res://src/default-settings.tres")
 
 var profile: Profile.Kind = Profile.Kind.CLASSIC
@@ -130,22 +131,81 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 			experience += OPENING_XP
 		run.finish_scene(experience, health < max_health)
 
+class OfferPreview:
+	var card: Catalog.Card
+	var location: Run.LevelSet.Set
+	var before: Dictionary[StringName, float]
+	var after: Dictionary[StringName, float]
+	var projected_ranks: Dictionary[StringName, int]
+	var price: int
+	var balance: int
+	var next_reroll_price: int
+	var can_confirm: bool
+	var was_bought: bool
+	var unavailable_reason: String
+
+func current_loadout() -> Loadout:
+	var loadout := Loadout.new()
+	loadout.health = health
+	loadout.max_health = max_health
+	loadout.speed = settings.player_speed
+	loadout.shot_rate = settings.shots_per_second
+	loadout.copies = settings.copy_count
+	loadout.anchor_limit = roxy.anchor_limit
+	loadout.ranks = run.upgrades.duplicate()
+	return loadout
+
+func preview_offer(index: int) -> OfferPreview:
+	if run.phase not in [Run.Phase.SHOP, Run.Phase.LEVEL] or index < 0 or index >= run.offers.size():
+		return null
+	var preview := OfferPreview.new()
+	preview.card = run.offers[index]
+	var loadout: Loadout = current_loadout()
+	preview.before = loadout.values(fighter)
+	preview.balance = run.credits
+	preview.next_reroll_price = run.reroll_price()
+	var can_project: bool
+	if run.phase == Run.Phase.SHOP:
+		preview.was_bought = run.purchased.has(preview.card.id)
+		preview.price = run.item_price(preview.card) if not preview.was_bought else 0
+		preview.can_confirm = run.can_buy(preview.card, health < max_health)
+		can_project = not preview.was_bought and run.is_shop_offer_usable(preview.card, health < max_health)
+		if preview.was_bought:
+			preview.unavailable_reason = "Bereits gekauft"
+		elif preview.card.id == &"heal_now" and health >= max_health:
+			preview.unavailable_reason = "LP bereits voll"
+		elif not can_project:
+			preview.unavailable_reason = "Limit erreicht oder nicht mehr verfügbar"
+		elif run.credits < preview.price:
+			preview.unavailable_reason = "Es fehlen %d Cr" % (preview.price - run.credits)
+	else:
+		preview.can_confirm = run.level_offer(index) != null
+		can_project = preview.can_confirm
+		if index < run.set_offers.size():
+			preview.location = run.set_offers[index]
+		if not preview.can_confirm:
+			preview.unavailable_reason = "Upgrade nicht verfügbar"
+	if can_project:
+		Run.grant_rank(loadout.ranks, preview.card)
+		loadout.apply_physical_effect(preview.card)
+		if preview.can_confirm and run.phase == Run.Phase.SHOP:
+			preview.balance -= preview.price
+			preview.next_reroll_price = run.reroll_price(1)
+	preview.after = loadout.values(fighter)
+	preview.projected_ranks = loadout.ranks
+	return preview
+
 func apply_card(card: Catalog.Card) -> void:
 	if card == null:
 		return
-	match card.id:
-		&"health":
-			max_health += card.amount
-			health += card.amount
-		&"heal_now": health = mini(max_health, health + (card.amount if card.tier > 0 else 3))
-		&"speed": settings.player_speed += card.amount if card.tier > 0 else 8.0
-		&"second_wind": settings.player_speed -= 6.0
-		&"reckless":
-			max_health -= 2
-			health = mini(health, max_health)
-		&"rate": settings.shots_per_second += 1.0
-		&"copies": settings.copy_count += 1
-		&"reach": roxy.anchor_limit += 16.0
+	var loadout: Loadout = current_loadout()
+	loadout.apply_physical_effect(card)
+	health = loadout.health
+	max_health = loadout.max_health
+	settings.player_speed = loadout.speed
+	settings.shots_per_second = loadout.shot_rate
+	settings.copy_count = loadout.copies
+	roxy.anchor_limit = loadout.anchor_limit
 
 func _update_wave() -> void:
 	if spawns_enabled:
@@ -212,10 +272,10 @@ func add_enemy(position: Vector2, is_ranged: bool) -> void:
 	enemies.back().health = (2 if is_ranged else 1) + WAVE_HEALTH_BONUS[wave - 1]
 
 func cut_recovery() -> int:
-	return 3 + run.rank(&"heal") + 2 * run.rank(&"second_wind")
+	return Loadout.cut_recovery(run.rank(&"heal"), run.rank(&"second_wind"))
 
 func dodge_percent() -> int:
-	return mini(Run.MAX_DODGE_PERCENT, run.rank(&"dodge"))
+	return Loadout.dodge_percent(run.rank(&"dodge"))
 
 func _hurt_player(amount: int) -> void:
 	if amount <= 0 or hit_ticks > 0 or shield_ticks > 0:
@@ -229,7 +289,7 @@ func _hurt_player(amount: int) -> void:
 	var before: int = health
 	super._hurt_player(amount)
 	if health < before:
-		hit_ticks += run.rank(&"guard") * 7
+		hit_ticks += Loadout.hit_protection_bonus(run.rank(&"guard"))
 
 func _check_player_contacts() -> void:
 	if fighter != Fighter.Kind.KNOX:
@@ -246,7 +306,7 @@ func _check_player_contacts() -> void:
 			return
 
 func _collect_crystals() -> void:
-	var radius: float = 46.0 + run.rank(&"magnet") * 12.0
+	var radius: float = Loadout.collection_radius(run.rank(&"magnet"))
 	var survivors: int = 0
 	for position: Vector2 in crystals:
 		if position.distance_squared_to(player_position) <= radius * radius:
@@ -260,7 +320,7 @@ func _collect_crystals() -> void:
 
 func _update_pile(old_position: Vector2, move: Vector2) -> void:
 	risk.step_knox(self, old_position, move, run.rank(&"helmet"), run.rank(&"metal"),
-		run.rank(&"impact") * 9, run.knox_impact_bonus())
+		Loadout.blast_radius_bonus(run.rank(&"impact")), run.knox_impact_bonus())
 
 func _roxy_attacks(old_position: Vector2, move: Vector2, aim: Vector2, pressed: bool) -> void:
 	if risk.snap_direction != Vector2.ZERO:
@@ -294,7 +354,7 @@ func _ball_radius(ball: Roxy.Ball) -> float:
 func _update_projectiles() -> void:
 	if fighter == Fighter.Kind.ECHO:
 		var has_chase: bool = run.rank(&"broken_timeline") > 0
-		risk.step_fracture(self, run.rank(&"paradox") * 3 + (3 if has_chase else 0), has_chase)
+		risk.step_fracture(self, Loadout.fracture_bonus(run.rank(&"paradox"), has_chase), has_chase)
 		if run.rank(&"deja_vu") > 0:
 			props.step_afterimages(self, risk.recovery == 0)
 	films.step(self, run)
@@ -303,8 +363,7 @@ func _update_projectiles() -> void:
 func _weapon_damage_units(faction: Faction, copy_slot: int) -> int:
 	if faction == Faction.HOSTILE or fighter != Fighter.Kind.ECHO:
 		return 0
-	var primary: float = 7800.0 + 2400.0 * run.rank(&"damage")
-	return roundi(primary * pow(0.66, copy_slot + 1))
+	return Loadout.echo_damage(run.rank(&"damage"), copy_slot)
 
 func _hit_enemy_with_projectile(enemy: Enemy, projectile: Projectile) -> void:
 	var travel: Vector2 = projectile.velocity.normalized()

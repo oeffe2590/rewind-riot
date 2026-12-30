@@ -2,6 +2,7 @@ extends RefCounted
 
 const Arena = preload("res://src/arena-state.gd")
 const Knox = Arena.Knox
+const Loadout = preload("res://src/director-loadout.gd")
 const Roxy = Arena.Roxy
 const FRACTURE_STEPS: int = 8
 const FRACTURE_WARNING_TICKS: int = 32
@@ -146,7 +147,7 @@ func _fracture_strike(arena: Arena, origin: Vector2, destination: Vector2, damag
 	for enemy: Arena.Enemy in arena.enemies:
 		if not fracture_hits.has(enemy) and arena._hit_fraction(origin, destination, enemy.position, 16.0) <= 1.0:
 			fracture_hits[enemy] = true
-			arena._knock_enemy(enemy, Vector2.ZERO, 4 + damage_bonus, 0.0, 0)
+			arena._knock_enemy(enemy, Vector2.ZERO, Loadout.FRACTURE_BASE_DAMAGE + damage_bonus, 0.0, 0)
 	if not fracture_hit_player and arena._hit_fraction(origin, destination, arena.player_position, 13.0) <= 1.0:
 		fracture_hit_player = true
 		_risk_damage(arena, 2)
@@ -410,7 +411,7 @@ func update_tension(arena: Arena, old_position: Vector2, stability: int, edge: i
 func apply_surge(arena: Arena, edge: int, damage_bonus: int) -> void:
 	if not arena.roxy.chain_caught_up:
 		return
-	if surge >= 0.55 - 0.16 * edge:
+	if surge >= Loadout.surge_threshold(edge):
 		var radius: float = 29.0 + surge * 28.0
 		for enemy: Arena.Enemy in arena.enemies:
 			if not enemy.is_captured and enemy.position.distance_squared_to(arena.player_position) <= radius * radius:
@@ -424,7 +425,7 @@ func _snap(arena: Arena, ball: Roxy.Ball, arm: Vector2, edge: int, damage_bonus:
 	snap_direction = arm.normalized() if arm.length_squared() > 0.01 else arena.player_facing
 	snap_travel = arm.length() + 96.0
 	snap_delay = 15
-	snap_damage = 5 + edge * 2 + damage_bonus
+	snap_damage = Loadout.snap_damage(edge, damage_bonus)
 	snap_hits.clear()
 	snap_hit_player = false
 	recovery = 105
