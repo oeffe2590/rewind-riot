@@ -8,6 +8,7 @@ const WAVE_COUNT: int = 10
 const REROLL_PRICE: int = 4
 const LEVEL_XP: int = 5
 const KILLS_PER_PAY: int = 4
+const OPENING_CREDITS: int = 8
 const MAX_DODGE_PERCENT: int = 32
 const MAX_KNOX_IMPACT_BONUS: int = 3
 
@@ -88,8 +89,9 @@ func begin_scene(index: int) -> bool:
 
 func register_kills(count: int) -> void:
 	kills_towards_pay += count
-	while kills_towards_pay >= KILLS_PER_PAY:
-		kills_towards_pay -= KILLS_PER_PAY
+	var group_size: int = kills_per_pay(fighter)
+	while kills_towards_pay >= group_size:
+		kills_towards_pay -= group_size
 		credits += credits_per_group(rank(&"cash"))
 
 func finish_scene(experience: int, can_heal: bool = true) -> void:
@@ -99,7 +101,7 @@ func finish_scene(experience: int, can_heal: bool = true) -> void:
 		phase = Phase.WON
 		return
 	shop_can_heal = can_heal
-	credits += wave + 5
+	credits += OPENING_CREDITS - (1 if fighter == Fighter.Kind.ECHO else 0) if wave == 1 else wave + 5
 	while experience >= next_level_xp:
 		levels_due += 1
 		next_level_xp += LEVEL_XP + level + levels_due
@@ -202,6 +204,12 @@ func knox_impact_bonus() -> int:
 static func limit_knox_damage(damage_rank: int) -> int:
 	return mini(MAX_KNOX_IMPACT_BONUS, damage_rank)
 
+static func kills_per_pay(kind: int) -> int:
+	return KILLS_PER_PAY + (2 if kind == Fighter.Kind.ECHO else 0)
+
+static func reckless_health_cost(kind: int) -> int:
+	return 1 if kind == Fighter.Kind.KNOX else 2
+
 static func credits_per_group(cash_rank: int) -> int:
 	return 1 + cash_rank
 
@@ -211,7 +219,7 @@ func _weapon_upgrade_available() -> bool:
 func _weapon_upgrade_description() -> String:
 	match fighter:
 		Fighter.Kind.ECHO: return "+0,24 LP pro Originalschuss, weniger pro Kopie"
-		Fighter.Kind.KNOX: return "+1 LP Lawinenschaden beim Aufprall"
+		Fighter.Kind.KNOX: return "+1 LP Lawinenschaden · Schutz bei Schwung"
 		Fighter.Kind.ROXY: return "+1 LP Kugelschaden"
 	return ""
 
@@ -221,6 +229,8 @@ func _offer_level() -> void:
 	for card: Catalog.Card in pool:
 		if card.id == &"damage":
 			card.description = _weapon_upgrade_description()
+		elif card.id == &"cash":
+			card.description = "+1 Credit je %d Kills" % kills_per_pay(fighter)
 	if not _weapon_upgrade_available():
 		pool = pool.filter(func(card: Catalog.Card) -> bool: return card.id != &"damage")
 	if wave == WAVE_COUNT - 1:
@@ -253,7 +263,7 @@ func is_shop_offer_usable(card: Catalog.Card, can_heal: bool) -> bool:
 	return true
 
 func _draw_shop(pool: Array[Catalog.Card], previous: Array[Catalog.Card] = []) -> Array[Catalog.Card]:
-	var draw: Array[Catalog.Card] = _draw(pool, previous, shop_rng)
+	var draw: Array[Catalog.Card] = _draw(pool.duplicate(), previous, shop_rng)
 	for index: int in range(draw.size()):
 		var roll: int = shop_rng.randi_range(0, 99)
 		var stage: int = wave - 1
@@ -266,7 +276,22 @@ func _draw_shop(pool: Array[Catalog.Card], previous: Array[Catalog.Card] = []) -
 			tier = 2
 		draw[index] = Catalog.shop_variant(draw[index], tier, MAX_DODGE_PERCENT - rank(&"dodge"))
 		if draw[index].id == &"reckless":
-			draw[index].description = _weapon_upgrade_description() + " · −2 max. LP"
+			draw[index].description = _weapon_upgrade_description() + " · −%d max. LP" % reckless_health_cost(fighter)
+	if wave == 1 and previous.is_empty() and not draw.is_empty() \
+			and not draw.any(func(card: Catalog.Card) -> bool: return can_buy(card, shop_can_heal)):
+		# Preserve the seeded draw whenever it already offers something affordable.
+		for index: int in range(draw.size() - 1, -1, -1):
+			for base: Catalog.Card in pool:
+				if base.id == draw[index].id:
+					var entry: Catalog.Card = Catalog.shop_variant(base, 1, MAX_DODGE_PERCENT - rank(&"dodge"))
+					if can_buy(entry, shop_can_heal):
+						draw[index] = entry
+						return draw
+		var affordable: Array[Catalog.Card] = pool.filter(func(card: Catalog.Card) -> bool:
+			return can_buy(card, shop_can_heal))
+		if not affordable.is_empty():
+			var base: Catalog.Card = affordable[shop_rng.randi_range(0, affordable.size() - 1)]
+			draw[draw.size() - 1] = Catalog.shop_variant(base, 1, MAX_DODGE_PERCENT - rank(&"dodge"))
 	return draw
 
 func _grant(card: Catalog.Card) -> void:

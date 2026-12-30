@@ -4,7 +4,7 @@ const State = preload("res://src/director-state.gd")
 
 const LABELS: Dictionary[StringName, String] = {
 	&"health": "Leben", &"speed": "Lauftempo", &"dodge": "Ausweichen", &"heal": "CUT-Heilung",
-	&"magnet": "EP-Sammelradius", &"guard": "Zusatzschutz pro Treffer", &"cash": "Credits je 4 Kills",
+	&"magnet": "EP-Sammelradius", &"guard": "Zusatzschutz pro Treffer", &"cash": "Credits je Killgruppe",
 	&"shot": "Originalschuss", &"rate": "Schüsse/s", &"copies": "Reguläre Kopien",
 	&"afterimage": "Nachbildschuss", &"fracture": "Zeitbruchschaden",
 	&"impact_damage": "Lawinen-Wuchtbonus", &"impact": "Zusatzradius Explosion",
@@ -61,10 +61,10 @@ static func detail(preview: State.OfferPreview, fighter: int) -> String:
 			var effect: String = ""
 			match fighter:
 				State.Fighter.Kind.ECHO: effect = "Schaden je Treffer."
-				State.Fighter.Kind.KNOX: effect = "Zusatzschaden bei Lawinenexplosionen. Maximal +%d LP." % State.Run.MAX_KNOX_IMPACT_BONUS
+				State.Fighter.Kind.KNOX: effect = "Bis +%d LP Lawinenschaden. Aufprall mit Schwung und Gefangenen gibt kurz Schutz." % State.Run.MAX_KNOX_IMPACT_BONUS
 				State.Fighter.Kind.ROXY: effect = "Verstärkt Kugeln, Ketten-Zugschaden und Rückschlag. Gefangene Standardgegner werden beim Einziehen abgeräumt."
 			if card.id == &"reckless":
-				effect += " Dauerhaft −2 maximale LP."
+				effect += " Dauerhaft −%d maximale LP." % State.Run.reckless_health_cost(fighter)
 			return effect
 		&"edge": return "Zugschaden löst bei geringerer Spannung aus. Die ausschlagende Kugel trifft Gegner härter."
 		&"paradox": return "Gegner auf der roten Spur nehmen mehr Schaden. Eigene Treffer kosten weiter 2 LP."
@@ -73,8 +73,9 @@ static func detail(preview: State.OfferPreview, fighter: int) -> String:
 				return "Beim Überladen baut Echo weniger Instabilität auf. Das verzögert den Zeitbruch."
 			return "Die Spannung der verankerten Kette steigt langsamer. Das verzögert den Rückschlag."
 		&"copies": return "Eine zusätzliche reguläre Kopie wiederholt Echos Schüsse mit der nächsten Schadensstufe."
-		&"health", &"speed", &"rate", &"impact", &"reach", &"magnet", &"guard", &"cash", &"heal":
+		&"health", &"speed", &"rate", &"impact", &"reach", &"magnet", &"guard", &"heal":
 			return ""
+		&"cash": return "+1 Credit je %d Kills." % State.Run.kills_per_pay(fighter)
 	return card.description
 
 static func synergies(key: StringName, ranks: Dictionary[StringName, int], run: State.Run) -> PackedStringArray:

@@ -25,7 +25,7 @@ Jede Filmkarte nennt die Gefahr für die nächste Szene und den Stunt, der bis z
 
 - **Echo – Time Fracture.** Überladen liefert zusätzliche Zeitkopien. An der roten Spur Schaden austeilen und quer zu ihr ausweichen.
 - **Knox – Controlled Chaos.** Mit Anlauf sammeln und scharf abbiegen. An die Flanke zum Umlenken, von hinten zum Beschleunigen. Die rote Front stößt Knox zurück. Zusammenstoßende Lawinen explodieren.
-- **Roxy – Breaking Point.** Die Fähigkeit halten, um die Kugel zu verankern. Unter hohem Zug loslassen, um den Angriff zu verstärken. Bei voller Spannung schießt die Kugel über Roxy hinaus.
+- **Roxy – Breaking Point.** Die Fähigkeit halten, um die Kugel zu verankern. Wenn die Anzeige grün wird, loslassen, um den Angriff zu verstärken. Die Markierung zeigt die aktuelle Zugschwelle. On the Edge senkt sie von 48 % auf 32 %. Bei voller Spannung schießt die Kugel über Roxy hinaus.
 
 Kills zahlen Credits aus. Blaue Kristalle liefern EP, wenn die Figur nah genug vorbeiläuft. Der CUT stoppt den Kampf. Bei einem Level-Up und in der Videothek stehen die Angebote links und der Vergleich **Jetzt → Danach** rechts. Klicke eine Karte an oder bewege den Fokus mit Pfeiltasten bzw. Steuerkreuz. Erst **Kaufen** oder **Upgrade wählen** bestätigt die Entscheidung. Rechts vom Angebot erreichst du die Bestätigung. Rechts von der Bestätigung erreichst du den Vergleich zum Scrollen. Mit der Maus scrollst du direkt über dem Text. Über **Zur Filmwahl** kannst du den Shop jederzeit verlassen. Nach Welle 10 zeigt der Abspann den Run und seinen Seed.
 
@@ -33,7 +33,7 @@ Kills zahlen Credits aus. Blaue Kristalle liefern EP, wenn die Figur nah genug v
 
 Die erste überlebte Welle gibt fünf EP und öffnet die erste Levelwahl. Jede gewählte Levelkarte kombiniert ein dauerhaftes Upgrade mit einem Schauplatz für die nächste Welle. Mehrere gewählte Schauplätze teilen deren 30 Sekunden untereinander auf. Name und Vorteil stehen beim jeweiligen Aufbau unten in der Arena. Die Filmkarte bestimmt weiterhin die Gefahr für die gesamte Welle plus einen dauerhaften Stunt.
 
-Der Abstand des regulären Einzelnachschubs sinkt von 76 auf 17 Simulationsschritte. Ab 64 anwesenden Gegnern setzt dieser Nachschub aus. Ab Welle 4 zeigen orange Kreise zusätzliche Gruppen an. Gruppen, Filmgegner und Eliten haben eigene Auftrittsregeln. Reguläre Gegner werden pro Welle schneller und erhalten ab Welle 3, 5 und 8 je einen zusätzlichen LP. Die Pause zeigt die aktuelle Gefahr und alle aktiven Stunts. Zwölf Filme liefern bis zur letzten Szene jeweils drei noch ungewählte Angebote.
+Der Abstand des regulären Einzelnachschubs sinkt von 76 auf 17 Simulationsschritte. Ab 64 anwesenden Gegnern setzt dieser Nachschub aus. Ab Welle 4 zeigen orange Kreise zusätzliche Gruppen an. Gruppen, Filmgegner und Eliten haben eigene Auftrittsregeln. Reguläre Gegner werden pro Welle schneller und erhalten ab Welle 3, 6 und 9 je einen zusätzlichen LP. Die Pause zeigt die aktuelle Gefahr und alle aktiven Stunts. Zwölf Filme liefern bis zur letzten Szene jeweils drei noch ungewählte Angebote.
 
 | Neu ab | Gegner | Hinweis und Konter |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ Drei Eliten erscheinen in je einer Szene der Bereiche 2–3, 5–6 und 8–10 an
 
 ### Preise in der Videothek
 
-Je vier Kills bringen einen Credit. Abgeschlossene Szenen bringen vor dem nächsten Shop zusätzlich `Welle + 5` Credits. Der Levelbonus **Box Office** erhöht den Erlös jeder Vierergruppe.
+Echo erhält je sechs Kills einen Credit, Knox und Roxy je vier. Der erste CUT bringt sieben Credits für Echo und acht für Knox oder Roxy und mindestens ein bezahlbares Angebot. Spätere CUTs bringen vor dem nächsten Shop zusätzlich `Welle + 5` Credits. **Box Office** erhöht den Erlös je Killgruppe um einen Credit.
 
 - Waren kosten `ceil(Basispreis × (1 + 0,25 × (Welle − 1))) + Käufe + Neuwürfe`.
 - Neuwürfeln kostet `4 + 2 × (Welle − 1) + Käufe + 2 × Neuwürfe` und wird nur angeboten, wenn eine neue nutzbare Karte im Pool liegt.
@@ -67,9 +67,9 @@ Die Videothek zieht drei Karten pro Auslage passend zur Figur und zum Seed. Spez
 
 - **Beweglichkeit:** Running Shoes erhöhen das Tempo um 5/8/11/15. Stunt Double gibt 4/7/11/16 Prozentpunkte Ausweichchance bis maximal 32 %. Ausweichen wirkt passiv gegen reguläre Treffer. Zeitbruch, Lawinenfront und Kettenrückschlag behalten ihre eigenen Gefahren.
 - **Überleben:** Stunt Vest gibt 1/2/3/4 maximale und aktuelle LP, First Aid heilt bis zu 3/4/5/7 LP. Second Wind gewinnt bei jedem späteren CUT 2 LP mehr zurück und kostet 6 Lauftempo.
-- **Offensive:** Reckless Cut stärkt die Hauptwaffe wie Hard Cut und kostet 2 maximale LP. Echos Basisschuss beginnt bei 0,78 LP. Jeder weitere Kopienplatz übernimmt 66 % des vorherigen. Knox hält Schwung durch Anlauf, Umlenken und Anschieben von hinten. Entkommene Gegner brauchen Abstand, bevor du sie wieder fangen kannst.
+- **Offensive:** Reckless Cut stärkt die Hauptwaffe wie Hard Cut und kostet Knox einen maximalen LP, Echo und Roxy zwei. Echos Basisschuss beginnt bei 0,72 LP, jeder Kopienplatz übernimmt 62 % des vorherigen. Überladen bringt vorübergehend eine zusätzliche Kopie. Knox hält Schwung durch Anlauf, Umlenken und Anschieben von hinten. Schwung vergrößert den Explosionsradius. Erfolgreiches Umlenken oder Anschieben schützt kurz. Mit Hard Cut oder Reckless Cut schützt auch ein schwungvoller Aufprall mit Gefangenen. Entkommene Gegner brauchen Abstand, bevor du sie wieder fangen kannst.
 
-Erprobte Grand-Seeds sind **Echo 2590**, **Knox 177245612** und **Roxy 310**. Mit **Echo 2590** kannst du im ersten Shop **Reckless Cut** ansehen. Bei 10/10 LP ohne Schadens-Upgrade zeigt der Vergleich 0,78 → 1,02 LP pro Originalschuss, 0,51 → 0,67 und 0,34 → 0,44 für die beiden regulären Kopien sowie 10/10 → 8/8 LP. Kontostand und Kaufmöglichkeit hängen von deinem Lauf ab. Die [Abnahme v0.9](docs/development.md#abnahme-v09) dokumentiert die geprüften Abläufe.
+Erprobte Grand-Seeds sind **Echo 2590**, **Knox 177245612** und **Roxy 310**. Mit **Echo 2590** kannst du im ersten Shop **Reckless Cut** ansehen. Bei 10/10 LP ohne Schadens-Upgrade zeigt der Vergleich 0,72 → 0,96 LP pro Originalschuss, 0,45 → 0,60 und 0,28 → 0,37 für die beiden regulären Kopien sowie 10/10 → 8/8 LP. Kontostand und Kaufmöglichkeit hängen von deinem Lauf ab. Die [Abnahme v0.9](docs/development.md#abnahme-v09) dokumentiert die geprüften Abläufe.
 
 ## Figuren und Varianten im Labor vergleichen
 

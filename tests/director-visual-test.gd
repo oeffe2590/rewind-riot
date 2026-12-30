@@ -226,8 +226,8 @@ func _test_preview() -> void:
 	_press(KEY_ENTER)
 	await process_frame
 	_check(run.credits == 11 and state.health == 10 and run.purchases == 0, "Enter on an offer inspects it")
-	_check(_has_label("↑ 1,02 LP", Director.Menu.GAIN) and _has_label("↓ 8/8 LP", Director.Menu.LOSS)
-		and _has_label("↑ 0,67 LP", Director.Menu.GAIN) and _has_label("↑ 0,44 LP", Director.Menu.GAIN),
+	_check(_has_label("↑ 0,96 LP", Director.Menu.GAIN) and _has_label("↓ 8/8 LP", Director.Menu.LOSS)
+		and _has_label("↑ 0,60 LP", Director.Menu.GAIN) and _has_label("↑ 0,37 LP", Director.Menu.GAIN),
 		"Visible labels show Echo's exact improvement and HP loss")
 	_check_cards_and_gutter()
 	_check(_fits_scroll("Schaden je Treffer. Dauerhaft −2 maximale LP."), "Short Echo explanation is visible without scrolling")
@@ -300,7 +300,7 @@ func _test_preview() -> void:
 	run.upgrades[&"double_trouble"] = 1
 	run.upgrades[&"puppeteer"] = 1
 	game._show_menu()
-	_check(_has_label("↓ 39 %", Director.Menu.GAIN) and _has_label("↑ 7 LP", Director.Menu.GAIN),
+	_check(_has_label("↓ 32 %", Director.Menu.GAIN) and _has_label("↑ 7 LP", Director.Menu.GAIN),
 		"On the Edge uses a green down arrow for the lower threshold")
 	await _capture("25-roxy-zugschwelle.png")
 	await _click(menu.offer_buttons[1])

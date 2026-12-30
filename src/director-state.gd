@@ -9,8 +9,8 @@ const Props = preload("res://src/director-props.gd")
 const Enemies = preload("res://src/director-enemies.gd")
 const Elite = preload("res://src/elite-encounter.gd")
 const Profile = preload("res://src/arena-profile.gd")
-const WAVE_SPEED_BONUS: Array[float] = [0.0, 3.0, 6.0, 9.0, 13.0, 15.0, 17.0, 19.0, 21.0, 23.0]
-const WAVE_HEALTH_BONUS: Array[int] = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3]
+const WAVE_SPEED_BONUS: Array[float] = [0.0, 3.0, 6.0, 9.0, 11.0, 13.0, 15.0, 18.0, 21.0, 23.0]
+const WAVE_HEALTH_BONUS: Array[int] = [0, 0, 1, 1, 1, 2, 2, 2, 3, 3]
 const OPENING_XP: int = 5
 const DAMAGE_UNITS_PER_HP: int = Loadout.DAMAGE_UNITS_PER_HP
 const DEFAULTS = preload("res://src/default-settings.tres")
@@ -187,7 +187,7 @@ func preview_offer(index: int) -> OfferPreview:
 			preview.unavailable_reason = "Upgrade nicht verfügbar"
 	if can_project:
 		Run.grant_rank(loadout.ranks, preview.card)
-		loadout.apply_physical_effect(preview.card)
+		loadout.apply_physical_effect(preview.card, fighter)
 		if preview.can_confirm and run.phase == Run.Phase.SHOP:
 			preview.balance -= preview.price
 			preview.next_reroll_price = run.reroll_price(1)
@@ -199,7 +199,7 @@ func apply_card(card: Catalog.Card) -> void:
 	if card == null:
 		return
 	var loadout: Loadout = current_loadout()
-	loadout.apply_physical_effect(card)
+	loadout.apply_physical_effect(card, fighter)
 	health = loadout.health
 	max_health = loadout.max_health
 	settings.player_speed = loadout.speed
@@ -292,17 +292,20 @@ func _hurt_player(amount: int) -> void:
 		hit_ticks += Loadout.hit_protection_bonus(run.rank(&"guard"))
 
 func _check_player_contacts() -> void:
-	if fighter != Fighter.Kind.KNOX:
+	if fighter == Fighter.Kind.ECHO:
 		super._check_player_contacts()
 		return
 	if hit_ticks > 0 or shield_ticks > 0:
 		return
+	# Give the opening pendulum time to catch a pursuer after a near miss.
+	var radius: float = 11.0 if fighter == Fighter.Kind.ROXY and wave == 1 else 14.0
 	for enemy: Enemy in enemies:
 		if enemy.health > 0 and not enemy.is_captured and enemy.flight_ticks == 0 \
-				and enemy.position.distance_squared_to(player_position) <= 14.0 * 14.0:
+				and enemy.position.distance_squared_to(player_position) <= radius * radius:
 			_hurt_player(1)
 			var away: Vector2 = (enemy.position - player_position).normalized()
-			enemy.knockback = (away if away != Vector2.ZERO else -player_facing) * 238.0
+			if fighter == Fighter.Kind.KNOX or wave == 1:
+				enemy.knockback = (away if away != Vector2.ZERO else -player_facing) * 238.0
 			return
 
 func _collect_crystals() -> void:
@@ -393,7 +396,7 @@ func _on_enemy_killed(enemy: Enemy) -> void:
 		_show_effect(52.0, enemy.position)
 
 func _echo_bonus_copies() -> int:
-	return 2 if risk.overcharge > 0 and risk.recovery == 0 else 0
+	return 1 if risk.overcharge > 0 and risk.recovery == 0 else 0
 
 func _chain_reel_damage(enemy: Enemy) -> int:
 	if enemy.pattern == EnemyPattern.ELITE:

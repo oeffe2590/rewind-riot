@@ -76,9 +76,9 @@ func _test_echo_opening() -> void:
 	if index < 0:
 		return
 	var before: State.OfferPreview = state.preview_offer(index)
-	_check(before.before[&"shot"] == 7800 and before.after[&"shot"] == 10200
-		and Comparison.value(&"copy_0", before.before) == "0,51 LP" and Comparison.value(&"copy_0", before.after) == "0,67 LP"
-		and Comparison.value(&"copy_1", before.before) == "0,34 LP" and Comparison.value(&"copy_1", before.after) == "0,44 LP",
+	_check(before.before[&"shot"] == 7200 and before.after[&"shot"] == 9600
+		and Comparison.value(&"copy_0", before.before) == "0,45 LP" and Comparison.value(&"copy_0", before.after) == "0,60 LP"
+		and Comparison.value(&"copy_1", before.before) == "0,28 LP" and Comparison.value(&"copy_1", before.after) == "0,37 LP",
 		"Echo opening has the exact expected shot and copy values")
 	_check(before.before[&"health"] == 10 and before.before[&"max_health"] == 10
 		and before.after[&"health"] == 8 and before.after[&"max_health"] == 8 and before.balance == 3 and before.price == 8,
@@ -108,7 +108,8 @@ func _test_caps_and_healing() -> void:
 	state.apply_card(run.buy(0, false))
 	_check(state.dodge_percent() == 32, "Effective cap applies to combat")
 	preview = state.preview_offer(1)
-	_check(preview.before[&"impact_damage"] == 2 and preview.after[&"impact_damage"] == 3, "Knox previews the third point")
+	_check(preview.before[&"impact_damage"] == 2 and preview.after[&"impact_damage"] == 3
+		and preview.after[&"max_health"] == preview.before[&"max_health"] - 1, "Knox previews the third point and one LP cost")
 	state.apply_card(run.buy(1, false))
 	run.purchased.clear()
 	preview = state.preview_offer(1)

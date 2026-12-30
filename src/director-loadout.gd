@@ -13,7 +13,7 @@ var copies: int
 var anchor_limit: float
 var ranks: Dictionary[StringName, int]
 
-func apply_physical_effect(card: Run.Catalog.Card) -> void:
+func apply_physical_effect(card: Run.Catalog.Card, fighter: int) -> void:
 	match card.id:
 		&"health":
 			max_health += card.amount
@@ -22,7 +22,7 @@ func apply_physical_effect(card: Run.Catalog.Card) -> void:
 		&"speed": speed += card.amount if card.tier > 0 else 8.0
 		&"second_wind": speed -= 6.0
 		&"reckless":
-			max_health -= 2
+			max_health -= Run.reckless_health_cost(fighter)
 			health = mini(health, max_health)
 		&"rate": shot_rate += 1.0
 		&"copies": copies += 1
@@ -59,7 +59,7 @@ func values(fighter: int) -> Dictionary[StringName, float]:
 	return result
 
 static func echo_damage(damage_rank: int, slot: int) -> int:
-	return roundi((7800.0 + 2400.0 * damage_rank) * pow(0.66, slot + 1))
+	return roundi((7200.0 + 2400.0 * damage_rank) * pow(0.62, slot + 1))
 
 static func fracture_bonus(paradox_rank: int, has_chase: bool) -> int:
 	return paradox_rank * 3 + (3 if has_chase else 0)
@@ -83,4 +83,4 @@ static func snap_damage(edge_rank: int, damage_rank: int) -> int:
 	return 5 + edge_rank * 2 + damage_rank
 
 static func surge_threshold(edge_rank: int) -> float:
-	return 0.55 - 0.16 * edge_rank
+	return 0.48 - 0.16 * edge_rank

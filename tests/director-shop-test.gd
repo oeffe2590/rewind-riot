@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_test_effects()
 	_test_dodge()
 	_test_knox_damage_cap()
+	_test_opening_affordability()
 	print("Director shop: %d checks, %d failures." % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -107,6 +108,22 @@ func _test_variety() -> void:
 	print("160 seeds: first-cut tier counts I–IV %s, no special %d, gravity openers %d, tier IV in CUT 9 %d" %
 		[price_tiers, special_free, opening_with_gravity, late_tier_four])
 
+func _test_opening_affordability() -> void:
+	var run := Run.new()
+	for kind: int in range(3):
+		for can_heal: bool in [true, false]:
+			for seed_value: int in range(160):
+				run.prepare(kind, seed_value)
+				run.begin_scene(0)
+				run.finish_scene(0, can_heal)
+				_check(run.offers.size() == 3 and run.offers.any(func(card: Catalog.Card) -> bool:
+					return run.can_buy(card, can_heal)), "First shop offers a usable purchase even with no kills")
+		run.prepare(kind, 2590)
+		run.register_kills(4)
+		_check(run.credits == (0 if kind == State.Fighter.Kind.ECHO else 1), "At four kills only Knox and Roxy earn a credit")
+		run.register_kills(2)
+		_check(run.credits == 1, "Kill carry pays the next credit")
+
 func _signature(run: Run) -> PackedStringArray:
 	var result: PackedStringArray = []
 	for card: Catalog.Card in run.offers:
@@ -143,7 +160,7 @@ func _test_effects() -> void:
 		state.apply_card(state.run.buy(1, true))
 		_check(state.settings.player_speed == speed + 9 and state.cut_recovery() == 5,
 			"Second Wind trades movement for recurring recovery")
-		_check(state.max_health == maximum + 1 and state.run.rank(&"damage") == 1,
+		_check(state.max_health == maximum + 3 - Run.reckless_health_cost(kind) and state.run.rank(&"damage") == 1,
 			"Reckless Cut trades maximum HP for weapon power")
 		state.run.upgrades[&"dodge"] = Run.MAX_DODGE_PERCENT - 2
 		var capped: Catalog.Card = Catalog.shop_variant(stock[3], 4, 2)
@@ -166,12 +183,12 @@ func _test_knox_damage_cap() -> void:
 	state.run.offers = [reckless]
 	var hp: int = state.max_health
 	state.apply_card(state.run.buy(0, true))
-	_check(state.run.knox_impact_bonus() == 3 and state.max_health == hp - 2,
+	_check(state.run.knox_impact_bonus() == 3 and state.max_health == hp - 1,
 		"Reckless Cut at rank two grants the third point of real Knox impact damage")
 	state.run.open_shop()
 	state.run.offers = [reckless]
 	var credits: int = state.run.credits
-	_check(state.run.buy(0, true) == null and state.run.credits == credits and state.max_health == hp - 2,
+	_check(state.run.buy(0, true) == null and state.run.credits == credits and state.max_health == hp - 1,
 		"At the damage cap a stale Reckless Cut offer cannot take credits or HP")
 	for attempt: int in range(12):
 		state.run.open_shop()

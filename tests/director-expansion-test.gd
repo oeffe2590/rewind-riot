@@ -138,15 +138,15 @@ func _trapper() -> void:
 func _echo_damage() -> void:
 	var state: State = _scene(State.Fighter.Kind.ECHO)
 	var primary: int = state._weapon_damage_units(State.Faction.PLAYER, -1)
-	_check(primary == 7800, "Primary Echo shot deals 0.78 HP")
+	_check(primary == 7200, "Primary Echo shot deals 0.72 HP")
 	var previous: int = primary
 	for slot: int in range(5):
 		var units: int = state._weapon_damage_units(State.Faction.ECHO, slot)
 		_check(units > 0 and units < previous, "Each stable copy slot, including overcharge, fires a weaker shot")
 		previous = units
 	state.run.upgrades[&"damage"] = 1
-	_check(state._weapon_damage_units(State.Faction.PLAYER, -1) == 10200
-		and state._weapon_damage_units(State.Faction.ECHO, 1) - 3398 < 1200, "Hard Cut is attenuated for copies")
+	_check(state._weapon_damage_units(State.Faction.PLAYER, -1) == 9600
+		and state._weapon_damage_units(State.Faction.ECHO, 1) == 3690, "Hard Cut is attenuated for copies")
 	var tape: State.Tape = state.tape
 	for frame: int in range(3):
 		tape.step(frame, Vector2.ONE, Vector2.RIGHT if frame == 0 else Vector2.ZERO, 2, 1)

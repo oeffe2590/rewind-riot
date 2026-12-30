@@ -12,6 +12,7 @@ const BLUE: Color = View.BLUE
 const DIM: Color = View.DIM
 const RED: Color = View.RED
 const ORANGE: Color = View.ORANGE
+const GREEN := Color("#8de9a6")
 
 var director: Director
 var camera: Camera
@@ -39,7 +40,7 @@ func _draw() -> void:
 	match director.fighter:
 		Fighter.Kind.ECHO: hint = "Space / X halten · Überladen      Rote Spur · seitlich ausweichen"
 		Fighter.Kind.KNOX: hint = "Anlaufen und abbiegen · Flanke lenkt · Heck beschleunigt"
-		Fighter.Kind.ROXY: hint = "Space / X halten · Ankern      Vor 100 % lösen · quer ausweichen"
+		Fighter.Kind.ROXY: hint = "Space / X halten · Ankern      Bei Grün lösen · bei Rot quer ausweichen"
 	var items: PackedStringArray = run.active_specials()
 	if not items.is_empty():
 		hint = "  /  ".join(items)
@@ -59,17 +60,29 @@ func _draw_risk_hud() -> void:
 		risk_label = "SPUR VERLASSEN"
 	elif risk.recovery > 0:
 		risk_label = "Zeitbruch / Erholung" if director.fighter == Fighter.Kind.ECHO else "Rückschlag / Erholung"
+	elif director.fighter == Fighter.Kind.ROXY and maxf(risk.meter, risk.surge) >= _roxy_release_threshold():
+		risk_label = "ZUG BEREIT" if risk.meter < 0.9 else "JETZT LÖSEN"
 	elif risk.meter >= 0.72:
 		risk_label += "  !"
 	var color: Color = RED if risk.meter >= 0.72 or risk.recovery > 0 else ORANGE
+	var meter: float = risk.meter
+	if director.fighter == Fighter.Kind.ROXY and risk.recovery == 0:
+		meter = maxf(meter, risk.surge)
+		color = RED if meter >= 0.9 else GREEN if meter >= _roxy_release_threshold() else ORANGE
 	if director.fighter != Fighter.Kind.KNOX:
-		risk_label += "  %d%%" % roundi(risk.meter * 100.0)
+		risk_label += "  %d%%" % roundi(meter * 100.0)
 	_label(risk_label, Vector2(448, 327), 11, color)
 	draw_rect(Rect2(448, 334, 172, 5), DIM)
-	draw_rect(Rect2(448, 334, 172 * risk.meter, 5), color)
+	draw_rect(Rect2(448, 334, 172 * meter, 5), color)
+	if director.fighter == Fighter.Kind.ROXY and risk.recovery == 0:
+		var marker_x: float = 448.0 + 172.0 * _roxy_release_threshold()
+		draw_line(Vector2(marker_x, 332), Vector2(marker_x, 341), INK, 1.0)
 	if director.run.rank(&"human_cannonball") > 0:
 		var launch: String = "Space / X · Katapult an der Flanke" if director.tick >= risk.cannonball_ready_at else "Katapult lädt"
 		_label(launch, Vector2(448, 352), 9, MUTED)
+
+func _roxy_release_threshold() -> float:
+	return Director.Loadout.surge_threshold(director.run.rank(&"edge"))
 
 func _draw_elite_hud() -> void:
 	var elite: Director.Elite = director.elite

@@ -93,7 +93,7 @@ func echo_input(arena: Arena, pressed: bool, held: bool, stabilizer: int) -> int
 		last_overload_tick = arena.tick
 		arena.ability_count += 1
 		meter += 0.32 - 0.08 * stabilizer
-		overcharge = 200
+		overcharge = 145
 		if meter >= 1.0:
 			_open_fracture(arena)
 			return 0
@@ -174,7 +174,7 @@ func step_knox(arena: Arena, old_position: Vector2, move: Vector2, helmet: int, 
 			pushing = candidate
 			candidate.momentum = clampf(travel.length() / full_step, 0.4, 1.0)
 			if arena.tick >= next_capture_guard_tick:
-				arena.shield_ticks = maxi(arena.shield_ticks, 7)
+				arena.shield_ticks = maxi(arena.shield_ticks, 12)
 				next_capture_guard_tick = arena.tick + 52
 	if pushing != null:
 		var radius: float = arena.knox.pile_radius(pushing.captives.size())
@@ -249,9 +249,10 @@ func _contact_pile(arena: Arena, pile: Pile, old_position: Vector2, direction: V
 			pile.boost_until = arena.tick + 36
 		if not pile.is_split:
 			pile.age = 0
-		pile.momentum = minf(1.0, pile.momentum + 0.34)
+		pile.momentum = minf(1.0, pile.momentum + 0.45)
 		pile.protected_until = arena.tick + 21
 		arena.ability_count += 1
+		arena.shield_ticks = maxi(arena.shield_ticks, 16)
 		arena._show_effect(radius + 14.0, pile.position)
 
 func _advance(arena: Arena, pile: Pile, destination: Vector2, radius: float) -> bool:
@@ -313,7 +314,7 @@ func _split(arena: Arena, parent: Pile, wall: Vector2) -> bool:
 		child.is_split = true
 		child.has_suction = parent.has_suction
 		child.suction_until = arena.tick + (54 if gravity_assist else 35) if child.has_suction else 0
-		child.momentum = parent.momentum * 0.64
+		child.momentum = parent.momentum * 0.79
 		child.position = parent.position
 		child.previous_position = child.position
 		child.direction = inward.rotated(side * 0.93)
@@ -361,7 +362,7 @@ func _resolve_pile_collision(arena: Arena, helmet: int, impact_bonus: int, damag
 			piles.erase(left)
 			piles.erase(right)
 			arena._show_effect(55.0 + impact_bonus, center)
-			if arena.player_position.distance_to(center) <= 44.0 + impact_bonus and (
+			if arena.player_position.distance_to(center) <= 44.0 and (
 					arena.tick >= last_knox_danger_tick + 25):
 				last_knox_danger_tick = arena.tick
 				_risk_damage(arena, maxi(0, 2 - helmet))
@@ -371,6 +372,8 @@ func _resolve_pile_collision(arena: Arena, helmet: int, impact_bonus: int, damag
 func _explode(arena: Arena, pile: Pile, radius: float, impact_bonus: int, damage_bonus: int) -> void:
 	var captives: Array[Arena.Enemy] = pile.captives.duplicate()
 	var impact: int = 1 + roundi(2.0 * pile.momentum) + (1 if pile.momentum >= 0.76 and captives.size() >= 8 else 0)
+	if damage_bonus > 0 and pile.momentum >= 0.65 and not captives.is_empty():
+		arena.shield_ticks = maxi(arena.shield_ticks, 12 + 6 * damage_bonus)
 	var captive_damage: int = maxi(1, impact + damage_bonus - (1 if pile.is_split else 0))
 	for enemy: Arena.Enemy in captives:
 		var inward: Vector2 = (arena.field.get_center() - enemy.position).normalized()
@@ -380,7 +383,7 @@ func _explode(arena: Arena, pile: Pile, radius: float, impact_bonus: int, damage
 		if enemy.health > 0:
 			enemy.capture_protected_until = arena.tick + 62
 	arena._release_captives(pile.captives)
-	var blast: float = radius + (10.0 if pile.is_split else 17.0) + impact_bonus
+	var blast: float = radius + (10.0 if pile.is_split else 17.0) + impact_bonus + 10.0 * pile.momentum
 	for enemy: Arena.Enemy in arena.enemies:
 		if not enemy.is_captured and not captives.has(enemy) and enemy.position.distance_squared_to(pile.position) <= blast * blast:
 			arena._knock_enemy(enemy, (enemy.position - pile.position).normalized(), maxi(1, captive_damage - 1), 135.0, 0)
@@ -403,7 +406,7 @@ func update_tension(arena: Arena, old_position: Vector2, stability: int, edge: i
 			var arm: Vector2 = arena.player_position - ball.position
 			var length_ratio: float = arm.length() / arena.roxy.anchor_limit
 			var pull: float = maxf(0.0, (arena.player_position - old_position).dot(arm.normalized()))
-			var strain: float = 0.12 + minf(0.52, arena.chain_enemies.size() * 0.085) + length_ratio * 0.36 + pull * 0.12
+			var strain: float = 0.14 + minf(0.52, arena.chain_enemies.size() * 0.085) + length_ratio * 0.45 + pull * 0.16
 			meter = minf(1.0, meter + strain * (1.0 - 0.24 * stability) * Arena.STEP_SECONDS)
 			if meter >= 1.0:
 				_snap(arena, ball, arm, edge, damage_bonus)
@@ -412,7 +415,7 @@ func apply_surge(arena: Arena, edge: int, damage_bonus: int) -> void:
 	if not arena.roxy.chain_caught_up:
 		return
 	if surge >= Loadout.surge_threshold(edge):
-		var radius: float = 29.0 + surge * 28.0
+		var radius: float = 33.0 + surge * 28.0
 		for enemy: Arena.Enemy in arena.enemies:
 			if not enemy.is_captured and enemy.position.distance_squared_to(arena.player_position) <= radius * radius:
 				arena._knock_enemy(enemy, (enemy.position - arena.player_position).normalized(),

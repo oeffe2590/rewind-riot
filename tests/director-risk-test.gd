@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_test_roxy(false)
 	_test_roxy(true)
 	_test_knox()
+	_test_roxy_release_threshold()
 	print("Director risk: %d checks, %d failures." % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -37,7 +38,7 @@ func _test_echo(evade: bool) -> void:
 	for frame: int in range(49):
 		state.step(Vector2.ZERO, Vector2.DOWN, frame % 16 == 0)
 		if frame == 32:
-			_check(state.risk.meter >= 0.72 and state.tape.copies.size() == 4, "Echo overload provides extra copies and warning")
+			_check(state.risk.meter >= 0.72 and state.tape.copies.size() == 3, "Echo overload provides an extra copy and warning")
 	_check(state.risk.recovery > 0 and state.tape.copies.is_empty(), "Fracture consumes the copies")
 	for frame: int in range(72):
 		state.step(Vector2.DOWN if evade else Vector2.ZERO, Vector2.DOWN)
@@ -55,13 +56,27 @@ func _test_echo_hold() -> void:
 	for frame: int in range(100):
 		state.step(Vector2.ZERO, Vector2.ZERO, frame == 0, true)
 		if frame == 28:
-			_check(state.tape.copies.size() == 2, "Overload adds two early copies before original delay and first fracture")
+			_check(state.tape.copies.size() == 1, "Overload adds one early copy before original delay and first fracture")
 	_check(state.risk.fracture_warning > 0 and state.health == hp, "A long hold fractures with visible reaction time at a standstill")
 	while state.risk.fracture_warning > 0:
 		state.step(Vector2.UP, Vector2.ZERO)
 	for frame: int in range(15):
 		state.step(Vector2.UP, Vector2.ZERO)
 	_check(state.health == hp, "Reaction time is sufficient to move off a stationary fracture")
+
+func _test_roxy_release_threshold() -> void:
+	for edge: int in [0, 1]:
+		var threshold: float = State.Loadout.surge_threshold(edge)
+		for offset: float in [-0.01, 0.0]:
+			var state: State = _scene(Fighter.Kind.ROXY)
+			state.add_enemy(state.player_position + Vector2(30, 0), false)
+			var enemy: State.Enemy = state.enemies.back()
+			enemy.health = 10
+			state.roxy.chain_caught_up = true
+			state.risk.surge = threshold + offset
+			state.risk.apply_surge(state, edge, 0)
+			_check((enemy.health < 10) == (offset == 0.0) and state.risk.surge == 0.0,
+				"Release applies area damage only at the equipped threshold and consumes the surge")
 
 func _test_roxy(evade: bool) -> void:
 	var state: State = _scene(Fighter.Kind.ROXY)
