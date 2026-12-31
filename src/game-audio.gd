@@ -3,23 +3,30 @@ extends Node
 enum Cue { MENU, COMBAT, FINALE }
 enum Effect {
 	UI, TAPE, CUT, PURCHASE, UNLOCK, EXPERIENCE, SHOT, ECHO, TIME,
-	AVALANCHE, CHAIN, SLINGSHOT, HIT, DAMAGE, WARNING, WIN, LOSS, ELITE
+	AVALANCHE, CHAIN, SLINGSHOT, HIT, DAMAGE, WARNING, WIN, LOSS, ELITE, CHAIN_REEL
 }
 
-const MUSIC: Array[String] = ["after-hours", "tracking-error", "final-rewind"]
+const MUSIC: Array[String] = ["late-fees", "stunt-rehearsal", "last-take"]
 const EFFECTS: Array[String] = [
 	"ui", "tape", "cut", "purchase", "unlock", "experience", "shot", "echo", "time",
-	"avalanche", "chain", "slingshot", "hit", "damage", "warning", "win", "loss", "elite"
+	"avalanche", "chain", "slingshot", "hit", "damage", "warning", "win", "loss", "elite", "chain-reel"
 ]
 const EFFECT_DB: Array[float] = [
-	-12, -9, -9, -9, -7, -16, -14, -19, -10,
-	-9, -11, -11, -16, -8, -9, -7, -7, -8
+	-12, -10, -9, -9, -9, -17, -17, -22, -11,
+	-10, -13, -12, -17, -9, -10, -8, -8, -9, -13
 ]
 const COOLDOWN_MS: Array[int] = [
-	75, 220, 220, 120, 450, 180, 90, 150, 300,
-	220, 220, 220, 120, 220, 800, 700, 700, 900
+	75, 220, 220, 120, 450, 195, 135, 205, 325,
+	250, 230, 230, 140, 220, 800, 700, 700, 900, 230
 ]
-const PRIORITY: Array[int] = [1, 2, 2, 2, 3, 0, 0, 0, 2, 2, 2, 2, 0, 3, 3, 4, 4, 3]
+const PRIORITY: Array[int] = [1, 2, 2, 2, 3, 0, 0, 0, 2, 2, 2, 2, 0, 3, 3, 4, 4, 3, 2]
+const ALTERNATE_EFFECTS: Dictionary[Effect, String] = {
+	Effect.SHOT: "shot-alt",
+	Effect.ECHO: "echo-alt",
+	Effect.AVALANCHE: "avalanche-alt",
+	Effect.SLINGSHOT: "slingshot-alt",
+	Effect.HIT: "hit-alt",
+}
 const VOICE_COUNT: int = 8
 const MUSIC_DB: float = -9.0
 const FADE_SECONDS: float = 0.4
@@ -35,6 +42,8 @@ var _voices: Array[AudioStreamPlayer] = []
 var _voice_priorities: PackedInt32Array
 var _next_play_ms: PackedInt64Array
 var _effects: Array[AudioStream] = []
+var _alternate_streams: Dictionary[Effect, AudioStream] = {}
+var _play_alternate: PackedByteArray
 var _cue: Cue = Cue.MENU
 var _is_suspended: bool
 var _has_audio_output: bool
@@ -67,6 +76,10 @@ func _ready() -> void:
 	_next_play_ms.resize(EFFECTS.size())
 	for effect: String in EFFECTS:
 		_effects.append(load("res://audio/effects/%s.ogg" % effect) as AudioStream)
+	_play_alternate.resize(EFFECTS.size())
+	for effect: Effect in ALTERNATE_EFFECTS:
+		var file: String = ALTERNATE_EFFECTS[effect]
+		_alternate_streams[effect] = load("res://audio/effects/%s.ogg" % file) as AudioStream
 	_voice_priorities.resize(VOICE_COUNT)
 	for i: int in range(VOICE_COUNT):
 		var player := AudioStreamPlayer.new()
@@ -134,6 +147,10 @@ func play_effect(effect: Effect) -> void:
 	var voice: AudioStreamPlayer = _voices[slot]
 	voice.stop()
 	voice.stream = _effects[effect]
+	if _alternate_streams.has(effect):
+		if _play_alternate[effect] == 1:
+			voice.stream = _alternate_streams[effect]
+		_play_alternate[effect] = 1 - _play_alternate[effect]
 	voice.volume_db = EFFECT_DB[effect]
 	_voice_priorities[slot] = PRIORITY[effect]
 	voice.play()

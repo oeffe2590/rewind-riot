@@ -226,8 +226,11 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false,
 		player_position += move.limit_length() * settings.player_speed * STEP_SECONDS
 	var bounded: Vector2 = player_position.clamp(field.position + Vector2.ONE * 9, field.end - Vector2.ONE * 9)
 	if fighter == Fighter.Kind.ROXY and variant == Roxy.Mode.CLOTHESLINE:
+		var was_anchored: bool = roxy.chain_phase == Roxy.ChainPhase.ANCHORED
 		if roxy.set_chain_hold(ability_held):
 			ability_count += 1
+		if was_anchored and roxy.chain_phase == Roxy.ChainPhase.REELING:
+			combat_effect.emit(&"chain-reel")
 		bounded = roxy.constrain_chain_walk(bounded)
 	if knox_attacking and bounded != player_position:
 		knox.dash_ticks = 0

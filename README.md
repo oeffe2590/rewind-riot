@@ -8,7 +8,7 @@ Unter Linux im Projektordner `./run-local` ausführen. Alternativ den passenden 
 
 Öffne **Spielen**, wähle eine Figur und danach **Kampagne wählen**. Starte mit **I · The Original** und wähle einen der drei Startfilme. Ein leeres Seed-Feld erzeugt einen Zufallsseed. Die folgenden Stufen werden nach Siegen mit verschiedenen Figuren auf der direkten Vorgängerstufe global frei. Das persönliche VHS-Regal zeigt nur deine tatsächlichen Abschlüsse für diese Figur. Der Director’s Cut spielt auf **Grand (864 × 432)**. Der 608 × 258 Welteinheiten große Ausschnitt folgt der Figur mit leichtem Vorlauf und hält an den Außenwänden. Das HUD bleibt am Bildschirmrand stehen.
 
-**Ton** im Hauptmenü und in der Pause regelt Musik und Effekte getrennt. Beide Regler haben einen Stummschalter. Das Spiel speichert die Einstellungen lokal und verwendet sie auch im Variantenlabor. Im CUT läuft die Videothekenmusik. Beim nächsten Szenenstart setzt die Kampfmusik an derselben Stelle fort. Ab Welle 8 spielt das Finale-Thema.
+**Ton** im Hauptmenü und in der Pause regelt Musik und Effekte getrennt. Beide Regler haben einen Stummschalter. Das Spiel speichert die Einstellungen lokal und verwendet sie auch im Variantenlabor. Im CUT läuft die Videothekenmusik. Beim nächsten Szenenstart setzt die Kampfmusik an derselben Stelle fort. Ab Welle 8 spielt das schnellere Finale-Thema. Die analoge Stuntfilm-Vertonung verbindet Gitarren, Bass, Schlagzeug und Bläser mit mechanischen Kamera-, Band- und Figuren-Foleys.
 
 Randpfeile zeigen drohende Treffer aus dem Bereich außerhalb des Ausschnitts. Orange markiert angekündigte Angriffe, Rot bereits aktive Gefahren. Pro Rand wird die dringendste Gefahr angezeigt, insgesamt höchstens zwei.
 

@@ -163,6 +163,11 @@ func _test_voice_budget() -> void:
 	for player: AudioStreamPlayer in mixer._voices:
 		active += int(player.playing)
 	_check(active == 1, "Identical bursts coalesce")
+	var first_shutter: AudioStream = mixer._voices[0].stream
+	mixer._voices[0].stop()
+	mixer._next_play_ms[Mixer.Effect.SHOT] = 0
+	mixer.play_effect(Mixer.Effect.SHOT)
+	_check(mixer._voices[0].stream != first_shutter, "Repeated shots alternate between two recorded shutters")
 	for effect: Mixer.Effect in [Mixer.Effect.ECHO, Mixer.Effect.EXPERIENCE, Mixer.Effect.HIT,
 			Mixer.Effect.CHAIN, Mixer.Effect.TIME, Mixer.Effect.AVALANCHE, Mixer.Effect.SLINGSHOT]:
 		mixer.play_effect(effect)
