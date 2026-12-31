@@ -20,6 +20,7 @@ func _initialize() -> void:
 		quit(2)
 		return
 	output_path = arguments[0]
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	call_deferred("_run")
 
 func _run() -> void:
@@ -102,10 +103,7 @@ func _run() -> void:
 	await create_timer(0.62).timeout
 	_check(game.state.run.phase != Director.Run.Phase.PLAY and combat.stream_paused, "CUT crossfades to store music")
 	var cut_position: float = combat.get_playback_position()
-	while game.state.run.phase == Director.Run.Phase.LEVEL:
-		game._select(0)
-	game._select(4)
-	game._select(0)
+	_start_next_wave()
 	await create_timer(0.27).timeout
 	print("CUT %.3fs → next wave %.3fs" % [cut_position, combat.get_playback_position()])
 	_check(combat.get_playback_position() > cut_position + 0.12, "Next wave retains the combat loop position")
@@ -117,10 +115,7 @@ func _run() -> void:
 	game.state.run.wave_tick = Director.Run.WAVE_TICKS - 1
 	await process_frame
 	await create_timer(0.10).timeout
-	while game.state.run.phase == Director.Run.Phase.LEVEL:
-		game._select(0)
-	game._select(4)
-	game._select(0)
+	_start_next_wave()
 	await create_timer(0.55).timeout
 	_check(game.state.wave == 8 and mixer._music_players[Mixer.Cue.FINALE].get_playback_position() > 0.25,
 		"Wave eight switches to the finale cue")
@@ -152,6 +147,20 @@ func _run() -> void:
 	mixer.stop_playback()
 	await create_timer(0.20).timeout
 	_finish()
+
+func _start_next_wave() -> void:
+	var run: Director.Run = game.state.run
+	for step: int in range(run.levels_due):
+		if run.phase != Director.Run.Phase.LEVEL:
+			break
+		for index: int in range(run.offers.size()):
+			if run.level_offer(index) != null:
+				game._select(index)
+				break
+	if run.phase == Director.Run.Phase.SHOP:
+		game._select(4)
+	if run.phase == Director.Run.Phase.FILM:
+		game._select(0)
 
 func _test_voice_budget() -> void:
 	mixer._next_play_ms.fill(0)
