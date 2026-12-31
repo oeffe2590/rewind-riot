@@ -162,11 +162,17 @@ func _select(index: int) -> void:
 					return
 		Run.Phase.WON, Run.Phase.LOST, Run.Phase.ABORTED:
 			match index:
-				0:
-					if state.run.standalone_tape:
-						start_endless_tape(state.character.id, state.run.seed_value)
-					else:
-						start_character_run(state.character.id, state.run.seed_value, state.run.difficulty)
+				0, Menu.FRESH_RUN_ACTION:
+					var seed_value: int = state.run.seed_value
+					if index == Menu.FRESH_RUN_ACTION:
+						# A prior manual seed of zero is already outside the random draw.
+						var previous_seed: int = seed_value
+						var is_random_seed: bool = previous_seed >= 1 and previous_seed <= Menu.MAX_RUN_SEED
+						seed_value = randi_range(1, Menu.MAX_RUN_SEED - int(is_random_seed))
+						if is_random_seed and seed_value >= previous_seed:
+							seed_value += 1
+					_start_from_menu(state.character.id, seed_value, state.run.difficulty, state.run.standalone_tape)
+					return
 				6:
 					if continue_endless():
 						return

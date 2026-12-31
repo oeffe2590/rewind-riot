@@ -1,7 +1,7 @@
 extends Node2D
 
 const Director = preload("res://src/director-state.gd")
-const View = preload("res://src/arena-view.gd")
+const View = preload("res://src/director-view.gd")
 const Camera = preload("res://src/director-camera.gd")
 const Warnings = preload("res://src/director-warnings.gd")
 const Run = Director.Run
@@ -42,61 +42,88 @@ func _draw() -> void:
 		_label("Filmreihen %d/%d · Pause für Details" % [run.stunts.size(), Run.FILM_SLOTS], Vector2(346, 40), 10, INK)
 	var hint: String
 	match director.fighter:
-		Fighter.Kind.ECHO: hint = "Space / X halten · Überladen      Rote Spur · seitlich ausweichen"
-		Fighter.Kind.KNOX: hint = "Anlaufen und abbiegen · Flanke lenkt · Heck beschleunigt"
-		Fighter.Kind.ROXY: hint = "Space / X halten · Ankern      Bei Grün lösen · bei Rot quer ausweichen"
+		Fighter.Kind.ECHO: hint = "Space / X halten · Überladen   /   Rote Spur · quer ausweichen"
+		Fighter.Kind.KNOX: hint = "Anlauf · frontal sammeln   /   Flanke lenkt · Heck beschleunigt"
+		Fighter.Kind.ROXY: hint = "Space / X halten · Ankern   /   Bei Grün loslassen"
 	if director.is_slingshot():
-		hint = "Laufen lädt · Space / X wirft oder holt die Kugel zurück"
-	var items: PackedStringArray = run.active_specials()
-	if not items.is_empty():
-		hint = "  /  ".join(items)
+		hint = "Laufen lädt · zum Werfen in Laufrichtung Space / X drücken"
 	_label(hint, Vector2(16, 330), 11, MUTED)
 	if director.sets.active != null:
 		var location: Run.LevelSet.Set = director.sets.active
 		_label(location.title + "   " + location.description, Vector2(16, 349), 10, location.color)
 
 func _draw_risk_hud() -> void:
+	var risk: Director.Risk = director.risk
 	if director.is_slingshot():
 		var charge: float = director.roxy.charge
 		var ready: bool = charge >= Director.Roxy.LAUNCH_CHARGE
-		var tone: Color = GREEN if ready else ORANGE
-		_label("Schleuder  %d%%" % roundi(charge * 100.0), Vector2(448, 327), 11, tone)
-		draw_rect(Rect2(448, 334, 172, 5), DIM)
-		draw_rect(Rect2(448, 334, 172 * charge, 5), tone)
+		match director.roxy.throw_phase:
+			Director.Roxy.ThrowPhase.OUTBOUND:
+				_label("Space / X · Zurückholen", Vector2(448, 327), 11, GREEN)
+			Director.Roxy.ThrowPhase.RETURNING:
+				_label("Kugel kehrt zurück", Vector2(448, 327), 11, INK)
+			_:
+				_draw_meter("Space / X · Wurf bereit" if ready else "Anlauf · %d%%" % roundi(charge * 100.0),
+					charge, GREEN if ready else ORANGE, Director.Roxy.LAUNCH_CHARGE)
 		return
-	var risk: Director.Risk = director.risk
-	var risk_label: String
 	match director.fighter:
-		Fighter.Kind.ECHO: risk_label = "Instabilität"
-		Fighter.Kind.KNOX: risk_label = "Lawinen  %d" % risk.piles.size()
-		Fighter.Kind.ROXY: risk_label = "Seilspannung"
-	if risk.fracture_warning > 0:
-		risk_label = "SPUR VERLASSEN"
-	elif risk.recovery > 0:
-		risk_label = "Zeitbruch / Erholung" if director.fighter == Fighter.Kind.ECHO else "Rückschlag / Erholung"
-	elif director.fighter == Fighter.Kind.ROXY and maxf(risk.meter, risk.surge) >= _roxy_release_threshold():
-		risk_label = "ZUG BEREIT" if risk.meter < 0.9 else "JETZT LÖSEN"
-	elif risk.meter >= 0.72:
-		risk_label += "  !"
-	var color: Color = RED if risk.meter >= 0.72 or risk.recovery > 0 else ORANGE
-	var meter: float = risk.meter
-	if director.fighter == Fighter.Kind.ROXY and risk.recovery == 0:
-		meter = maxf(meter, risk.surge)
-		color = RED if meter >= 0.9 else GREEN if meter >= _roxy_release_threshold() else ORANGE
-	if director.fighter != Fighter.Kind.KNOX:
-		risk_label += "  %d%%" % roundi(meter * 100.0)
-	_label(risk_label, Vector2(448, 327), 11, color)
-	draw_rect(Rect2(448, 334, 172, 5), DIM)
-	draw_rect(Rect2(448, 334, 172 * meter, 5), color)
-	if director.fighter == Fighter.Kind.ROXY and risk.recovery == 0:
-		var marker_x: float = 448.0 + 172.0 * _roxy_release_threshold()
-		draw_line(Vector2(marker_x, 332), Vector2(marker_x, 341), INK, 1.0)
-	if director.run.rank(&"human_cannonball") > 0:
-		var launch: String = "Space / X · Katapult an der Flanke" if director.tick >= risk.cannonball_ready_at else "Katapult lädt"
-		_label(launch, Vector2(448, 352), 9, MUTED)
+		Fighter.Kind.KNOX:
+			_draw_knox_hud()
+		Fighter.Kind.ROXY:
+			_draw_roxy_hud()
+		Fighter.Kind.ECHO:
+			var label: String = "Instabilität"
+			if risk.fracture_warning > 0:
+				label = "SPUR VERLASSEN"
+			elif risk.recovery > 0:
+				label = "Zeitbruch / Erholung"
+			var tone: Color = RED if risk.meter >= 0.72 or risk.recovery > 0 else ORANGE
+			_draw_meter("%s  %d%%" % [label, roundi(risk.meter * 100.0)], risk.meter, tone)
 
-func _roxy_release_threshold() -> float:
-	return Director.Loadout.surge_threshold(director.run.rank(&"edge"))
+func _draw_knox_hud() -> void:
+	var risk: Director.Risk = director.risk
+	if risk.pushing != null:
+		_label("%d gefangen · Kurve löst" % risk.pushing.captives.size(), Vector2(448, 327), 11, GREEN)
+	else:
+		var charge: float = director.knox.charge
+		var ready: bool = charge >= Director.Knox.PILE_CHARGE
+		_draw_meter("Gegner frontal sammeln" if ready else "Anlauf · %d%%" % roundi(charge * 100.0),
+			charge, GREEN if ready else ORANGE, Director.Knox.PILE_CHARGE)
+	_label("Rollend · %d" % risk.piles.size(), Vector2(448, 352), 9, MUTED)
+	if director.run.rank(&"human_cannonball") > 0:
+		var action: String = "Space / X · Katapult" if director.tick >= risk.cannonball_ready_at else "Katapult lädt"
+		_right_label(action, 352.0, 9, MUTED)
+
+func _draw_roxy_hud() -> void:
+	var risk: Director.Risk = director.risk
+	if risk.snap_direction != Vector2.ZERO:
+		_label("RÜCKSCHLAG · QUER WEG", Vector2(448, 327), 11, RED)
+	elif risk.recovery > 0:
+		_draw_meter("Erholung", risk.meter, RED)
+	else:
+		match director.roxy.chain_phase:
+			Director.Roxy.ChainPhase.ANCHORED:
+				var edge_rank: int = director.run.rank(&"edge")
+				var tension: Director.Risk.ChainTension = risk.chain_tension(edge_rank)
+				var action: String
+				match tension:
+					Director.Risk.ChainTension.CRITICAL: action = "JETZT LOSLASSEN"
+					Director.Risk.ChainTension.READY: action = "LOSLASSEN"
+					_: action = "Leine spannen"
+				_draw_meter("%s · %d%%" % [action, roundi(risk.meter * 100.0)], risk.meter,
+					View.chain_tension_color(tension), Director.Loadout.surge_threshold(edge_rank))
+			Director.Roxy.ChainPhase.REELING:
+				_label("Kugel zieht ein", Vector2(448, 327), 11, INK)
+			_:
+				_label("Space / X halten · Ankern", Vector2(448, 327), 11, INK)
+
+func _draw_meter(label: String, fraction: float, tone: Color, threshold: float = 0.0) -> void:
+	_label(label, Vector2(448, 327), 11, tone)
+	draw_rect(Rect2(448, 334, 172, 5), DIM)
+	draw_rect(Rect2(448, 334, 172 * fraction, 5), tone)
+	if threshold > 0.0:
+		var marker_x: float = 448.0 + 172.0 * threshold
+		draw_line(Vector2(marker_x, 332), Vector2(marker_x, 341), INK, 1.0)
 
 func _draw_elite_hud() -> void:
 	var elite: Director.Elite = director.elite

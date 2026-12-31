@@ -14,6 +14,7 @@ const PANEL := Color("#172a37")
 const GAIN := Color("#8de9a6")
 const LOSS := Color("#ff9a9e")
 const OFFER_SIZE := Vector2(176, 47)
+const MAX_RUN_SEED: int = 999999999
 
 signal selected(index: int)
 signal audio_closed
@@ -46,7 +47,7 @@ func _ready() -> void:
 func get_run_seed() -> int:
 	seed_text = seed_field.text.strip_edges()
 	if seed_text.is_empty():
-		return randi_range(1, 999999999)
+		return randi_range(1, MAX_RUN_SEED)
 	if not seed_text.is_valid_int() or seed_text.begins_with("+") or seed_text.begins_with("-"):
 		seed_error.show()
 		seed_field.grab_focus()

@@ -7,6 +7,7 @@ const Progress = Director.Progress
 const Difficulty = Run.Difficulty
 const ROMAN: Array[String] = ["I", "II", "III", "IV", "V", "VI"]
 const PAGE_SIZE: int = 6
+const FRESH_RUN_ACTION: int = 7
 
 enum Page { HOME, CAST, CHARACTER, DIFFICULTY, COLLECTION, ENTRY, ACHIEVEMENTS, STATISTICS, RESULT }
 
@@ -515,8 +516,19 @@ func _show_result() -> void:
 	else:
 		_caption("Filmreihen   " + "  /  ".join(_film_titles(run)), Rect2(22, 220, 596, 48), 12, MUTED)
 	_save_notice()
-	_button("Replay · gleicher Seed", 0, Rect2(22, 318, 187, 30)).grab_focus()
-	_button("Hauptmenü", 1, Rect2(214, 318, 124, 30))
-	_button("Werte", 5, Rect2(343, 318, 91, 30))
+	var actions := HBoxContainer.new()
+	actions.position = Vector2(22, 318)
+	actions.size = Vector2(596, 30)
+	actions.add_theme_constant_override(&"separation", 5)
+	surface.add_child(actions)
+	_button("Replay · gleicher Seed", 0, Rect2())
+	_button("Neuer Run · neuer Seed", FRESH_RUN_ACTION, Rect2())
+	_button("Hauptmenü", 1, Rect2())
+	_button("Werte", 5, Rect2())
 	if run.can_continue_endless():
-		_button("Endless Tape", 6, Rect2(439, 318, 179, 30))
+		_button("Endless Tape", 6, Rect2())
+	for button: Button in buttons:
+		button.add_theme_font_size_override(&"font_size", 12)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.reparent(actions, false)
+	buttons[0].grab_focus()

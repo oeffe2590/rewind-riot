@@ -74,9 +74,17 @@ func _test_roxy_release_threshold() -> void:
 			enemy.health = 10
 			state.roxy.chain_caught_up = true
 			state.risk.surge = threshold + offset
+			state.risk.meter = threshold + offset
+			var readiness: State.Risk.ChainTension = State.Risk.ChainTension.READY if offset == 0.0 else State.Risk.ChainTension.BUILDING
+			_check(state.risk.chain_tension(edge) == readiness, "Chain cue reads the same threshold as surge damage")
 			state.risk.apply_surge(state, edge, 0)
 			_check((enemy.health < 10) == (offset == 0.0) and state.risk.surge == 0.0,
 				"Release applies area damage only at the equipped threshold and consumes the surge")
+	var risk := State.Risk.new()
+	risk.meter = 0.9
+	_check(risk.chain_tension(0) == State.Risk.ChainTension.CRITICAL
+		and risk.chain_tension(1) == State.Risk.ChainTension.CRITICAL, "Critical tension takes priority over readiness")
+
 
 func _test_roxy(evade: bool) -> void:
 	var state: State = _scene(Fighter.Kind.ROXY)

@@ -215,13 +215,14 @@ func _graphical(index: int, seed_value: int, style: String, replay_action: Strin
 				if state.run.wave_tick > 120 and not state.run.active_specials().is_empty():
 					await _capture("16-equipped-combat")
 				if state.risk.pushing != null and not state.run.active_specials().is_empty():
-					await _capture("17-equipped-pushing")
+					await _capture("17-equipped-pushing", func() -> bool: return state.risk.pushing != null)
 				if state.roxy.chain_phase == State.Roxy.ChainPhase.ANCHORED:
 					if state.risk.meter >= 0.9:
-						await _capture("18-critical-tension")
-					elif state.risk.meter >= State.Loadout.surge_threshold(state.run.rank(&"edge")) \
-							and not state.run.active_specials().is_empty():
-						await _capture("17-equipped-tension")
+						await _capture("18-critical-tension", func() -> bool: return _is_anchored_at(state, 0.9))
+					elif not state.run.active_specials().is_empty():
+						var threshold: float = State.Loadout.surge_threshold(state.run.rank(&"edge"))
+						if _is_anchored_at(state, threshold):
+							await _capture("17-equipped-tension", func() -> bool: return _is_anchored_at(state, threshold))
 				if state.risk.fracture_warning > 0:
 					await _capture("18-fracture")
 				if state.wave >= 8 and state.run.wave_tick > 540:
@@ -280,7 +281,7 @@ func _verify_replay(seed_value: int, character_id: StringName, tier: Run.Difficu
 		passed = false
 		printerr("Missing result action: " + label)
 		return
-	await _click(target.position + target.size * 0.5)
+	await _click(target.get_global_rect().get_center())
 	var state: State = game.state
 	var expected_seed: bool = state.run.seed_value != seed_value if fresh else state.run.seed_value == seed_value
 	passed = passed and state.run.phase == Run.Phase.FILM and state.character.id == character_id \
@@ -293,10 +294,15 @@ func _log(file: FileAccess, state: State, choice: String) -> void:
 		"health": state.health, "kills": state.kills, "tick": state.run.wave_tick, "seed": state.run.seed_value, "choice": choice}))
 	file.flush()
 
-func _capture(label: String) -> void:
+func _is_anchored_at(state: State, threshold: float) -> bool:
+	return state.roxy.chain_phase == State.Roxy.ChainPhase.ANCHORED and state.risk.meter >= threshold
+
+func _capture(label: String, is_relevant: Callable = Callable()) -> void:
 	if shots.has(label):
 		return
 	await RenderingServer.frame_post_draw
+	if is_relevant.is_valid() and not is_relevant.call():
+		return
 	var image: Image = root.get_texture().get_image()
 	if image == null or image.save_png(output_dir.path_join(label + ".png")) != OK:
 		passed = false

@@ -10,6 +10,8 @@ const ECHO_RECOVERY_TICKS: int = 150
 const PILE_FRONT_DOT: float = 0.56
 const MAX_ROLLING_PILES: int = 6
 
+enum ChainTension { BUILDING, READY, CRITICAL }
+
 class Pile:
 	var captives: Array[Arena.Enemy] = []
 	var position: Vector2
@@ -401,6 +403,13 @@ func _tier(count: int) -> int:
 
 func _front_damage(count: int) -> int:
 	return maxi(1, _tier(count))
+
+func chain_tension(edge_rank: int) -> ChainTension:
+	if meter >= 0.9:
+		return ChainTension.CRITICAL
+	if meter >= Loadout.surge_threshold(edge_rank):
+		return ChainTension.READY
+	return ChainTension.BUILDING
 
 func update_tension(arena: Arena, old_position: Vector2, stability: int, edge: int, damage_bonus: int) -> void:
 	var ball: Roxy.Ball = arena.roxy.balls[0]

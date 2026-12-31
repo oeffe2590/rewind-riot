@@ -538,7 +538,10 @@ func _test_front_finale() -> void:
 	game._physics_process(State.STEP_SECONDS)
 	_check(_has_text(game.menu.surface, "Das Finale blieb unbezwungen."), "Timer loss explains the unfinished finale")
 	await _capture("47-final-cut-niederlage.png")
-	await _click(game.menu.buttons[0])
+	var previous_seed: int = state.run.seed_value
+	await _click(_button_named("Replay · gleicher Seed"))
+	_check(state.run.phase == Run.Phase.FILM and state.run.difficulty == Run.Difficulty.Tier.FINAL_CUT
+		and state.run.seed_value == previous_seed, "Replay keeps the tier and the exact seed")
 	state.run.wave = Run.WAVE_COUNT - 1
 	await _click(game.menu.buttons[0])
 	state.spawns_enabled = false
@@ -550,6 +553,11 @@ func _test_front_finale() -> void:
 	_check(game.progress.is_endless_unlocked() and state.run.phase == Run.Phase.WON,
 		"Winning W10 saves the result and shows the new Tape action")
 	await _capture("48-final-cut-sieg.png")
+	var result_buttons: Array[Button] = game.menu.buttons
+	for index: int in range(1, result_buttons.size()):
+		_check(not result_buttons[index - 1].get_global_rect().intersects(result_buttons[index].get_global_rect()),
+			"Result actions do not overlap at the default viewport")
+	_check(Rect2(0, 0, 640, 360).encloses(result_buttons.back().get_global_rect()), "Endless Tape fits inside the result footer")
 	await _click(_button_named("Endless Tape"))
 	while state.run.phase == Run.Phase.LEVEL:
 		await _click(game.menu.offer_buttons[0])
@@ -565,6 +573,13 @@ func _test_front_finale() -> void:
 	await _click(_button_named("Endless Tape"))
 	_check(state.run.standalone_tape and state.run.phase == Run.Phase.FILM,
 		"An already unlocked tape is reachable from later new runs")
+	previous_seed = state.run.seed_value
+	await _click(game.menu.buttons[0])
+	_press(KEY_ESCAPE)
+	await _click(_button_named("Run beenden · Besetzung"))
+	await _click(_button_named("Neuer Run · neuer Seed"))
+	_check(state.run.standalone_tape and state.run.phase == Run.Phase.FILM and state.run.seed_value != previous_seed
+		and game.menu.seed_text == str(state.run.seed_value), "Fresh seed preserves standalone Tape and updates the remembered seed")
 
 func _has_text(node: Node, fragment: String) -> bool:
 	if (node is Label or node is Button) and fragment in node.text:

@@ -42,6 +42,33 @@ func _draw_combat_overlays() -> void:
 		draw_dashed_line(risk.snap_position, end, RED, 2.0, 6.0)
 		draw_circle(risk.snap_position, 10.0, RED)
 
+static func chain_tension_color(tension: Director.Risk.ChainTension) -> Color:
+	match tension:
+		Director.Risk.ChainTension.CRITICAL: return RED
+		Director.Risk.ChainTension.READY: return Color("#8de9a6")
+		_: return ORANGE
+
+func _draw_wrecking_ball(ball: State.Roxy.Ball, accent: Color) -> void:
+	super._draw_wrecking_ball(ball, accent)
+	if state.roxy.chain_phase != State.Roxy.ChainPhase.ANCHORED:
+		return
+	var tension: Director.Risk.ChainTension = director.risk.chain_tension(director.run.rank(&"edge"))
+	if tension == Director.Risk.ChainTension.BUILDING:
+		return
+	var tone: Color = chain_tension_color(tension)
+	var anchor: Vector2 = state.player_position
+	var direction: Vector2 = anchor.direction_to(ball.position)
+	draw_line(anchor, ball.position, tone, 3.0, true)
+	var center: Vector2 = (anchor + direction * 24.0).clamp(state.field.position + Vector2.ONE * 12.0,
+		state.field.end - Vector2.ONE * 12.0)
+	draw_circle(center, 9.0, Color("#0a0f14"), true, -1.0, true)
+	if tension == Director.Risk.ChainTension.CRITICAL:
+		draw_polyline(PackedVector2Array([center + Vector2(0, -6), center + Vector2(6, 5),
+			center + Vector2(-6, 5), center + Vector2(0, -6)]), tone, 1.8, true)
+	else:
+		draw_polyline(PackedVector2Array([center + Vector2(-5, 0), center + Vector2(-1, 4),
+			center + Vector2(5, -4)]), tone, 2.0, true)
+
 func _draw_enemy_pattern(enemy: State.Enemy, color: Color) -> void:
 	var p: Vector2 = enemy.position
 	match enemy.pattern:

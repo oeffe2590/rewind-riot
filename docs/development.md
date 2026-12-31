@@ -26,6 +26,45 @@ Der Director’s Cut startet Grand. `ArenaProfile` liefert die Weltgrenzen und d
 
 `DirectorWarnings` liest aus der Simulation aktive Flugbahnen und angekündigte Angriffe. Sie betrachtet höchstens 0,9 Sekunden vorausschauend und prüft, ob die Bahn nahe genug an die aktuelle Spielerposition führt. Pro Seite bleibt der dringendste Treffer, davon erscheinen höchstens zwei. Film und Elite liefern für Prognose und tatsächlichen Angriff dieselben Geschwindigkeiten und Winkel.
 
+## Spieltest v0.12
+
+Der Vergleich verwendet The Original auf Grand, vier Figuren und die Seeds 17, 310 und 2590. Jede Kombination läuft mit drei Eingabeprofilen bis zum regulären Sieg oder Tod. Die Simulation startet bei Welle 1 mit regulären Angeboten und einem festen Freischaltstand ohne optionale Profilbelohnungen. Die Matrix kann Vera direkt auswählen. Im normalen Spiel und beim grafischen Lauf muss sie zuvor freigeschaltet werden.
+
+- `careful` und `bold` wählen höchstens alle 10 bis 23 Ticks eine der acht Tastaturrichtungen. Sie bewerten sichtbare Gegner, Kristalle, erkennbare Gefahren und Randwarnungen. Beide halten gelegentlich inne und verwenden Fähigkeiten unterschiedlich lange. Das offensive Profil läuft näher an Gruppen heran.
+- `novice` hält Eingaben länger, berücksichtigt vor allem die nächstgelegene sichtbare Bedrohung und setzt Fähigkeiten auf Verdacht ein. Beim Einkauf kann es Angebote überspringen, neu würfeln oder ein zweites Item kaufen.
+- Der Eingabezufall hat je Stil und Seed einen vom Spiel unabhängigen Generator. Der Runner liest Sichtinformationen aus dem Spielzustand und approximiert dabei etwa die Bewegung sichtbarer Projektile mit deren technischer Geschwindigkeit. Er interpretiert keine Bildpixel und steuert Echo nicht manuell mit der Maus.
+
+Mit Godot 4.8 Standard, nach dem ersten Projektimport, aus dem Projektordner ausführen. `REWIND_GODOT` kann auf die lokale Godot-Binärdatei zeigen.
+
+```bash
+test_engine="${REWIND_GODOT:-$PWD/.tools/Godot_v4.8-stable_linux.x86_64}"
+test_profile="$(mktemp -d)"
+test_output="$PWD/build/playtest-local"
+mkdir -p "$test_output/matrix" "$test_output/knox"
+(
+  export XDG_DATA_HOME="$test_profile/data" XDG_CONFIG_HOME="$test_profile/config"
+  export XDG_CACHE_HOME="$test_profile/cache"
+  "$test_engine" --headless --script res://tests/director-player-test.gd -- "$test_output/matrix"
+  "$test_engine" --display-driver x11 --audio-driver PulseAudio --resolution 640x360 \
+    --script res://tests/director-player-test.gd -- "$test_output/knox" 1 17 careful fresh
+)
+```
+
+Die Matrix schreibt `runs.jsonl` mit Ergebnis, Lebenspunkten, Kills, Simulationsdauer, Ereignissen je Welle, Kaufpfad und Eingabemetriken. Die Modi `novice` und `experienced` wählen Teilmengen. Für parallele Einzelaufrufe kann nach dem Modus `all`, `novice` oder `experienced` ein Figurindex folgen. Jeder Prozess braucht ein eigenes Ausgabeverzeichnis. Der grafische Test benutzt Maus und Tastatur im Godot-Fenster und schreibt Screenshots und `journey.jsonl`. Figurindizes sind 0 für Echo, 1 für Knox, 2 für Roxy und 3 für Vera. Als letzte Option prüft `fresh` den neuen Seed oder `replay` die exakte Wiederholung. Das Fenster im Fokus lassen oder ein eigenes X11-Display verwenden.
+
+Der vollständige Vergleich und die grafischen Nachweise liegen unter `build/playtest-v0.12/`. Der Ausgangsstand war `59f3ad9`. Der Ausgangsspielstand zeigte nach dem ersten Spezialkauf dessen Namen im Hinweisfeld. Bei Knox stand beim Schieben bereits gefangener Gegner zugleich „Lawinen 0“. v0.12 hält die Steuerhinweise sichtbar. Knox sieht gefangene und rollende Gruppen getrennt. Bei Roxy markieren ein grüner Haken und die eingefärbte Leine einen starken Zug, bei kritischer Spannung wechselt das Signal zu einem roten Dreieck. Im Abspann führt ein direkter Neustart zu einem anderen Seed bei gleicher Figur und Stufe. Die Option zur exakten Wiederholung und der Endless-Einstieg bleiben verfügbar.
+
+
+Alle 36 gepaarten Läufe lieferten identische Ergebnisse, Wellenverläufe und Kaufpfade.
+
+| Eingabeprofil | Siege | Median abgeschlossene Wellen | Median Kills |
+| --- | ---: | ---: | ---: |
+| Defensiv | 11 / 12 | 10 | 704 |
+| Offensiv | 12 / 12 | 10 | 928 |
+| Einstieg | 2 / 12 | 3,5 | 157 |
+
+Roxys Einstiegsprofil kam über drei Seeds auf 20 starke Züge bei 67 Fähigkeitsversuchen. Der grafische Paarlauf erreichte mit Knox bei Seed 17 die Welle 10 mit 813 Kills und 11 LP. Roxy erreichte bei Seed 310 die Welle 10 mit 889 Kills und 23 LP. Der grafische Einstiegslauf mit Roxy und Seed 2590 starb regulär in Welle 2 und startete aus dem Abspann mit neuem Seed. Die Ansichten belegen Zeitpunkt und Lesbarkeit der Signale. Ob Spieler dadurch früher reagieren, erfordert eine menschliche Abnahme.
+
 ## Vertonung v0.11
 
 Sound erzeugte drei instrumentale Originalaufnahmen und 24 Foley- und Effektdateien. Die Musik verwendet eine kleine Liveband als Klangvorbild. Kamera, Bandmechanik, Holz, Polster, Kette und Gummi bilden die Figuren und Aktionen ab. Die Musik wurde geschnitten und an den Schleifenübergängen überblendet. Die Vorbis-Dateien in `audio/music/` und `audio/effects/` enthalten die Spielfassungen. Die Godot-Importmetadaten aktivieren die nativen Schleifen der Musik. Die unkomprimierten Song-Exporte und die MP3-Fassungen der Testbuilds liegen unter `build/v0.11-test/soundtrack/`.

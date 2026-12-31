@@ -1,6 +1,6 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.11 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.12 führt Echo, Knox, Roxy oder die freischaltbare Vera durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
 
 ## Director’s Cut starten
 
@@ -12,7 +12,7 @@ Unter Linux im Projektordner `./run-local` ausführen. Alternativ den passenden 
 
 Randpfeile zeigen drohende Treffer aus dem Bereich außerhalb des Ausschnitts. Orange markiert angekündigte Angriffe, Rot bereits aktive Gefahren. Pro Rand wird die dringendste Gefahr angezeigt, insgesamt höchstens zwei.
 
-**Neustart · gleicher Seed** im Abspann startet erneut mit derselben Figur und demselben Seed. Bei der nächsten Figurenauswahl stehen die letzte Figur und der letzte Seed bereit. **Seed leeren** lässt die nächste Figurenauswahl einen Zufallsseed ziehen. Eine Eingabe mit bis zu neun Ziffern legt den Zufall für den nächsten Run fest.
+**Replay · gleicher Seed** im Abspann wiederholt Figur, Stufe und Seed. **Neuer Run · neuer Seed** zieht einen frischen Seed für dieselbe Figur und Stufe. Bei der nächsten Figurenauswahl stehen die letzte Figur und der letzte Seed bereit. **Seed leeren** lässt die nächste Figurenauswahl einen Zufallsseed ziehen. Eine Eingabe mit bis zu neun Ziffern legt den Zufall für den nächsten Run fest.
 
 Jede Filmkarte nennt die Gefahr für die nächste Welle und den Stunt für den Rest des Runs. Eine Premiere belegt einen von vier Filmplätzen. Eine Fortsetzung erhöht die eigene Reihe von I auf II oder von II auf III. Jede Stufe verstärkt den Stunt und die Gefahr für diese Welle. Die Filmwahl bietet bei freien Plätzen neue Reihen und verfügbare Fortsetzungen. Sind alle Plätze belegt, stehen nur Fortsetzungen der eigenen Reihen zur Wahl. Sind alle vier Reihen voll ausgebaut, spielt ein **Encore** eine weitere Szene mit Gefahr auf Stufe III. Die vier bisherigen Stunts behalten ihre Stufen.
 
@@ -26,8 +26,8 @@ Jede Filmkarte nennt die Gefahr für die nächste Welle und den Stunt für den R
 | Pause / Fortsetzen | Esc oder R | Start |
 
 - **Echo – Time Fracture.** Überladen liefert zusätzliche Zeitkopien. An der roten Spur Schaden austeilen und quer zu ihr ausweichen.
-- **Knox – Controlled Chaos.** Mit Anlauf sammeln und scharf abbiegen. An die Flanke zum Umlenken, von hinten zum Beschleunigen. Die rote Front stößt Knox zurück. Zusammenstoßende Lawinen explodieren.
-- **Roxy – Breaking Point.** Die Fähigkeit halten, um die Kugel zu verankern. Wenn die Anzeige grün wird, loslassen, um den Angriff zu verstärken. Die Markierung zeigt die aktuelle Zugschwelle. On the Edge senkt sie von 48 % auf 32 %. Bei voller Spannung schießt die Kugel über Roxy hinaus.
+- **Knox – Controlled Chaos.** Mit Anlauf sammeln und scharf abbiegen. **Kurve löst** erscheint, sobald Knox Gegner schiebt. **Rollend** zählt die bereits abgelösten Lawinen. An die Flanke zum Umlenken, von hinten zum Beschleunigen. Die rote Front stößt Knox zurück. Zusammenstoßende Lawinen explodieren.
+- **Roxy – Breaking Point.** Die Fähigkeit halten, um die Kugel zu verankern. Wenn Leine und Anzeige grün werden, loslassen, um den Angriff zu verstärken. Ein rotes Dreieck an Roxy warnt vor einem drohenden Rückschlag. Die Markierung zeigt die aktuelle Zugschwelle. On the Edge senkt sie von 48 % auf 32 %. Bei voller Spannung schießt die Kugel über Roxy hinaus.
 
 **Collection** zeigt Besetzung, Filme, Items und Gegner. Erobere neue Einträge durch Spielen der Filme, Käufe und besiegte Gegner. Favoriten lassen sich auf den jeweiligen Karten merken. **Erfolge** zeigt Bedingungen, Fortschritt und Belohnungen. Eine Mystery-VHS bleibt bis zur Enthüllung anonym. **Statistiken** zeigt Runs, Siege, Kills und die höchste erreichte Endless-Welle. Fortschritt wird auch bei Niederlage oder Abbruch im lokalen Benutzerprofil gespeichert.
 
@@ -131,6 +131,8 @@ Die [Designregel und Prüffragen](docs/combat-design.md) erklären, welche Rolle
 
 ## Prüfen und exportieren
 
+Der [reproduzierbare Spieltest](docs/development.md#spieltest-v012) enthält reguläre Runden mit drei Eingabeprofilen und einen grafischen Lauf über die Spielmenüs.
+
 ```bash
 ./run-local --headless --script res://tests/arena-test.gd
 ./run-local --headless --script res://tests/knox-test.gd
@@ -161,7 +163,7 @@ REWIND_DATA_PATH="$capture_directory/profile" ./run-local --script res://tests/d
 Die grafischen Tests brauchen eine lokale Anzeige. Der Audiotest verwendet einen aktiven Audiotreiber und ein neues Profil. Geprüfte Plattformen und Lastmessungen stehen im [Prüfprotokoll](docs/development.md). Die Exportvorgaben sind für Linux und Windows x86_64 ausgelegt. Mit den passenden Standard-Exportvorlagen im Godot-Datenpfad bauen sie Einzeldateien mit eingebetteten Spieldaten.
 
 ```bash
-mkdir -p build/v0.11-test/linux build/v0.11-test/windows
-./run-local --headless --export-release "Linux x86_64" build/v0.11-test/linux/rewind-riot.x86_64
-./run-local --headless --export-release "Windows x86_64" "build/v0.11-test/windows/Rewind Riot.exe"
+mkdir -p build/v0.12-test/linux build/v0.12-test/windows
+./run-local --headless --export-release "Linux x86_64" build/v0.12-test/linux/rewind-riot.x86_64
+./run-local --headless --export-release "Windows x86_64" "build/v0.12-test/windows/Rewind Riot.exe"
 ```
