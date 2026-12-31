@@ -84,6 +84,9 @@ func remember_seed() -> void:
 		seed_text = seed_field.text
 
 func back_from_front() -> bool:
+	if is_audio_open:
+		audio_closed.emit()
+		return true
 	if not visible or not is_front_visible:
 		return false
 	match front_page:
@@ -158,6 +161,7 @@ func _home() -> void:
 	for index: int in range(labels.size()):
 		_action(labels[index], Rect2(22, 111 + index * 43, 234, 37), _go.bind(pages[index]))
 	_action("F1 · Variantenlabor", Rect2(22, 319, 234, 30), func() -> void: lab_requested.emit())
+	_action("Ton", Rect2(268, 319, 174, 30), show_audio_settings)
 	_action("Trotzdem beenden" if progress.last_error != OK else "Beenden",
 		Rect2(454, 319, 164, 30), func() -> void: exit_requested.emit(progress.last_error != OK))
 	_save_notice()

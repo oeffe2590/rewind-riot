@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const Audio = preload("res://src/game-audio.gd")
 const Director = preload("res://src/director-state.gd")
 const Comparison = preload("res://src/director-comparison.gd")
 const Run = Director.Run
@@ -15,8 +16,11 @@ const LOSS := Color("#ff9a9e")
 const OFFER_SIZE := Vector2(176, 47)
 
 signal selected(index: int)
+signal audio_closed
 
+@onready var game_audio: Audio = get_node("/root/GameAudio")
 var surface := Control.new()
+var is_audio_open: bool
 var seed_field: LineEdit
 var seed_error: Label
 var seed_text: String
@@ -36,6 +40,7 @@ var detail_content: VBoxContainer
 
 func _ready() -> void:
 	add_child(surface)
+	game_audio.settings_saved.connect(_show_audio_save_status)
 	surface.size = Vector2(640, 360)
 
 func get_run_seed() -> int:
@@ -49,6 +54,7 @@ func get_run_seed() -> int:
 	return seed_text.to_int()
 
 func _reset() -> void:
+	is_audio_open = false
 	for child: Node in surface.get_children():
 		surface.remove_child(child)
 		child.queue_free()
@@ -83,7 +89,56 @@ func show_pause(state: Director) -> void:
 	_button("Weiterspielen", 0, Rect2(22, 308, 176, 39))
 	_button("Werte und Ausrüstung", 5, Rect2(208, 308, 171, 39))
 	_button("Run beenden · Besetzung", 1, Rect2(383, 308, 235, 39))
+	_button("Ton", -1, Rect2(502, 58, 116, 28)).pressed.connect(show_audio_settings)
 	buttons[0].grab_focus()
+
+func show_audio_settings() -> void:
+	_reset()
+	is_audio_open = true
+	_heading("Ton", "")
+	var music: HSlider = _audio_row(Audio.MUSIC_BUS, "Musik", 122)
+	_audio_row(Audio.EFFECTS_BUS, "Effekte", 184)
+	var status: Label = _caption("", Rect2(22, 247, 596, 34), 12, LOSS)
+	status.name = &"AudioSaveStatus"
+	_show_audio_save_status(game_audio.settings_error)
+	_button("Zurück", -1, Rect2(22, 319, 136, 30)).pressed.connect(audio_closed.emit)
+	music.grab_focus()
+
+func _audio_row(bus: StringName, caption: String, y: float) -> HSlider:
+	_caption(caption, Rect2(22, y, 108, 36), 15, INK)
+	var value: Label = _caption("%d %%" % game_audio.volume_percent(bus), Rect2(394, y, 74, 36), 13, INK)
+	var slider := HSlider.new()
+	slider.name = String(bus) + "Volume"
+	slider.accessibility_name = caption
+	slider.position = Vector2(145, y + 9)
+	slider.size = Vector2(236, 20)
+	slider.max_value = 100
+	slider.step = 1
+	slider.value = game_audio.volume_percent(bus)
+	slider.value_changed.connect(game_audio.set_volume_percent.bind(bus))
+	slider.value_changed.connect(func(percent: float) -> void: value.text = "%d %%" % roundi(percent))
+	if bus == Audio.EFFECTS_BUS:
+		slider.drag_ended.connect(func(changed: bool) -> void:
+			if changed:
+				game_audio.play_effect(Audio.Effect.UI))
+	surface.add_child(slider)
+	var mute := CheckButton.new()
+	mute.name = String(bus) + "Mute"
+	mute.accessibility_name = caption + " stumm"
+	mute.position = Vector2(480, y)
+	mute.size = Vector2(138, 36)
+	mute.text = "Stumm"
+	mute.button_pressed = game_audio.is_muted(bus)
+	mute.toggled.connect(game_audio.set_muted.bind(bus))
+	mute.pressed.connect(func() -> void: game_audio.play_effect(Audio.Effect.UI))
+	surface.add_child(mute)
+	return slider
+
+func _show_audio_save_status(error: Error) -> void:
+	if not is_audio_open:
+		return
+	var status: Label = surface.get_node("AudioSaveStatus")
+	status.text = "" if error == OK else "Toneinstellungen konnten nicht gespeichert werden · " + error_string(error)
 
 func show_phase(state: Director, offer_index: int = 0, return_from_stats: bool = false) -> void:
 	_reset()
@@ -407,6 +462,7 @@ func _button(value: String, index: int, rect: Rect2, disabled: bool = false) -> 
 	button.size = rect.size
 	button.disabled = disabled
 	button.add_theme_font_size_override(&"font_size", 13)
+	button.pressed.connect(game_audio.play_effect.bind(Audio.Effect.UI))
 	if index >= 0:
 		button.pressed.connect(func() -> void: selected.emit(index))
 	surface.add_child(button)

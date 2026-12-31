@@ -15,6 +15,8 @@ const KNOX_SHIELD_TICKS: int = 26
 enum Faction { PLAYER, ECHO, HOSTILE }
 enum EnemyPattern { STANDARD, CHARGER, STRAFER, REVENANT, ELITE, INTERCEPTOR, MAGNET, SPLITTER, SHIELD_BEARER, TRAPPER, SHARD }
 
+signal combat_effect(effect: StringName)
+
 class Enemy:
 	var damage_remainder: int
 	var has_been_puppet: bool
@@ -174,9 +176,15 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false,
 		ability_held: bool = false) -> void:
 	if is_dead:
 		return
+	var before_ability: int = ability_count
+	var before_health: int = health
+	var before_experience: int = experience
 	var delay_ticks: int = roundi(settings.delay_seconds * Tape.TICKS_PER_SECOND)
 	if fighter == Fighter.Kind.ECHO and ability_pressed:
+		var was_recording: bool = tape.recording
 		tape.action(tick, settings.copy_count, delay_ticks)
+		if was_recording != tape.recording or (not tape.clips.is_empty() and tape.clips[0].start_tick == tick):
+			combat_effect.emit(&"time")
 	if hit_ticks > 0:
 		hit_ticks -= 1
 	var old_position: Vector2 = player_position
@@ -261,6 +269,15 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false,
 			_fire(origin, direction, Faction.ECHO, tape.shot_slots[index])
 	_update_projectiles()
 	_collect_crystals()
+	if experience > before_experience:
+		combat_effect.emit(&"experience")
+	if health < before_health:
+		combat_effect.emit(&"damage")
+	if ability_count > before_ability:
+		if fighter == Fighter.Kind.KNOX:
+			combat_effect.emit(&"avalanche")
+		elif fighter == Fighter.Kind.ROXY:
+			combat_effect.emit(&"slingshot" if variant == Roxy.Mode.SLINGSHOT else &"chain")
 	is_dead = health <= 0
 	if is_dead and ((fighter == Fighter.Kind.KNOX and variant == Knox.PILE_UP) \
 			or (fighter == Fighter.Kind.ROXY and variant == Roxy.Mode.CLOTHESLINE)):
@@ -522,6 +539,7 @@ func _knock_enemy(enemy: Enemy, direction: Vector2, damage: int, force: float = 
 	if enemy.health <= 0:
 		return
 	ability_hits += 1
+	combat_effect.emit(&"hit")
 	enemy.health -= damage
 	enemy.hit_ticks = 8
 	enemy.knockback = direction * force
@@ -704,6 +722,8 @@ func _fire(position: Vector2, direction: Vector2, faction: Faction, copy_slot: i
 	var damage: int = 1 if faction == Faction.HOSTILE else settings.damage
 	add_projectile(position, direction * speed, faction, damage)
 	projectiles.back().weapon_damage_units = _weapon_damage_units(faction, copy_slot)
+	if faction != Faction.HOSTILE:
+		combat_effect.emit(&"shot" if faction == Faction.PLAYER else &"echo")
 	return true
 
 func _weapon_damage_units(_faction: Faction, _copy_slot: int) -> int:
@@ -743,6 +763,7 @@ func _update_projectiles() -> void:
 func _hit_enemy_with_projectile(enemy: Enemy, projectile: Projectile) -> void:
 	enemy.health -= projectile.damage
 	enemy.hit_ticks = 5
+	combat_effect.emit(&"hit")
 
 func _grants_kill_reward(_enemy: Enemy) -> bool:
 	return true

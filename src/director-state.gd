@@ -135,6 +135,7 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 		return
 	var before: int = kills
 	var before_health: int = health
+	var before_ability: int = ability_count
 	enemy_roles.step(self)
 	var copy_count: int = settings.copy_count
 	if fighter == Fighter.Kind.ECHO:
@@ -145,6 +146,8 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 			props.break_copies(self, copies, has_butterfly)
 	elif fighter == Fighter.Kind.KNOX and ability_pressed and run.rank(&"human_cannonball") > 0:
 		risk.launch_knox(self)
+		if ability_count > before_ability:
+			combat_effect.emit(&"avalanche")
 	if not ability_held:
 		anchor_needs_release = false
 	var can_anchor: bool = not anchor_needs_release and risk.recovery == 0
@@ -158,6 +161,8 @@ func step(move: Vector2, aim: Vector2, ability_pressed: bool = false, ability_he
 		settings.player_speed *= 1.22
 	super.step(movement, aim, ability_pressed, ability_held and can_anchor)
 	settings.player_speed = speed
+	if fighter == Fighter.Kind.ECHO and ability_count > before_ability:
+		combat_effect.emit(&"time")
 	var recorded: int = before
 	while not pending_kills.is_empty():
 		var defeated: Array[Enemy] = pending_kills.duplicate()
@@ -329,6 +334,7 @@ func _update_wave() -> void:
 	if spawns_enabled and wave >= 4:
 		if run.wave_tick == enemy_roles.next_pack - 52 and enemies.size() < roundi(Profile.PACK_LIMITS[profile] * enemy_count_factor):
 			_warn_pack()
+			combat_effect.emit(&"warning")
 		if run.wave_tick >= enemy_roles.next_pack:
 			enemy_roles.next_pack += roundi(Profile.PACK_INTERVALS[profile] / enemy_count_factor)
 			_spawn_pack()
@@ -535,6 +541,7 @@ func _hit_enemy_with_projectile(enemy: Enemy, projectile: Projectile) -> void:
 	target.health -= accumulated / DAMAGE_UNITS_PER_HP
 	target.damage_remainder = accumulated % DAMAGE_UNITS_PER_HP
 	target.hit_ticks = 5
+	combat_effect.emit(&"hit")
 
 func _grants_kill_reward(enemy: Enemy) -> bool:
 	return enemy.pattern != EnemyPattern.SHARD

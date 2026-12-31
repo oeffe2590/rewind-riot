@@ -1,5 +1,6 @@
 extends Node2D
 
+const Audio = preload("res://src/game-audio.gd")
 const State = preload("res://src/director-state.gd")
 const Run = State.Run
 const Fighter = State.Fighter
@@ -12,6 +13,7 @@ const Hud = preload("res://src/director-hud.gd")
 const Menu = preload("res://src/director-front-menu.gd")
 const LAB_SCENE = preload("res://arena.tscn")
 
+@onready var game_audio: Audio = get_node("/root/GameAudio")
 var state := State.new()
 var progress := Progress.new()
 var progression_path: String = Progress.DEFAULT_PATH
@@ -30,6 +32,7 @@ var stats_open: bool
 
 func _ready() -> void:
 	progress.load_from(progression_path)
+	state.combat_effect.connect(game_audio.play_combat_effect)
 	view.state = state
 	view.director = state
 	stage.position = Camera.VIEWPORT.position
@@ -46,6 +49,7 @@ func _ready() -> void:
 	menu.selected.connect(_select)
 	menu.run_requested.connect(_start_from_menu)
 	menu.lab_requested.connect(_open_lab)
+	menu.audio_closed.connect(_close_audio_settings)
 	menu.exit_requested.connect(_quit_game)
 	get_window().focus_exited.connect(_focus_changed.bind(false))
 	get_window().focus_entered.connect(_focus_changed.bind(true))
@@ -69,8 +73,12 @@ func _physics_process(_delta: float) -> void:
 		_interrupt_ability()
 		if state.run.phase == Run.Phase.WON:
 			_record_progress(Progress.Outcome.WON)
+			game_audio.play_effect(Audio.Effect.WIN)
 		elif state.run.phase == Run.Phase.LOST:
 			_record_progress(Progress.Outcome.LOST)
+			game_audio.play_effect(Audio.Effect.LOSS)
+		else:
+			game_audio.play_effect(Audio.Effect.CUT)
 		_show_menu()
 
 func _process(_delta: float) -> void:
@@ -82,7 +90,10 @@ func _input(event: InputEvent) -> void:
 	if state.run.phase == Run.Phase.PLAY:
 		if event.is_action_pressed(&"restart") or event.is_action_pressed(&"close_lab"):
 			get_viewport().set_input_as_handled()
-			_set_paused(not paused)
+			if menu.is_audio_open:
+				_close_audio_settings()
+			else:
+				_set_paused(not paused)
 		elif not paused and has_focus and event.is_action_pressed(&"ability"):
 			ability_pending = true
 			requires_release = false
@@ -124,19 +135,29 @@ func _select(index: int) -> void:
 		Run.Phase.FILM:
 			if state.begin_scene(index):
 				_center_camera()
+				game_audio.select_music(Audio.Cue.FINALE if state.wave >= 8 else Audio.Cue.COMBAT)
+				game_audio.play_effect(Audio.Effect.TAPE)
 				menu.hide()
 				stage.show()
 				hud.show()
 				_interrupt_ability()
 				return
 		Run.Phase.LEVEL:
-			state.apply_card(state.run.choose_upgrade(index))
+			var card: Run.Catalog.Card = state.run.choose_upgrade(index)
+			state.apply_card(card)
+			if card != null:
+				game_audio.play_effect(Audio.Effect.EXPERIENCE)
 		Run.Phase.SHOP:
 			match index:
-				3: state.run.reroll(state.health < state.max_health)
+				3:
+					if state.run.reroll(state.health < state.max_health):
+						game_audio.play_effect(Audio.Effect.PURCHASE)
 				4: state.run.open_films()
 				_:
-					state.apply_card(state.run.buy(index, state.health < state.max_health))
+					var card: Run.Catalog.Card = state.run.buy(index, state.health < state.max_health)
+					state.apply_card(card)
+					if card != null:
+						game_audio.play_effect(Audio.Effect.PURCHASE)
 					_show_menu(index)
 					return
 		Run.Phase.WON, Run.Phase.LOST, Run.Phase.ABORTED:
@@ -164,6 +185,7 @@ func start_character_run(id: StringName, run_seed: int, tier: Run.Difficulty.Tie
 		_record_progress(Progress.Outcome.ABORTED)
 	var character: State.Content.Character = State.Content.find_character(id)
 	progress.newly_earned.clear()
+	game_audio.reset_combat_music()
 	state.prepare(character.archetype, run_seed, Profile.Kind.GRAND, tier, id, progress.unlocked_rewards())
 	_center_camera()
 	return true
@@ -195,7 +217,13 @@ func continue_endless() -> bool:
 
 func _record_progress(outcome: Progress.Outcome) -> Error:
 	var report: Progress.Report = state.create_report(outcome)
-	return progress.record(report) if report != null else OK
+	if report == null:
+		return OK
+	var previous_rewards: PackedStringArray = progress.newly_earned.duplicate()
+	var result: Error = progress.record(report)
+	if result == OK and progress.newly_earned != previous_rewards and not progress.newly_earned.is_empty():
+		game_audio.play_effect(Audio.Effect.UNLOCK)
+	return result
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -215,7 +243,16 @@ func _position_camera() -> void:
 func _show_menu(offer_index: int = 0, return_from_stats: bool = false) -> void:
 	stage.hide()
 	hud.hide()
+	game_audio.select_music(Audio.Cue.MENU)
 	menu.show_phase(state, offer_index, return_from_stats)
+
+func _close_audio_settings() -> void:
+	game_audio.save_settings()
+	if paused:
+		menu.show_pause(state)
+	else:
+		menu.reset_front()
+		_show_menu()
 
 func _open_lab() -> void:
 	menu.remember_seed()
@@ -242,6 +279,7 @@ func _close_lab() -> void:
 func _set_paused(value: bool) -> void:
 	stats_open = false
 	paused = value
+	game_audio.suspend_music(value or not has_focus)
 	_interrupt_ability()
 	if paused:
 		menu.show_pause(state)
@@ -255,4 +293,5 @@ func _interrupt_ability() -> void:
 
 func _focus_changed(focused: bool) -> void:
 	has_focus = focused
+	game_audio.suspend_music(paused or not focused)
 	_interrupt_ability()

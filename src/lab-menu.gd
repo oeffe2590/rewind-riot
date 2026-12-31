@@ -1,5 +1,6 @@
 extends Control
 
+const Audio = preload("res://src/game-audio.gd")
 signal mode_changed(mode: int)
 signal fighter_changed(fighter: Fighter.Kind)
 signal restart_requested
@@ -9,6 +10,7 @@ const State = preload("res://src/arena-state.gd")
 const Fighter = State.Fighter
 const View = preload("res://src/arena-view.gd")
 
+@onready var game_audio: Audio = get_node("/root/GameAudio")
 var fighter: Fighter.Kind
 var fighter_buttons: Array[Button] = []
 var echo_controls: Array[Control] = []
@@ -150,6 +152,7 @@ func _save_value(value: float, settings: State.Settings, property: StringName, i
 func _button(caption: String, position: Vector2, dimensions: Vector2) -> Button:
 	var button := Button.new()
 	button.text = caption
+	button.pressed.connect(func() -> void: game_audio.play_effect(Audio.Effect.UI))
 	button.position = position
 	button.custom_minimum_size = dimensions
 	add_child(button)

@@ -88,6 +88,7 @@ func update(arena: Arena, wave_tick: int) -> void:
 			if arrival.wave == arena.wave and wave_tick >= arrival.tick - ANNOUNCEMENT_TICKS:
 				current = arrival
 				gate_position = _gate(arena, arrival.gate)
+				arena.combat_effect.emit(&"elite")
 				break
 	if enemy != null:
 		if enemy.is_captured:

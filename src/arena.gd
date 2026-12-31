@@ -1,5 +1,6 @@
 extends Node2D
 
+const Audio = preload("res://src/game-audio.gd")
 const State = preload("res://src/arena-state.gd")
 const Tape = preload("res://src/echo-tape.gd")
 const Fighter = State.Fighter
@@ -13,6 +14,7 @@ const MODE_ACTIONS: Array[StringName] = [
 
 const FIGHTER_ACTIONS: Array[StringName] = [&"select_echo", &"select_knox", &"select_roxy"]
 
+@onready var game_audio: Audio = get_node("/root/GameAudio")
 var state := State.new()
 var controls := Controls.new()
 var view := View.new()
@@ -27,6 +29,7 @@ var pending_ability_presses: int = 0
 var sim_credit: float = 0.0
 
 func _ready() -> void:
+	state.combat_effect.connect(game_audio.play_combat_effect)
 	view.state = state
 	add_child(view)
 	lab.setup(settings, mode)
@@ -51,7 +54,13 @@ func _physics_process(_delta: float) -> void:
 		var aim: Vector2 = controls.aim(cursor - state.player_position, State.FIELD.has_point(cursor))
 		var ability_pressed: bool = pending_ability_presses > 0
 		var chain_hold: bool = has_input_focus and not ability_requires_release and (is_held or ability_pressed)
+		var before_wave: int = state.wave
 		state.step(controls.movement(), aim, ability_pressed, chain_hold)
+		if state.is_dead:
+			game_audio.select_music(Audio.Cue.MENU)
+			game_audio.play_effect(Audio.Effect.LOSS)
+		elif before_wave != state.wave:
+			_update_music()
 		pending_ability_presses = maxi(0, pending_ability_presses - 1)
 		sim_credit -= 1.0
 
@@ -128,6 +137,8 @@ func _change_fighter(next_fighter: Fighter.Kind, select_standard: bool = false) 
 
 func _toggle_lab() -> void:
 	lab.visible = not lab.visible
+	_update_music()
+	game_audio.play_effect(Audio.Effect.TAPE)
 	_interrupt_ability()
 	if not lab.visible:
 		var focus_owner: Control = get_viewport().gui_get_focus_owner()
@@ -141,9 +152,16 @@ func _restart() -> void:
 
 func _reset_run() -> void:
 	state.reset(settings.duplicate(), mode, fighter)
+	_update_music()
 	_interrupt_ability()
 	sim_credit = 0.0
 	controls.uses_mouse = false
+
+func _update_music() -> void:
+	if lab.visible or state.is_dead:
+		game_audio.select_music(Audio.Cue.MENU)
+	else:
+		game_audio.select_music(Audio.Cue.FINALE if state.wave >= 8 else Audio.Cue.COMBAT)
 
 func _interrupt_ability() -> void:
 	pending_ability_presses = 0

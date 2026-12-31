@@ -390,6 +390,7 @@ func _explode(arena: Arena, pile: Pile, radius: float, impact_bonus: int, damage
 		if not enemy.is_captured and not captives.has(enemy) and enemy.position.distance_squared_to(pile.position) <= blast * blast:
 			arena._knock_enemy(enemy, (enemy.position - pile.position).normalized(), maxi(1, captive_damage - 1), 135.0, 0)
 	arena._show_effect(blast + 8.0, pile.position)
+	arena.combat_effect.emit(&"avalanche")
 
 func _tier(count: int) -> int:
 	if count >= 20:
@@ -474,3 +475,4 @@ func _risk_damage(arena: Arena, damage: int) -> void:
 	if damage > 0:
 		arena.health = maxi(0, arena.health - damage)
 		arena.hit_ticks = maxi(arena.hit_ticks, 35)
+		arena.combat_effect.emit(&"damage")

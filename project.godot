@@ -2,9 +2,12 @@ config_version=5
 
 [application]
 config/name="Rewind Riot"
-config/version="0.10.0"
+config/version="0.11.0"
 run/main_scene="res://director-cut.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[autoload]
+GameAudio="*res://src/game-audio.gd"
 
 [display]
 window/size/viewport_width=640

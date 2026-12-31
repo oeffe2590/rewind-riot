@@ -26,6 +26,14 @@ Der Director’s Cut startet Grand. `ArenaProfile` liefert die Weltgrenzen und d
 
 `DirectorWarnings` liest aus der Simulation aktive Flugbahnen und angekündigte Angriffe. Sie betrachtet höchstens 0,9 Sekunden vorausschauend und prüft, ob die Bahn nahe genug an die aktuelle Spielerposition führt. Pro Seite bleibt der dringendste Treffer, davon erscheinen höchstens zwei. Film und Elite liefern für Prognose und tatsächlichen Angriff dieselben Geschwindigkeiten und Winkel.
 
+## Vertonung v0.11
+
+Sound erzeugte drei instrumentale Originalaufnahmen und 18 Effekte. Die Musik wurde geschnitten und an den Schleifenübergängen überblendet. Die Vorbis-Dateien in `audio/music/` und `audio/effects/` enthalten die Spielfassungen. Die Godot-Importmetadaten aktivieren die nativen Schleifen der Musik. Die unkomprimierten Song-Exporte und die MP3-Fassungen der Testbuilds liegen unter `build/v0.11-test/soundtrack/`.
+
+`GameAudio` bindet die Spieler an die Busse `Music` und `Effects`. Nach einem CUT blendet der Mixer zur Videothek, pausiert den Kampftitel und setzt ihn bei der nächsten Szene fort. Pause oder Fokusverlust hält die Musikposition. Ab Welle 8 gilt der Finale-Titel. Musik läuft im Laborkampf unter denselben Regeln, während im Labormenü die Videothekenmusik spielt. Höchstens acht Effekte spielen gleichzeitig. Kurze Sperrzeiten bündeln wiederholte Ereignisse. Priorisierte Ereignisse wie erlittener Schaden und das Run-Ergebnis bekommen bei Last Vorrang.
+
+Das Menü schreibt Lautstärke und Stummschaltung separat vom Fortschritt nach `user://audio.cfg`. Spielereignisse lösen Effekte aus. Der Mixer verwendet weder Simulationszufall noch Änderungen an Kampfdaten. Mit dem Dummy-Audiotreiber überspringt der Mixer die Wiedergabe. Der grafische Audiotest verwendet einen aktiven Treiber, prüft die Busse und zeichnet den Master-Mix auf. Der zweite Aufruf mit `reload` prüft die gespeicherten Werte nach einem Neustart. Beide Aufrufe verwenden dasselbe isolierte Profil.
+
 ## Abnahme v0.10
 
 ### Grundbalance und Filmreihen

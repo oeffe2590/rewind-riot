@@ -1,12 +1,14 @@
 # Rewind Riot
 
-Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.10 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
+Rewind Riot ist ein lokaler Einzelspieler-Prototyp für ein 2D-Arena-Kampfspiel. Der Director’s Cut v0.11 führt Echo, Knox oder Roxy durch zehn Wellen à 30 Sekunden. Zwischen den Wellen wechselst du den Film, kaufst Ausrüstung und wählst bei genügend EP ein Level-Up.
 
 ## Director’s Cut starten
 
 Unter Linux im Projektordner `./run-local` ausführen. Alternativ den passenden x86_64-Export öffnen. Der Starter verwendet Godot 4.8 Standard. In einem frischen Checkout kann `REWIND_GODOT` auf die [offizielle portable Godot-4.8-Binärdatei](https://godotengine.org/download/archive/4.8-stable/) zeigen. Im Godot-Editor startet F5 den Director’s Cut.
 
 Öffne **Spielen**, wähle eine Figur und danach **Kampagne wählen**. Starte mit **I · The Original** und wähle einen der drei Startfilme. Ein leeres Seed-Feld erzeugt einen Zufallsseed. Die folgenden Stufen werden nach Siegen mit verschiedenen Figuren auf der direkten Vorgängerstufe global frei. Das persönliche VHS-Regal zeigt nur deine tatsächlichen Abschlüsse für diese Figur. Der Director’s Cut spielt auf **Grand (864 × 432)**. Der 608 × 258 Welteinheiten große Ausschnitt folgt der Figur mit leichtem Vorlauf und hält an den Außenwänden. Das HUD bleibt am Bildschirmrand stehen.
+
+**Ton** im Hauptmenü und in der Pause regelt Musik und Effekte getrennt. Beide Regler haben einen Stummschalter. Das Spiel speichert die Einstellungen lokal und verwendet sie auch im Variantenlabor. Im CUT läuft die Videothekenmusik. Beim nächsten Szenenstart setzt die Kampfmusik an derselben Stelle fort. Ab Welle 8 spielt das Finale-Thema.
 
 Randpfeile zeigen drohende Treffer aus dem Bereich außerhalb des Ausschnitts. Orange markiert angekündigte Angriffe, Rot bereits aktive Gefahren. Pro Rand wird die dringendste Gefahr angezeigt, insgesamt höchstens zwei.
 
@@ -150,14 +152,16 @@ capture_directory="$(mktemp -d)"
 ./run-local --display-driver x11 --script res://tests/director-visual-test.gd -- "$capture_directory" camera
 ./run-local --script res://tests/arena-visual-test.gd -- "$capture_directory"
 ./run-local --script res://tests/director-visual-test.gd -- "$capture_directory"
+REWIND_DATA_PATH="$capture_directory/profile" ./run-local --script res://tests/director-audio-test.gd -- "$capture_directory"
+REWIND_DATA_PATH="$capture_directory/profile" ./run-local --script res://tests/director-audio-test.gd -- reload
 ./run-local --headless --script res://tests/arena-benchmark.gd
 ./run-local --script res://tests/arena-benchmark.gd
 ```
 
-Der grafische Test braucht eine lokale Anzeige. Geprüfte Plattformen und Lastmessungen stehen im [Prüfprotokoll](docs/development.md). Die Exportvorgaben sind für Linux und Windows x86_64 ausgelegt. Mit den passenden Standard-Exportvorlagen im Godot-Datenpfad bauen sie Einzeldateien mit eingebetteten Spieldaten.
+Die grafischen Tests brauchen eine lokale Anzeige. Der Audiotest verwendet einen aktiven Audiotreiber und ein neues Profil. Geprüfte Plattformen und Lastmessungen stehen im [Prüfprotokoll](docs/development.md). Die Exportvorgaben sind für Linux und Windows x86_64 ausgelegt. Mit den passenden Standard-Exportvorlagen im Godot-Datenpfad bauen sie Einzeldateien mit eingebetteten Spieldaten.
 
 ```bash
-mkdir -p build/v0.10-test/linux build/v0.10-test/windows
-./run-local --headless --export-release "Linux x86_64" build/v0.10-test/linux/rewind-riot.x86_64
-./run-local --headless --export-release "Windows x86_64" "build/v0.10-test/windows/Rewind Riot.exe"
+mkdir -p build/v0.11-test/linux build/v0.11-test/windows
+./run-local --headless --export-release "Linux x86_64" build/v0.11-test/linux/rewind-riot.x86_64
+./run-local --headless --export-release "Windows x86_64" "build/v0.11-test/windows/Rewind Riot.exe"
 ```
